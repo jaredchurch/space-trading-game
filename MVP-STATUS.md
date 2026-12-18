@@ -1,6 +1,7 @@
 # MVP status
 
 - First playable two-system trading loop implemented.
+- Fourteen automated gameplay and save-validation tests pass on the latest successful run.
 - Worf's initial review findings have been addressed in the feature branch:
   - Added a separate `/test/` page with a casual shared-code prompt (`STARFARER-TEST`); this is not authentication because the code is public client-side.
   - Isolated test-mode browser saves from normal game saves.
