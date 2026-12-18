@@ -94,3 +94,6 @@ h1 em{font-style:normal;color:var(--mint)}
 .cargo-meter span.fill-8{width:80%}
 .cargo-meter span.fill-9{width:90%}
 .cargo-meter span.fill-10{width:100%}
+
+.test-locked{visibility:hidden}
+.test-denied{font:16px system-ui;padding:3rem;color:#e8edf0;background:#101923;min-height:100vh}
