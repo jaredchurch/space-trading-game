@@ -82,3 +82,15 @@ h1 em{font-style:normal;color:var(--mint)}
 .toast.show{opacity:1;transform:translate(-50%,0)}
 @media(max-width:720px){.shell{padding:0 17px}.topbar{height:62px}.intro{padding:35px 0 25px}.command-strip{grid-template-columns:repeat(2,1fr);gap:14px}.command-strip>div{padding-left:0;border-right:0}.command-strip>div:nth-child(odd){border-right:1px solid var(--line)}.command-strip strong{font-size:17px}.game-grid{grid-template-columns:1fr}.panel{padding:18px}.bottom-bar{font-size:8px}}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms!important;transition-duration:.01ms!important;scroll-behavior:auto!important}}
+
+.cargo-meter span.fill-0{width:0%}
+.cargo-meter span.fill-1{width:10%}
+.cargo-meter span.fill-2{width:20%}
+.cargo-meter span.fill-3{width:30%}
+.cargo-meter span.fill-4{width:40%}
+.cargo-meter span.fill-5{width:50%}
+.cargo-meter span.fill-6{width:60%}
+.cargo-meter span.fill-7{width:70%}
+.cargo-meter span.fill-8{width:80%}
+.cargo-meter span.fill-9{width:90%}
+.cargo-meter span.fill-10{width:100%}
