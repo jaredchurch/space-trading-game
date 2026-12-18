@@ -126,3 +126,18 @@ test("restored activity log is bounded and non-string entries are discarded", ()
   assert.equal(restored.log[0].time.length, 32);
   assert.equal(restored.log[0].message.length, 300);
 });
+
+
+test("save with unexpected cargo properties is rejected", () => {
+  const invalidSaves = [
+    { location: "Greenhaven", credits: 500, cargo: { food: 0, machinery: 0, extra: 99 }, trips: 0 },
+    { location: "Greenhaven", credits: 500, cargo: { food: 0, machinery: 0, extra: "not-a-number" }, trips: 0 }
+  ];
+  for (const invalid of invalidSaves) {
+    const storage = { getItem: () => JSON.stringify(invalid) };
+    const restored = loadGame(storage);
+    assert.equal(restored.location, "Greenhaven");
+    assert.deepEqual(restored.cargo, { food: 0, machinery: 0 });
+    assert.equal(cargoUsed(restored), 0);
+  }
+});
