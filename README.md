@@ -25,7 +25,7 @@ Travel is destination-based and takes a short moment. A simple non-combat incide
 
 ## Test mode
 
-After deployment, the test build is available at `/test/`. It asks for the shared test access code `STARFARER-TEST`. This is a casual access prompt only: the code is included in public client-side JavaScript and can be discovered or bypassed. It is not authentication and must not protect confidential information. Test-mode saves use a separate browser-storage key from the normal game, so testing will not overwrite a normal save.
+After deployment, the test build is available at `/test/`. It asks for the shared test access code `STARFARER-TEST`. This is a casual access prompt only: the code is included in public client-side JavaScript and can be discovered or bypassed. It is not authentication and must not protect confidential information. The game code is loaded only after the prompt accepts the code. Test-mode saves use a separate browser-storage key from the normal game, so testing will not overwrite a normal save.
 
 ## Development
 
