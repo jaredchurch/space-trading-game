@@ -110,21 +110,26 @@ export function cargoUsed(state) {
   return totalCargo(state.cargo);
 }
 
-export function saveGame(state, storage) {
-  storage.setItem("starfarer-save-v1", JSON.stringify({ ...state, savedAt: new Date().toISOString() }));
+export function saveGame(state, storage, saveKey = "starfarer-save-v1") {
+  storage.setItem(saveKey, JSON.stringify({ ...state, savedAt: new Date().toISOString() }));
 }
 
-export function loadGame(storage) {
+export function loadGame(storage, saveKey = "starfarer-save-v1") {
   try {
-    const raw = storage.getItem("starfarer-save-v1");
+    const raw = storage.getItem(saveKey);
     if (!raw) return createInitialState();
     const parsed = JSON.parse(raw);
-    if (!parsed || !Object.hasOwn(SYSTEMS, parsed.location) ||
-        !Number.isFinite(parsed.credits) || parsed.credits < 0 ||
-        !parsed.cargo || !Number.isInteger(parsed.cargo.food) || !Number.isInteger(parsed.cargo.machinery) ||
-        parsed.cargo.food < 0 || parsed.cargo.machinery < 0 ||
-        parsed.cargo.food + parsed.cargo.machinery > CAPACITY ||
-        !Number.isInteger(parsed.trips) || parsed.trips < 0) return createInitialState();
+    const validSave = parsed && typeof parsed === "object" && !Array.isArray(parsed) &&
+      Object.hasOwn(SYSTEMS, parsed.location) &&
+      Number.isSafeInteger(parsed.credits) && parsed.credits >= 0 &&
+      parsed.cargo && typeof parsed.cargo === "object" && !Array.isArray(parsed.cargo) &&
+      Number.isSafeInteger(parsed.cargo.food) && Number.isSafeInteger(parsed.cargo.machinery) &&
+      parsed.cargo.food >= 0 && parsed.cargo.machinery >= 0 &&
+      parsed.cargo.food + parsed.cargo.machinery <= CAPACITY &&
+      Number.isSafeInteger(parsed.trips) && parsed.trips >= 0 &&
+      (parsed.savedAt === undefined || parsed.savedAt === null || (typeof parsed.savedAt === "string" && Number.isFinite(Date.parse(parsed.savedAt))));
+    if (!validSave) return createInitialState();
+
     const safeLog = Array.isArray(parsed.log)
       ? parsed.log.filter(item => item && typeof item.time === "string" && typeof item.message === "string")
         .slice(0, 30)
