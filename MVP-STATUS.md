@@ -9,4 +9,6 @@
   - Documented the limitation of meta-delivered CSP, including lack of `frame-ancestors` enforcement.
 - GitHub Actions runs gameplay tests and packages both the normal site and `/test/` path.
 - Security re-review completed; no remaining blocker for the low-risk public test prototype.
-- Pull request #1 was merged to `main` after CI passed; the Pages workflow is now expected to publish the normal site and `/test/` path.
+- Pull request #1 was merged to `main` after Worf's security re-review and CI passed.
+- GitHub Pages deployment succeeded (workflow run [#42](https://github.com/jaredchurch/space-trading-game/actions/runs/50407989939)).
+- Test mode is published at `https://jaredchurch.github.io/space-trading-game/test/`; the normal site is at `https://jaredchurch.github.io/space-trading-game/`.
