@@ -73,3 +73,24 @@ test("save and resume restores game state", () => {
   assert.equal(restored.credits, 420);
   assert.equal(restored.cargo.food, 10);
 });
+
+test("complete no-incident trading loop returns 720 credits", () => {
+  let state = createInitialState();
+  state = buyCommodity(state, "food", 10).state;
+  state = travelTo(state, "Ironfall", { eventRoll: 0.9, effectRoll: 0.9 }).state;
+  state = sellCommodity(state, "food", 10).state;
+  state = buyCommodity(state, "machinery", 10).state;
+  state = travelTo(state, "Greenhaven", { eventRoll: 0.9, effectRoll: 0.9 }).state;
+  state = sellCommodity(state, "machinery", 10).state;
+  assert.equal(state.credits, 720);
+  assert.equal(state.location, "Greenhaven");
+  assert.equal(cargoUsed(state), 0);
+});
+
+test("corrupt or over-capacity saves safely start a new game", () => {
+  const storage = { getItem: () => JSON.stringify({ location: "Ironfall", credits: 500, cargo: { food: 11, machinery: 0 }, trips: 1 }) };
+  const restored = loadGame(storage);
+  assert.equal(restored.location, "Greenhaven");
+  assert.equal(restored.credits, 500);
+  assert.equal(cargoUsed(restored), 0);
+});
