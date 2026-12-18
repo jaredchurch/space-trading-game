@@ -8,5 +8,5 @@
   - Strengthened validation of parseable save data and added missing/invalid-field tests.
   - Documented the limitation of meta-delivered CSP, including lack of `frame-ancestors` enforcement.
 - GitHub Actions runs gameplay tests and packages both the normal site and `/test/` path.
-- Deployment remains restricted to `main`; the feature branch is not published.
-- Awaiting Worf's independent re-review before merge and test deployment.
+- Security re-review completed; no remaining blocker for the low-risk public test prototype.
+- Pull request #1 was merged to `main` after CI passed; the Pages workflow is now expected to publish the normal site and `/test/` path.
