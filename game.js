@@ -1,6 +1,9 @@
 import { SYSTEMS, COMMODITIES, createInitialState, buyCommodity, sellCommodity, travelTo, cargoUsed, saveGame, loadGame } from "./game-core.js";
 
 const $ = id => document.getElementById(id);
+const escapeHTML = value => String(value).replace(/[&<>"']/g, char => ({
+  "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
+})[char]);
 const storage = {
   getItem: key => window.localStorage.getItem(key),
   setItem: (key, value) => window.localStorage.setItem(key, value)
@@ -71,7 +74,7 @@ function render() {
   ).join("") || '<p class="empty-cargo">Your hold is empty. Time to find a profitable cargo.</p>';
   $("cargo-meter-fill").style.width = `${cargoUsed(state) / state.capacity * 100}%`;
   $("activity-log").innerHTML = state.log.map(item =>
-    `<li><span class="log-time">${item.time}</span>${item.message}</li>`
+    `<li><span class="log-time">${escapeHTML(item.time)}</span>${escapeHTML(item.message)}</li>`
   ).join("");
   persist();
 }
