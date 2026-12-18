@@ -1,8 +1,11 @@
 # MVP status
 
 - First playable two-system trading loop implemented.
-- Thirteen automated gameplay tests pass.
-- GitHub Actions build and Pages artifact check pass on the current feature branch.
-- Work is in [draft PR #1](https://github.com/jaredchurch/space-trading-game/pull/1) from `feature/first-playable-mvp`.
-- Deployment is deliberately restricted to `main`; this feature branch is not published.
-- Worf's independent security review is the next gate before merge and first user testing.
+- Worf's initial review findings have been addressed in the feature branch:
+  - Added a separate `/test/` page with a casual shared-code prompt (`STARFARER-TEST`); this is not authentication because the code is public client-side.
+  - Isolated test-mode browser saves from normal game saves.
+  - Strengthened validation of parseable save data and added missing/invalid-field tests.
+  - Documented the limitation of meta-delivered CSP, including lack of `frame-ancestors` enforcement.
+- GitHub Actions runs gameplay tests and packages both the normal site and `/test/` path.
+- Deployment remains restricted to `main`; the feature branch is not published.
+- Awaiting Worf's independent re-review before merge and test deployment.
