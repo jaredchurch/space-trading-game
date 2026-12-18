@@ -32,15 +32,21 @@ jobs:
         uses: actions/configure-pages@v5
       - name: Check for site content
         run: |
-          if [[ ! -f index.html ]]; then
-            echo "::error::No index.html found in the repository root. Add your site content, then push again."
+          if [[ ! -f index.html || ! -f test/index.html ]]; then
+            echo "::error::The production entry point or test-mode entry point is missing."
             exit 1
           fi
+      - name: Assemble Pages site
+        run: |
+          mkdir -p _site
+          cp index.html game.js game-core.js styles.css _site/
+          mkdir -p _site/test
+          cp test/index.html test-gate.js _site/test/
       - name: Upload Pages artifact
         uses: actions/upload-pages-artifact@v3
         with:
           name: github-pages
-          path: .
+          path: _site
   deploy:
     if: github.ref == 'refs/heads/main'
     needs: build
