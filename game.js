@@ -66,6 +66,7 @@ function render() {
   $("destination-summary").textContent = target.destinationSummary;
   $("travel-button").innerHTML = `Launch for ${destination} <span>→</span>`;
   $("travel-button").disabled = travelling;
+  $("new-game").disabled = travelling;
   $("travel-progress").hidden = !travelling;
   $("market-list").innerHTML = Object.keys(COMMODITIES).map(tradeCard).join("");
   $("cargo-capacity-label").textContent = `${cargoUsed(state)} / ${state.capacity} UNITS`;
@@ -112,6 +113,7 @@ $("travel-button").addEventListener("click", () => {
 });
 
 $("new-game").addEventListener("click", () => {
+  if (travelling) return;
   if (!window.confirm("Start a new game? Your saved progress will be replaced.")) return;
   state = createInitialState();
   try { window.localStorage.removeItem("starfarer-save-v1"); } catch {}
