@@ -11,8 +11,7 @@ test("new game starts at Greenhaven with 500 credits and an empty ten-unit hold"
 });
 
 test("buying food deducts the correct amount and adds cargo", () => {
-  const start = createInitialState();
-  const bought = buyCommodity(start, "food", 10);
+  const bought = buyCommodity(createInitialState(), "food", 10);
   assert.equal(bought.error, null);
   assert.equal(bought.state.credits, 420);
   assert.equal(bought.state.cargo.food, 10);
@@ -64,12 +63,13 @@ test("travel damage removes one cargo unit", () => {
   assert.match(moved.event, /damaged one unit/i);
 });
 
-test("save and resume restores game state", () => {
+test("save and resume restores game state under the requested save namespace", () => {
   const memory = new Map();
   const storage = { setItem: (key, value) => memory.set(key, value), getItem: key => memory.get(key) };
   const state = { ...createInitialState(), credits: 420, cargo: { food: 10, machinery: 0 } };
-  saveGame(state, storage);
-  const restored = loadGame(storage);
+  saveGame(state, storage, "starfarer-test-save-v1");
+  assert.equal(memory.has("starfarer-save-v1"), false);
+  const restored = loadGame(storage, "starfarer-test-save-v1");
   assert.equal(restored.credits, 420);
   assert.equal(restored.cargo.food, 10);
 });
@@ -87,12 +87,32 @@ test("complete no-incident trading loop returns 720 credits", () => {
   assert.equal(cargoUsed(state), 0);
 });
 
-test("corrupt or over-capacity saves safely start a new game", () => {
+test("corrupt and over-capacity saves safely start a new game", () => {
   const storage = { getItem: () => JSON.stringify({ location: "Ironfall", credits: 500, cargo: { food: 11, machinery: 0 }, trips: 1 }) };
   const restored = loadGame(storage);
   assert.equal(restored.location, "Greenhaven");
   assert.equal(restored.credits, 500);
   assert.equal(cargoUsed(restored), 0);
+});
+
+test("parseable saves with missing or invalid required fields safely reset", () => {
+  const invalidSaves = [
+    { credits: 500, cargo: { food: 0, machinery: 0 }, trips: 0 },
+    { location: "Greenhaven", cargo: { food: 0, machinery: 0 }, trips: 0 },
+    { location: "Greenhaven", credits: 500, trips: 0 },
+    { location: "Greenhaven", credits: 500, cargo: { food: 0, machinery: 0 } },
+    { location: "Greenhaven", credits: -1, cargo: { food: 0, machinery: 0 }, trips: 0 },
+    { location: "Greenhaven", credits: 500, cargo: { food: 0, machinery: 0 }, trips: -1 },
+    { location: "Greenhaven", credits: 500, cargo: { food: 0, machinery: 0 }, trips: 0, savedAt: "not-a-date" }
+  ];
+  for (const invalid of invalidSaves) {
+    const storage = { getItem: () => JSON.stringify(invalid) };
+    const restored = loadGame(storage);
+    assert.equal(restored.location, "Greenhaven");
+    assert.equal(restored.credits, 500);
+    assert.equal(cargoUsed(restored), 0);
+    assert.equal(restored.trips, 0);
+  }
 });
 
 test("restored activity log is bounded and non-string entries are discarded", () => {
