@@ -123,6 +123,8 @@ export function loadGame(storage, saveKey = "starfarer-save-v1") {
       Object.hasOwn(SYSTEMS, parsed.location) &&
       Number.isSafeInteger(parsed.credits) && parsed.credits >= 0 &&
       parsed.cargo && typeof parsed.cargo === "object" && !Array.isArray(parsed.cargo) &&
+      Object.keys(parsed.cargo).length === Object.keys(COMMODITIES).length &&
+      Object.keys(COMMODITIES).every(commodity => Object.hasOwn(parsed.cargo, commodity)) &&
       Number.isSafeInteger(parsed.cargo.food) && Number.isSafeInteger(parsed.cargo.machinery) &&
       parsed.cargo.food >= 0 && parsed.cargo.machinery >= 0 &&
       parsed.cargo.food + parsed.cargo.machinery <= CAPACITY &&
