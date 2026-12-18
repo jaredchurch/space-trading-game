@@ -1,0 +1,125 @@
+import { SYSTEMS, COMMODITIES, createInitialState, buyCommodity, sellCommodity, travelTo, cargoUsed, saveGame, loadGame } from "./game-core.js";
+
+const $ = id => document.getElementById(id);
+const storage = {
+  getItem: key => window.localStorage.getItem(key),
+  setItem: (key, value) => window.localStorage.setItem(key, value)
+};
+let state = loadGame(storage);
+let travelling = false;
+let toastTimer;
+
+function notify(message) {
+  const toast = $("toast");
+  toast.textContent = message;
+  toast.classList.add("show");
+  window.clearTimeout(toastTimer);
+  toastTimer = window.setTimeout(() => toast.classList.remove("show"), 2400);
+}
+
+function persist() {
+  try {
+    saveGame(state, storage);
+    $("save-status").textContent = "AUTO-SAVE ON";
+  } catch {
+    $("save-status").textContent = "SAVE UNAVAILABLE";
+  }
+}
+
+function tradeCard(commodity) {
+  const details = COMMODITIES[commodity];
+  const price = SYSTEMS[state.location].prices[commodity];
+  const quantity = state.cargo[commodity];
+  const free = state.capacity - cargoUsed(state);
+  const affordable = Math.floor(state.credits / price);
+  const maxBuy = Math.max(0, Math.min(free, affordable));
+  const buyQty = Math.min(5, maxBuy);
+  const sellQty = Math.min(5, quantity);
+  return `<article class="market-item">
+    <div><div class="commodity-name"><span class="commodity-icon">${details.icon}</span>${details.name}</div><div class="commodity-price">₡${price.toLocaleString()} <span class="muted">/ unit</span></div></div>
+    <div class="commodity-actions">
+      <button class="button button-secondary" data-action="buy" data-commodity="${commodity}" data-quantity="${buyQty}" ${buyQty < 1 || travelling ? "disabled" : ""}>Buy ${buyQty || "—"}</button>
+      <button class="button button-secondary" data-action="sell" data-commodity="${commodity}" data-quantity="${sellQty}" ${sellQty < 1 || travelling ? "disabled" : ""}>Sell ${sellQty || "—"}</button>
+    </div>
+  </article>`;
+}
+
+function render() {
+  const system = SYSTEMS[state.location];
+  const destination = state.location === "Greenhaven" ? "Ironfall" : "Greenhaven";
+  const target = SYSTEMS[destination];
+  $("current-location").textContent = state.location;
+  $("credits").textContent = `₡${state.credits.toLocaleString()}`;
+  $("cargo-used").textContent = `${cargoUsed(state)} / ${state.capacity} units`;
+  $("trips").textContent = state.trips;
+  $("system-name").textContent = system.name;
+  $("system-description").textContent = system.description;
+  $("system-facts").innerHTML = [
+    ["ECONOMY", system.economy], ["GOVERNMENT", system.government],
+    ["SECURITY", system.security], ["PIRACY", system.piracy],
+    ["TECH LEVEL", system.technology]
+  ].map(([label, value]) => `<div class="fact"><span>${label}</span><strong>${value}</strong></div>`).join("");
+  $("destination-name").textContent = destination;
+  $("destination-summary").textContent = target.destinationSummary;
+  $("travel-button").innerHTML = `Launch for ${destination} <span>→</span>`;
+  $("travel-button").disabled = travelling;
+  $("travel-progress").hidden = !travelling;
+  $("market-list").innerHTML = Object.keys(COMMODITIES).map(tradeCard).join("");
+  $("cargo-capacity-label").textContent = `${cargoUsed(state)} / ${state.capacity} UNITS`;
+  $("cargo-list").innerHTML = Object.keys(COMMODITIES).filter(key => state.cargo[key] > 0).map(key =>
+    `<div class="cargo-row"><span>${COMMODITIES[key].name}</span><span>${state.cargo[key]} units</span></div>`
+  ).join("") || '<p class="empty-cargo">Your hold is empty. Time to find a profitable cargo.</p>';
+  $("cargo-meter-fill").style.width = `${cargoUsed(state) / state.capacity * 100}%`;
+  $("activity-log").innerHTML = state.log.map(item =>
+    `<li><span class="log-time">${item.time}</span>${item.message}</li>`
+  ).join("");
+  persist();
+}
+
+function applyTrade(operation, commodity, quantity) {
+  const outcome = operation === "buy"
+    ? buyCommodity(state, commodity, quantity)
+    : sellCommodity(state, commodity, quantity);
+  if (outcome.error) notify(outcome.error);
+  else {
+    state = outcome.state;
+    notify(operation === "buy" ? "Cargo purchased." : "Cargo sold.");
+    render();
+  }
+}
+
+$("market-list").addEventListener("click", event => {
+  const button = event.target.closest("button[data-action]");
+  if (!button || travelling) return;
+  applyTrade(button.dataset.action, button.dataset.commodity, Number(button.dataset.quantity));
+});
+
+$("travel-button").addEventListener("click", () => {
+  if (travelling) return;
+  travelling = true;
+  render();
+  window.setTimeout(() => {
+    const destination = state.location === "Greenhaven" ? "Ironfall" : "Greenhaven";
+    const outcome = travelTo(state, destination);
+    state = outcome.state;
+    travelling = false;
+    render();
+    notify(outcome.event || `Docked at ${destination}.`);
+  }, 2200);
+});
+
+$("new-game").addEventListener("click", () => {
+  if (!window.confirm("Start a new game? Your saved progress will be replaced.")) return;
+  state = createInitialState();
+  try { window.localStorage.removeItem("starfarer-save-v1"); } catch {}
+  render();
+  notify("New flight started at Greenhaven.");
+});
+
+$("clear-log").addEventListener("click", () => {
+  state = { ...state, log: [] };
+  render();
+});
+
+render();
+if (state.savedAt) $("save-status").textContent = "SAVED GAME RESTORED";
