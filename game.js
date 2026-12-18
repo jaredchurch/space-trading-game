@@ -73,7 +73,7 @@ function render() {
   $("cargo-list").innerHTML = Object.keys(COMMODITIES).filter(key => state.cargo[key] > 0).map(key =>
     `<div class="cargo-row"><span>${COMMODITIES[key].name}</span><span>${state.cargo[key]} units</span></div>`
   ).join("") || '<p class="empty-cargo">Your hold is empty. Time to find a profitable cargo.</p>';
-  $("cargo-meter-fill").style.width = `${cargoUsed(state) / state.capacity * 100}%`;
+  $("cargo-meter-fill").className = `fill-${cargoUsed(state)}`;
   $("activity-log").innerHTML = state.log.map(item =>
     `<li><span class="log-time">${escapeHTML(item.time)}</span>${escapeHTML(item.message)}</li>`
   ).join("");
