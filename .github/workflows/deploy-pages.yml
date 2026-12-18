@@ -22,6 +22,12 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v4
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Run gameplay tests
+        run: npm test
       - name: Configure Pages
         uses: actions/configure-pages@v5
       - name: Check for site content
@@ -29,13 +35,13 @@ jobs:
           if [[ ! -f index.html ]]; then
             echo "::error::No index.html found in the repository root. Add your site content, then push again."
             exit 1
-          fi
       - name: Upload Pages artifact
         uses: actions/upload-pages-artifact@v3
         with:
           name: github-pages
           path: .
   deploy:
+    if: github.ref == 'refs/heads/main'
     needs: build
     environment:
       name: github-pages
