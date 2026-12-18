@@ -94,3 +94,15 @@ test("corrupt or over-capacity saves safely start a new game", () => {
   assert.equal(restored.credits, 500);
   assert.equal(cargoUsed(restored), 0);
 });
+
+test("restored activity log is bounded and non-string entries are discarded", () => {
+  const longText = "x".repeat(1000);
+  const storage = { getItem: () => JSON.stringify({
+    location: "Greenhaven", credits: 500, cargo: { food: 0, machinery: 0 }, trips: 0,
+    log: [{ time: longText, message: longText }, { time: 1, message: "discard me" }]
+  }) };
+  const restored = loadGame(storage);
+  assert.equal(restored.log.length, 1);
+  assert.equal(restored.log[0].time.length, 32);
+  assert.equal(restored.log[0].message.length, 300);
+});
