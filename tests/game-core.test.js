@@ -1,0 +1,75 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { createInitialState, buyCommodity, sellCommodity, travelTo, cargoUsed, saveGame, loadGame } from "../game-core.js";
+
+test("new game starts at Greenhaven with 500 credits and an empty ten-unit hold", () => {
+  const state = createInitialState();
+  assert.equal(state.location, "Greenhaven");
+  assert.equal(state.credits, 500);
+  assert.equal(cargoUsed(state), 0);
+  assert.equal(state.capacity, 10);
+});
+
+test("buying food deducts the correct amount and adds cargo", () => {
+  const start = createInitialState();
+  const bought = buyCommodity(start, "food", 10);
+  assert.equal(bought.error, null);
+  assert.equal(bought.state.credits, 420);
+  assert.equal(bought.state.cargo.food, 10);
+});
+
+test("purchase is rejected when it exceeds cargo capacity", () => {
+  const start = createInitialState();
+  const bought = buyCommodity(start, "food", 11);
+  assert.match(bought.error, /cargo space/i);
+  assert.equal(bought.state, start);
+});
+
+test("purchase is rejected when the player cannot afford it", () => {
+  const start = { ...createInitialState(), credits: 20 };
+  const bought = buyCommodity(start, "machinery", 1);
+  assert.match(bought.error, /enough credits/i);
+  assert.equal(bought.state.credits, 20);
+});
+
+test("selling cargo uses the current system price", () => {
+  const start = { ...createInitialState(), cargo: { food: 10, machinery: 0 } };
+  const sold = sellCommodity(start, "food", 10);
+  assert.equal(sold.state.credits, 680);
+  assert.equal(sold.state.cargo.food, 0);
+});
+
+test("cannot sell more cargo than is held", () => {
+  const sold = sellCommodity(createInitialState(), "food", 1);
+  assert.match(sold.error, /do not have/i);
+});
+
+test("safe travel changes system and increments trip count", () => {
+  const moved = travelTo(createInitialState(), "Ironfall", { eventRoll: 0.9, effectRoll: 0.9 });
+  assert.equal(moved.state.location, "Ironfall");
+  assert.equal(moved.state.trips, 1);
+  assert.equal(moved.event, null);
+});
+
+test("travel inspection fee is applied and recorded", () => {
+  const moved = travelTo(createInitialState(), "Ironfall", { eventRoll: 0.1, effectRoll: 0.1 });
+  assert.equal(moved.state.credits, 490);
+  assert.match(moved.event, /inspection/i);
+});
+
+test("travel damage removes one cargo unit", () => {
+  const start = { ...createInitialState(), cargo: { food: 3, machinery: 0 } };
+  const moved = travelTo(start, "Ironfall", { eventRoll: 0.1, effectRoll: 0.7 });
+  assert.equal(moved.state.cargo.food, 2);
+  assert.match(moved.event, /damaged one unit/i);
+});
+
+test("save and resume restores game state", () => {
+  const memory = new Map();
+  const storage = { setItem: (key, value) => memory.set(key, value), getItem: key => memory.get(key) };
+  const state = { ...createInitialState(), credits: 420, cargo: { food: 10, machinery: 0 } };
+  saveGame(state, storage);
+  const restored = loadGame(storage);
+  assert.equal(restored.credits, 420);
+  assert.equal(restored.cargo.food, 10);
+});
