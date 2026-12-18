@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#101923">
+  <meta name="description" content="A small, original space-trading game prototype.">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; font-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'">
+  <title>Starfarer — Trade Routes</title>
+  <link rel="stylesheet" href="./styles.css">
+  <script type="module" src="./game.js"></script>
+</head>
+<body>
+  <div class="shell">
+    <header class="topbar">
+      <a class="brand" href="./" aria-label="Starfarer home"><span class="brand-mark">✦</span> STARFARER</a>
+      <span class="prototype-tag">PLAYABLE PROTOTYPE</span>
+    </header>
+
+    <main>
+      <section class="intro">
+        <p class="eyebrow">THE FRONTIER IS OPEN</p>
+        <h1>Make your fortune<br><em>between the stars.</em></h1>
+        <p class="intro-copy">Two systems. One small freighter. A galaxy of possibilities — starting with your next trade.</p>
+      </section>
+
+      <section class="command-strip" aria-label="Ship status">
+        <div><span class="stat-label">CURRENT LOCATION</span><strong id="current-location">Greenhaven</strong></div>
+        <div><span class="stat-label">CREDITS</span><strong id="credits">₡500</strong></div>
+        <div><span class="stat-label">CARGO HOLD</span><strong id="cargo-used">0 / 10 units</strong></div>
+        <div><span class="stat-label">TRIPS COMPLETED</span><strong id="trips">0</strong></div>
+      </section>
+
+      <div class="game-grid">
+        <section class="panel system-panel">
+          <div class="panel-heading"><div><p class="eyebrow">YOU ARE DOCKED AT</p><h2 id="system-name">Greenhaven</h2></div><span class="status-dot" id="flight-status">DOCKED</span></div>
+          <p class="system-description" id="system-description"></p>
+          <div class="system-facts" id="system-facts"></div>
+          <div class="route-section">
+            <p class="eyebrow">AVAILABLE ROUTE</p>
+            <div class="route-card">
+              <div class="route-icon">↗</div>
+              <div class="route-copy"><strong id="destination-name">Ironfall</strong><span id="destination-summary">Industrial · Higher technology</span></div>
+              <span class="route-distance">SHORT HOP</span>
+            </div>
+            <button class="button button-primary button-wide" id="travel-button" type="button">Launch for Ironfall <span>→</span></button>
+            <div class="travel-progress" id="travel-progress" hidden><div class="travel-progress-bar"></div><span>Plotting route · Stand by</span></div>
+          </div>
+        </section>
+
+        <section class="panel market-panel">
+          <div class="panel-heading"><div><p class="eyebrow">LOCAL EXCHANGE</p><h2>Trade goods</h2></div><span class="market-note">PRICES PER UNIT</span></div>
+          <div id="market-list" class="market-list"></div>
+          <p class="market-footnote">Prices are fixed for this first test. Buy low, travel, and sell high.</p>
+        </section>
+
+        <section class="panel cargo-panel">
+          <div class="panel-heading"><div><p class="eyebrow">YOUR FREIGHTER</p><h2>Cargo manifest</h2></div><span class="market-note" id="cargo-capacity-label">0 / 10 UNITS</span></div>
+          <div id="cargo-list" class="cargo-list"></div>
+          <div class="cargo-meter"><span id="cargo-meter-fill"></span></div>
+          <div class="ship-detail"><span>VESSEL</span><strong>Light freighter</strong><span>HOLD CAPACITY</span><strong>10 units</strong></div>
+        </section>
+
+        <section class="panel log-panel">
+          <div class="panel-heading"><div><p class="eyebrow">SHIP'S LOG</p><h2>Recent activity</h2></div><button class="text-button" id="clear-log" type="button">CLEAR</button></div>
+          <ol id="activity-log" class="activity-log" aria-live="polite"></ol>
+        </section>
+      </div>
+      <div class="bottom-bar"><span>STARFARER <span class="muted">· EARLY FLIGHT TEST</span></span><div><span id="save-status">AUTO-SAVE ON</span><button class="text-button reset-button" id="new-game" type="button">NEW GAME</button></div></div>
+    </main>
+  </div>
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+</body>
+</html>
