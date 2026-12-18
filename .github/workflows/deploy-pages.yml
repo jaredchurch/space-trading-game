@@ -32,7 +32,7 @@ jobs:
         uses: actions/configure-pages@v5
       - name: Check for site content
         run: |
-          if [[ ! -f index.html || ! -f test/index.html ]]; then
+          if [[ ! -f index.html || ! -f test/index.html || ! -f assets/gate.js ]]; then
             echo "::error::The production entry point or test-mode entry point is missing."
             exit 1
           fi
