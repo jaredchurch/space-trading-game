@@ -125,7 +125,10 @@ export function loadGame(storage) {
         parsed.cargo.food < 0 || parsed.cargo.machinery < 0 ||
         parsed.cargo.food + parsed.cargo.machinery > CAPACITY ||
         !Number.isInteger(parsed.trips) || parsed.trips < 0) return createInitialState();
-    return { ...createInitialState(), ...parsed, capacity: CAPACITY };
+    const safeLog = Array.isArray(parsed.log)
+      ? parsed.log.filter(item => item && typeof item.time === "string" && typeof item.message === "string").slice(0, 30)
+      : createInitialState().log;
+    return { ...createInitialState(), ...parsed, log: safeLog, capacity: CAPACITY };
   } catch {
     return createInitialState();
   }
