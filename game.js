@@ -41,8 +41,8 @@ function tradeCard(commodity) {
   return `<article class="market-item">
     <div><div class="commodity-name"><span class="commodity-icon">${details.icon}</span>${details.name}</div><div class="commodity-price">₡${price.toLocaleString()} <span class="muted">/ unit</span></div></div>
     <div class="commodity-actions">
-      <button class="button button-secondary" data-action="buy" data-commodity="${commodity}" data-quantity="${buyQty}" ${buyQty < 1 || travelling ? "disabled" : ""}>Buy ${buyQty || "—"}</button>
-      <button class="button button-secondary" data-action="sell" data-commodity="${commodity}" data-quantity="${sellQty}" ${sellQty < 1 || travelling ? "disabled" : ""}>Sell ${sellQty || "—"}</button>
+      <button class="button button-secondary" aria-label="Buy ${buyQty} ${details.name}" data-action="buy" data-commodity="${commodity}" data-quantity="${buyQty}" ${buyQty < 1 || travelling ? "disabled" : ""}>Buy ${buyQty || "—"}</button>
+      <button class="button button-secondary" aria-label="Sell ${sellQty} ${details.name}" data-action="sell" data-commodity="${commodity}" data-quantity="${sellQty}" ${sellQty < 1 || travelling ? "disabled" : ""}>Sell ${sellQty || "—"}</button>
     </div>
   </article>`;
 }
@@ -65,6 +65,7 @@ function render() {
   $("destination-name").textContent = destination;
   $("destination-summary").textContent = target.destinationSummary;
   $("travel-button").innerHTML = `Launch for ${destination} <span>→</span>`;
+  $("flight-status").textContent = travelling ? "IN TRANSIT" : "DOCKED";
   $("travel-button").disabled = travelling;
   $("new-game").disabled = travelling;
   $("travel-progress").hidden = !travelling;
