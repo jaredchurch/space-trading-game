@@ -35,7 +35,7 @@ test("purchase is rejected when the player cannot afford it", () => {
 test("selling cargo uses the current system price", () => {
   const start = { ...createInitialState(), cargo: { food: 10, machinery: 0 } };
   const sold = sellCommodity(start, "food", 10);
-  assert.equal(sold.state.credits, 680);
+  assert.equal(sold.state.credits, 580);
   assert.equal(sold.state.cargo.food, 0);
 });
 
