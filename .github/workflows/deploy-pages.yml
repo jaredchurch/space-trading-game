@@ -35,6 +35,7 @@ jobs:
           if [[ ! -f index.html ]]; then
             echo "::error::No index.html found in the repository root. Add your site content, then push again."
             exit 1
+          fi
       - name: Upload Pages artifact
         uses: actions/upload-pages-artifact@v3
         with:
