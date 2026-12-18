@@ -4,11 +4,13 @@ const $ = id => document.getElementById(id);
 const escapeHTML = value => String(value).replace(/[&<>"']/g, char => ({
   "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
 })[char]);
+const isTestMode = window.location.pathname.split("/").includes("test");
+const saveKey = isTestMode ? "starfarer-test-save-v1" : "starfarer-save-v1";
 const storage = {
   getItem: key => window.localStorage.getItem(key),
   setItem: (key, value) => window.localStorage.setItem(key, value)
 };
-let state = loadGame(storage);
+let state = loadGame(storage, saveKey);
 let travelling = false;
 let toastTimer;
 
@@ -22,7 +24,7 @@ function notify(message) {
 
 function persist() {
   try {
-    saveGame(state, storage);
+    saveGame(state, storage, saveKey);
     $("save-status").textContent = "AUTO-SAVE ON";
   } catch {
     $("save-status").textContent = "SAVE UNAVAILABLE";
@@ -117,7 +119,7 @@ $("new-game").addEventListener("click", () => {
   if (travelling) return;
   if (!window.confirm("Start a new game? Your saved progress will be replaced.")) return;
   state = createInitialState();
-  try { window.localStorage.removeItem("starfarer-save-v1"); } catch {}
+  try { window.localStorage.removeItem(saveKey); } catch {}
   render();
   notify("New flight started at Greenhaven.");
 });
