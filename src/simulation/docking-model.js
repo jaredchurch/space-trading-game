@@ -49,14 +49,14 @@ export function getDockingGuidance(shipState, station) {
   return {
     distance: Math.max(0, Math.round(localPosition.z)),
     planeDistance: localPosition.z,
-    lateral: localPosition.y,
-    vertical: localPosition.z,
+    lateral: localPosition.x,
+    vertical: localPosition.y,
     roll: degrees(angles.z),
     pitch: degrees(angles.x),
     yaw: degrees(angles.y),
     angularError: degrees(2 * Math.acos(THREE.MathUtils.clamp(Math.abs(delta.w), 0, 1))),
     approachSpeed: inwardSpeed,
-    lateralSpeed: Math.hypot(localVelocity.y, localVelocity.z),
+    lateralSpeed: Math.hypot(localVelocity.x, localVelocity.y),
     portPosition: frame.position,
     portVelocity: frame.portVelocity,
     outward: frame.outward
