@@ -101,3 +101,15 @@ test("backing out of an approach does not trigger docking", () => {
   assert.equal(docking.status, "approach");
   assert.doesNotMatch(docking.message, /CLAMPS ENGAGED/);
 });
+
+test("a docked ship follows the station as its port rotates", () => {
+  const target = station();
+  const ship = shipAt(-1);
+  const docking = createDockingState();
+  docking.status = "docked";
+  const before = ship.position.clone();
+  target.rotation.z = 0.2;
+  updateDocking(docking, ship, target);
+  assert.ok(ship.position.distanceTo(before) > 1);
+  assert.ok(ship.velocity.length() > 0);
+});
