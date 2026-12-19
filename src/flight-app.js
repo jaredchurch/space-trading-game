@@ -13,7 +13,7 @@ function makeElement(tag, className, text) {
   return node;
 }
 
-function createNavigationOverlay(host) {
+function createNavigationOverlay(host, plannedDestinationId = null) {
   const overlay = makeElement("div", "flight-hud");
   const scanner = makeElement("section", "scanner-panel");
   scanner.setAttribute("aria-label", "System scanner");
@@ -38,6 +38,7 @@ function createNavigationOverlay(host) {
   bearing.id = "scanner-bearing";
   scanner.append(title, radar, contactName, bearing);
 
+  const planned = makeElement("div", "flight-destination", `PLANNED JUMP: ${plannedDestinationId ? plannedDestinationId.toUpperCase() : "NONE"}`);
   const direction = makeElement("div", "station-direction");
   direction.setAttribute("aria-label", "Station direction and distance");
   const arrow = makeElement("span", "station-arrow", "▲");
@@ -71,7 +72,7 @@ function createNavigationOverlay(host) {
     fullscreen.setAttribute("aria-label", active ? "Exit full-screen flight view" : "Enter full-screen flight view");
   };
   document.addEventListener("fullscreenchange", updateFullscreenLabel);
-  overlay.append(scanner, direction, docking, reticle, controls, fullscreen);
+  overlay.append(scanner, direction, planned, docking, reticle, controls, fullscreen);
   host.append(overlay);
 
   const distance = details.querySelector("small");
@@ -94,6 +95,9 @@ function createNavigationOverlay(host) {
       overlay.querySelector("#dock-status").textContent = dockingState.message;
       overlay.dataset.docked = String(dockingState.status === "docked");
     },
+    setPlannedDestination(name) {
+      planned.textContent = `PLANNED JUMP: ${name ? name.toUpperCase() : "NONE"}`;
+    },
     setSystemName(name) {
       contactName.textContent = `${name.toUpperCase()} STATION`;
       direction.querySelector("strong").textContent = `${name.toUpperCase()} STATION`;
@@ -102,7 +106,7 @@ function createNavigationOverlay(host) {
   };
 }
 
-export function startFlight({ systemId = "Greenhaven", onFlightReady = () => {}, onDocked = () => {}, onJump = () => null } = {}) {
+export function startFlight({ systemId = "Greenhaven", plannedDestinationId = null, onFlightReady = () => {}, onDocked = () => {}, onJump = () => null } = {}) {
   const host = document.querySelector("#flight-view");
   if (!host) return null;
   const status = document.querySelector("#flight-speed");
@@ -116,7 +120,7 @@ export function startFlight({ systemId = "Greenhaven", onFlightReady = () => {},
   state.orientation.copy(launchFrame.portOrientation);
   state.velocity.copy(launchFrame.portVelocity);
   onFlightReady(state);
-  const navigationHud = createNavigationOverlay(host);
+  const navigationHud = createNavigationOverlay(host, plannedDestinationId);
   const dockingState = createDockingState();
   dockingState.previousPlaneDistance = DOCKING_PORT.safeRecoveryDistance;
   dockingState.previousShipPosition = state.position.clone();
@@ -201,6 +205,7 @@ export function startFlight({ systemId = "Greenhaven", onFlightReady = () => {},
       if (jump?.ok && jump.arrivalPosition) {
         view.setSystem(jump.systemId);
         navigationHud.setSystemName(jump.systemId);
+        navigationHud.setPlannedDestination(null);
         resetForArrival(jump.arrivalPosition);
       }
     }
