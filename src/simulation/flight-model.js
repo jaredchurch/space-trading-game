@@ -2,7 +2,7 @@ import * as THREE from "three";
 
 export const FLIGHT_STEP = 1 / 60;
 export const FLIGHT_LIMITS = Object.freeze({
-  thrust: 34,
+  thrust: 34,\n  lateralThrust: 20,
   reverseThrust: 18,
   rotation: 1.35,
   linearDamping: 0.08,
@@ -28,7 +28,7 @@ const clampLength = (vector, maximum) => {
 
 export function stepFlight(state, input, dt = FLIGHT_STEP, limits = FLIGHT_LIMITS) {
   if (!Number.isFinite(dt) || dt <= 0 || dt > 0.1) throw new RangeError("Flight step must be between 0 and 0.1 seconds");
-  const localThrust = new THREE.Vector3(input.thrust ?? 0, 0, 0);
+  const localThrust = new THREE.Vector3(input.strafe ?? 0, input.lift ?? 0, 0);
   const localRotation = new THREE.Vector3(input.pitch ?? 0, input.yaw ?? 0, input.roll ?? 0);
   const forward = new THREE.Vector3(0, 0, -1).applyQuaternion(state.orientation);
   const boost = input.boost ? 1.5 : 1;
@@ -36,7 +36,7 @@ export function stepFlight(state, input, dt = FLIGHT_STEP, limits = FLIGHT_LIMIT
 
   // Hybrid Newtonian movement: thrust changes velocity; releasing it retains
   // forward momentum. Flight assist counters lateral and vertical slip only.
-  state.velocity.addScaledVector(forward, localThrust.x * thrustPower * dt);
+  state.velocity.addScaledVector(forward, (input.thrust ?? 0) * thrustPower * dt);\n  const lateralPower = limits.lateralThrust ?? limits.thrust * 0.6;\n  const right = new THREE.Vector3(1, 0, 0).applyQuaternion(state.orientation);\n  const up = new THREE.Vector3(0, 1, 0).applyQuaternion(state.orientation);\n  state.velocity.addScaledVector(right, localThrust.x * lateralPower * dt);\n  state.velocity.addScaledVector(up, localThrust.y * lateralPower * dt);
   state.velocity.multiplyScalar(Math.exp(-limits.linearDamping * dt));
   if (state.assist) {
     const localVelocity = state.velocity.clone().applyQuaternion(state.orientation.clone().invert());
