@@ -89,6 +89,14 @@ try {
     assert.ok(await canvas.evaluate(element => element.getBoundingClientRect().width > 0),
       `${path}: canvas has no visible width`);
     assert.equal(await page.locator("#scanner-contact-name").textContent(), "GREENHAVEN STATION");
+    assert.equal(await page.locator(".flight-fullscreen-button").count(), 1,
+      "Flight view should expose a full-screen control");
+    assert.equal(await page.locator(".scanner-panel").evaluate(element => {
+      const style = getComputedStyle(element);
+      return style.bottom !== "auto" && style.top === "auto";
+    }), true, "Scanner should be anchored to the lower-left of the flight view");
+    assert.equal(await canvas.getAttribute("aria-label"), "First-person space flight view",
+      "Normal flight view should be first-person and ship-free");
     assert.match(await page.locator("#scanner-bearing").textContent(), /BEARING 0° · RANGE 2,800 u/);
     assert.equal(await page.locator("#station-distance").textContent(), "2,800 u");
     assert.equal(await page.locator("#scanner-contact").evaluate(element => element.style.top), "13%",
@@ -98,7 +106,7 @@ try {
     if (isTest) {
       await cameraButton.waitFor({ state: "visible" });
       await cameraButton.click();
-      assert.equal(await cameraButton.textContent(), "COCKPIT VIEW");
+      assert.equal(await cameraButton.textContent(), "FIRST-PERSON VIEW");
     } else {
       assert.equal(await cameraButton.count(), 0,
         "Production page contains the test-only chase-camera control");
