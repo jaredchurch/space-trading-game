@@ -30,22 +30,26 @@ export function stepFlight(state, input, dt = FLIGHT_STEP, limits = FLIGHT_LIMIT
   if (!Number.isFinite(dt) || dt <= 0 || dt > 0.1) throw new RangeError("Flight step must be between 0 and 0.1 seconds");
   const localThrust = new THREE.Vector3(input.thrust ?? 0, 0, 0);
   const localRotation = new THREE.Vector3(input.pitch ?? 0, input.yaw ?? 0, input.roll ?? 0);
-
-  // Apply local thrust along the ship's forward axis. Releasing the key does not
-  // remove velocity: only gentle environmental drag acts on the ship.
   const forward = new THREE.Vector3(0, 0, -1).applyQuaternion(state.orientation);
   const boost = input.boost ? 1.5 : 1;
   const thrustPower = (localThrust.x >= 0 ? limits.thrust : limits.reverseThrust) * boost;
+
+  // Hybrid Newtonian movement: thrust changes velocity; releasing it retains
+  // forward momentum. Flight assist counters lateral and vertical slip only.
   state.velocity.addScaledVector(forward, localThrust.x * thrustPower * dt);
   state.velocity.multiplyScalar(Math.exp(-limits.linearDamping * dt));
+  if (state.assist) {
+    const localVelocity = state.velocity.clone().applyQuaternion(state.orientation.clone().invert());
+    const stabilisation = Math.exp(-limits.assistStrength * dt);
+    localVelocity.x *= stabilisation;
+    localVelocity.y *= stabilisation;
+    state.velocity.copy(localVelocity.applyQuaternion(state.orientation));
+  }
   clampLength(state.velocity, limits.maxSpeed);
 
   const desiredAngular = localRotation.multiplyScalar(limits.rotation);
-  if (state.assist) {
-    state.angularVelocity.lerp(desiredAngular, Math.min(1, limits.assistStrength * dt));
-  } else {
-    state.angularVelocity.lerp(desiredAngular, Math.min(1, 5 * dt));
-  }
+  const response = state.assist ? limits.assistStrength : 5;
+  state.angularVelocity.lerp(desiredAngular, Math.min(1, response * dt));
   state.angularVelocity.multiplyScalar(Math.exp(-limits.angularDamping * dt));
 
   const rotation = new THREE.Quaternion().setFromEuler(
