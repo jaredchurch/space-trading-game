@@ -62,6 +62,8 @@ function render() {
   $("flight-panel").hidden = stationMode;
   $("game-grid").hidden = !stationMode;
   $("intro").hidden = !stationMode;
+  $("command-strip").hidden = !stationMode;
+  $("bottom-bar").hidden = !stationMode;
   $("current-location").textContent = state.location;
   $("credits").textContent = `₡${state.credits.toLocaleString()}`;
   $("cargo-used").textContent = `${cargoUsed(state)} / ${state.capacity} units`;
