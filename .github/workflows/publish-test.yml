@@ -54,29 +54,29 @@ jobs:
             throw new Error('Only same-repository pull requests targeting main at the tested commit can be published.');
           }
 
-          fs.appendFileSync(process.env.GITHUB_OUTPUT, `pr_number=${pr.number}\\nhead_sha=${run.head_sha}\\n`);
+          fs.appendFileSync(process.env.GITHUB_OUTPUT, `pr_number=${pr.number}\nhead_sha=${run.head_sha}\n`);
           NODE
 
           PR_NUMBER=$(node -e "const e=require(process.env.GITHUB_EVENT_PATH);process.stdout.write(String(e.workflow_run.pull_requests[0].number))")
           RUN_HEAD=$(node -e "const e=require(process.env.GITHUB_EVENT_PATH);process.stdout.write(e.workflow_run.head_sha)")
           CURRENT_PR=$(gh api "repos/$GITHUB_REPOSITORY/pulls/$PR_NUMBER")
-          printf '%s' "$CURRENT_PR" | RUN_HEAD="$RUN_HEAD" EXPECTED_REPO="$GITHUB_REPOSITORY" node <<'NODE'
-          let input = '';
-          process.stdin.setEncoding('utf8');
-          process.stdin.on('data', chunk => input += chunk);
-          process.stdin.on('end', () => {
+          printf '%s' "$CURRENT_PR" | RUN_HEAD="$RUN_HEAD" EXPECTED_REPO="$GITHUB_REPOSITORY" node -e '
+          let input = "";
+          process.stdin.setEncoding("utf8");
+          process.stdin.on("data", chunk => input += chunk);
+          process.stdin.on("end", () => {
             const pr = JSON.parse(input);
             if (
-              pr.state !== 'open' ||
-              pr.base.ref !== 'main' ||
+              pr.state !== "open" ||
+              pr.base.ref !== "main" ||
               pr.base.repo?.full_name !== process.env.EXPECTED_REPO ||
               pr.head.repo?.full_name !== process.env.EXPECTED_REPO ||
               pr.head.sha !== process.env.RUN_HEAD
             ) {
-              throw new Error('PR is closed, changed base/repository, or its head moved since CI completed.');
+              throw new Error("PR is closed, changed base/repository, or its head moved since CI completed.");
             }
           });
-          NODE
+          '
 
           echo "eligible=true" >> "$GITHUB_OUTPUT"
 
