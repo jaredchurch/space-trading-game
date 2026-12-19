@@ -1,0 +1,67 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { createFlightInput } from "../src/input/flight-input.js";
+
+function makeEvent(type, values = {}) {
+  const event = new Event(type, { cancelable: true });
+  for (const [key, value] of Object.entries(values)) {
+    Object.defineProperty(event, key, { value });
+  }
+  return event;
+}
+
+test("keyboard maps thrust, pitch, yaw, roll and boost", () => {
+  const previousDocument = globalThis.document;
+  const documentTarget = new EventTarget();
+  documentTarget.pointerLockElement = null;
+  globalThis.document = documentTarget;
+  const target = new EventTarget();
+  const input = createFlightInput(target);
+  try {
+    for (const code of ["KeyW", "ArrowUp", "KeyD", "KeyQ", "ShiftLeft"]) {
+      target.dispatchEvent(makeEvent("keydown", { code }));
+    }
+    assert.deepEqual(input.read(), {
+      pitch: -1, yaw: 1, roll: -1, thrust: 1, boost: true
+    });
+    for (const code of ["KeyW", "ArrowUp", "KeyD", "KeyQ", "ShiftLeft"]) {
+      target.dispatchEvent(makeEvent("keyup", { code }));
+    }
+    assert.deepEqual(input.read(), {
+      pitch: 0, yaw: 0, roll: 0, thrust: 0, boost: false
+    });
+  } finally {
+    input.dispose();
+    globalThis.document = previousDocument;
+  }
+});
+
+test("mouse look is ignored until pointer capture and can be cleared", () => {
+  const previousDocument = globalThis.document;
+  const documentTarget = new EventTarget();
+  documentTarget.pointerLockElement = null;
+  globalThis.document = documentTarget;
+  const target = new EventTarget();
+  const input = createFlightInput(target);
+  try {
+    target.dispatchEvent(makeEvent("mousemove", { movementX: 100, movementY: 50 }));
+    assert.deepEqual(input.read(), {
+      pitch: 0, yaw: 0, roll: 0, thrust: 0, boost: false
+    });
+
+    documentTarget.pointerLockElement = {};
+    documentTarget.dispatchEvent(new Event("pointerlockchange"));
+    target.dispatchEvent(makeEvent("mousemove", { movementX: 100, movementY: -50 }));
+    const captured = input.read();
+    assert.ok(Math.abs(captured.yaw + 0.2) < 0.0001);
+    assert.ok(Math.abs(captured.pitch - 0.1) < 0.0001);
+
+    input.clear();
+    assert.deepEqual(input.read(), {
+      pitch: 0, yaw: 0, roll: 0, thrust: 0, boost: false
+    });
+  } finally {
+    input.dispose();
+    globalThis.document = previousDocument;
+  }
+});
