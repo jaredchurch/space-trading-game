@@ -46,7 +46,11 @@ Introduce Vite as a lightweight build tool:
 - The production and test entry points are built as separate outputs or copied into distinct paths.
 - No application server is required at runtime.
 
-Keep the existing Node.js 22 test environment. Pin dependency versions and commit the lockfile. Review the resulting dependency tree and licences before adopting additional packages.
+Keep the existing Node.js 22 environment. Pin direct dependency versions, commit the npm lockfile and use `npm ci` for every CI and release build. A clean checkout plus the committed lockfile must produce the same dependency graph and build inputs.
+
+Before adopting a package, review its direct and transitive dependency provenance, maintainer activity, release history, security posture and licence compatibility. Record the package/version and licence decision. CI must run dependency vulnerability auditing against the lockfile; define severity thresholds and an owner/process for triage, remediation or documented time-limited exceptions. Do not silently suppress advisories.
+
+GitHub Actions used by build and deployment workflows must be pinned to immutable full commit SHAs, with the corresponding release tag retained in a comment for readability. Keep workflow permissions least-privilege. Pull-request validation must not expose deployment credentials or receive Pages deployment permissions; only trusted pushes to the protected release branch may deploy. Avoid executing untrusted pull-request content in privileged workflows.
 
 ## 3. High-level architecture
 
@@ -185,7 +189,7 @@ An external chase camera is permitted in test mode only for development and flig
 - The chase camera follows the ship with smoothing and collision-aware positioning.
 - The cockpit remains the default even in test mode.
 
-Do not rely on a shared key or hidden UI as a security boundary. The current test site is public client-side code; test-only functionality must contain no secrets or production data.
+Do not rely on a shared key or hidden UI as a security boundary. The current test site is public client-side code; its shared access code is inspectable and bypassable. Treat the entire test deployment, its source, assets, save data and runtime state as public. It must contain no secrets, credentials, private/licensed assets without redistribution rights, privileged operations or sensitive personal/production data. Build-time separation is solely a release-quality and accidental-exposure control, not authorisation. If private testing is ever required, use hosting-level or server-enforced access control; a client-side gate cannot provide it.
 
 ## 6. Star-system scene and navigation
 
@@ -288,14 +292,16 @@ Proposed save structure:
 - ship position, velocity and orientation where resuming in-flight is supported
 - player/session progression and activity log as appropriate
 
-Migration requirements:
+Migration and validation requirements:
 
-- Recognise the existing unversioned MVP save.
-- Migrate credits, cargo, location and trip count without loss.
-- Initialise new ship/flight fields to safe defaults.
-- Reject malformed, oversized or impossible values and recover safely.
+- Recognise the existing unversioned MVP save and migrate credits, cargo, location and trip count without loss; initialise new ship/flight fields to safe defaults.
+- Treat localStorage as fully user-controlled and neither confidential nor integrity-protected. It is convenience persistence only; never trust it for security-sensitive decisions or real-money transactions.
+- Bound the raw serialized save before parsing (proposed maximum: 64 KiB per save) and bound collections and individual strings (for example, at most 30 log entries and 300 characters per message). Define explicit numeric ranges for credits, trip count, fuel, equipment levels, cargo and world coordinates; reject NaN, infinities, unsafe integers, negative values where invalid, unknown identifiers and impossible combinations.
+- Parse into a temporary candidate, validate the complete schema and only then construct runtime state. Do not partially merge unvalidated input into live state.
+- Add an explicit schema version and ordered migration functions. Reject unsupported future versions without rewriting them.
+- Make migration non-destructive: retain the original legacy save until the migrated save has been successfully written and read back. On validation or migration failure, preserve the original bytes and offer a clear recovery/reset choice rather than silently overwriting it. Keep a recoverable backup during migration.
+- Handle unavailable storage, security exceptions and quota errors explicitly. The game must continue in a clearly indicated volatile session where practical, and must not claim that a save succeeded when it did not.
 - Keep production and test save namespaces separate.
-- Never trust saved values as authority for security-sensitive or real-money transactions; there are no such server-side transactions in this static single-player design.
 
 For the first flight increment, saving at a station is the simplest safe checkpoint. Whether mid-flight resume is required should be decided before it is implemented.
 
@@ -303,13 +309,12 @@ For the first flight increment, saving at a station is the simplest safe checkpo
 
 Continue using separate production and test URL paths, but make the distinction at build time:
 
-- Production build contains cockpit camera and player-facing features only.
-- Test build may include chase camera, debug overlays, controlled spawning and reset tools.
-- CI verifies that test-only modules and labels are absent from the production output.
-- Both outputs remain static and same-origin.
-- The shared test key remains a casual deterrent only; it is not authentication.
-
-Do not use environment variables or bundled client configuration as a place for secrets.
+- Produce independent Vite build configurations/entry points for production and test mode. The production bundle must not import, contain or expose chase-camera controls, debug overlays, controlled spawning, test reset tools or other developer-only modules.
+- The test build may include those tools, but its entire output is public and must use non-sensitive synthetic/test data only. The existing shared test key is casual friction only, not authentication.
+- CI must inspect the production artifact (including bundled chunks and source maps, if any) for test-only modules, labels and controls, and fail if they are present. Do not publish production source maps unless there is a deliberate, documented need.
+- Both outputs remain static and same-origin. Build paths and asset URLs must work when hosted beneath the repository's GitHub Pages project-site base path, not merely at domain root.
+- Do not place secrets in environment variables that are exposed to Vite client bundles, bundled configuration, test assets or save data. Any Vite `VITE_*` variable must be assumed public.
+- If private test access is required later, implement hosting-level or server-enforced access control; do not attempt to make the static client gate private.
 
 ## 12. Performance and resilience
 
@@ -342,6 +347,17 @@ Build and validate each increment in test mode. Do not merge a major gameplay in
 
 ## 14. Testing strategy
 
+### Build, deployment and security regression checks
+
+- CI starts from a clean checkout and uses `npm ci`; it must not rely on a developer's existing node_modules or uncommitted generated files.
+- Run tests, dependency vulnerability audit, production build and test build as distinct required checks.
+- Verify the configured Vite base path against the repository's GitHub Pages project URL and inspect the generated HTML/chunk references.
+- Inspect production output for test-only module names, camera/debug controls and test UI strings. Fail closed if a test-only module is included.
+- Inspect test output and its fixtures for credential-like values, private user data and production data; only synthetic data is permitted.
+- Serve the built production and test outputs locally at the same path depth as GitHub Pages and run browser smoke tests under the shipped CSP. Check Three.js/WebGL startup, asset loading, worker requirements, console errors and CSP violations.
+- Verify workflow permissions and triggers: pull-request jobs receive no Pages deployment permission or secrets; only the trusted main-branch deployment job can publish. Review action references for full commit-SHA pinning.
+- Test save byte/entry limits, every numeric and string bound, malformed JSON, corrupted and oversized values, partially valid objects, unknown identifiers, unsupported future schema versions, legacy migration, interrupted migration, backup restoration, storage denial and quota failure. Assert that failed migration never overwrites the original save.
+
 ### Unit tests
 
 - Flight acceleration, inertia, stabilisation and rotation.
@@ -365,16 +381,37 @@ Build and validate each increment in test mode. Do not merge a major gameplay in
 
 Use browser automation for critical user journeys once the new renderer is introduced. Verify startup, input capture/release, cockpit view, docking, save/resume and graceful WebGL failure. Keep tests deterministic by injecting random sources and controlling simulation time.
 
-## 15. Security and licence considerations
+## 15. Security, build and licence requirements
+
+### 15.1 Runtime policy and Content Security Policy
 
 - Bundle dependencies locally; no runtime CDN or remote executable assets.
-- Keep the existing same-origin CSP restrictive and update it only for verified build output needs.
-- Do not treat the test key or test path as a security boundary.
-- Do not store credentials or secrets in client code or save data.
-- Validate save data at the boundary and bound user-controlled values.
-- Keep all game art, models, sounds, names and text original or appropriately licensed.
-- Record third-party package and asset provenance, including licence and version.
-- Worf should independently review the dependency/build approach, production/test separation, save migration and any new input or asset-loading surfaces before implementation is approved.
+- Preserve the current same-origin restrictive CSP as the starting policy. Verify the actual built production and test applications under it, including Three.js/WebGL initialisation, generated asset URLs, fonts/images, any workers and any browser automation. WebGL itself does not justify broad remote origins.
+- Do not add `unsafe-inline`, `unsafe-eval`, wildcard sources or broad remote origins as a convenience. If a specific directive must change, document the exact directive, browser requirement and evidence, and keep its scope as narrow as possible. Prefer external same-origin scripts/styles and avoid inline executable code.
+- Test the built site at the actual GitHub Pages project-site path, not only via a local root URL. Verify that all generated chunks and assets resolve same-origin.
+
+### 15.2 Build and CI release contract
+
+- CI performs a clean checkout, `npm ci`, unit/integration tests, dependency audit, production build and test build.
+- The Pages artifact is assembled only from the explicit Vite output directories; do not copy the repository wholesale or publish development files accidentally.
+- Verify production output excludes all test-only code and developer controls; verify the test output contains no secrets or sensitive data.
+- Run browser smoke tests against the built outputs under the effective CSP. Include startup and WebGL failure handling, and check for unexpected console/CSP errors.
+- Keep pull-request validation unprivileged: no deployment permissions or secrets for untrusted PR code. Deployment runs only from the trusted release branch after required checks.
+- Set workflow permissions explicitly to the minimum required for each job. Pin every third-party GitHub Action to a full immutable commit SHA and annotate it with the corresponding version tag.
+- Dependency audit findings must be triaged. Block releases for known exploitable/high-severity findings unless a documented, approved exception records scope, mitigation and expiry.
+
+### 15.3 Dependencies and assets
+
+- Pin dependency versions and commit the lockfile; use `npm ci` so clean builds use the locked graph.
+- Review direct and transitive package provenance, maintenance health, release history, known vulnerabilities and licence compatibility before adoption; retain a concise inventory of decisions.
+- Keep game art, models, sounds, names and text original or appropriately licensed. Record asset provenance and licence terms before inclusion.
+- Do not store credentials or secrets in client code, Vite-exposed environment variables, test assets or save data.
+
+### 15.4 Client-controlled persistence
+
+- Validate and bound save data at the boundary as described in section 10. LocalStorage is user-controlled, readable and modifiable by the player, and may be unavailable or quota-limited. It provides no confidentiality or tamper resistance.
+
+Worf independently reviews the dependency/build approach, production/test separation, save migration and any new input or asset-loading surfaces before implementation is approved.
 
 ## 16. Decisions and questions requiring confirmation
 
@@ -395,4 +432,6 @@ The following are recommendations or unresolved gameplay choices, not silently a
 
 This document is a technical proposal for review. It does not authorise implementation, merging or deployment of the 3D flight work.
 
-Next gate: Worf independently reviews the design for security and architectural risk. Bunsen then addresses review findings and returns the revised design for the user's approval before implementation begins.
+Worf's first review identified four medium-priority design clarifications: the public test-mode trust boundary; the Vite/GitHub Pages build and CSP contract; dependency and GitHub Actions supply-chain controls; and bounded, non-destructive browser-save migration. These have been addressed in sections 2.2, 5.2, 10, 11, 14 and 15.
+
+Next gate: Worf independently re-reviews this revision. After Worf confirms the findings are adequately addressed, the user must approve the technical design before implementation begins. No implementation, merge or deployment is authorised by this document.
