@@ -15,18 +15,5 @@
 .flight-computer-button{position:absolute;z-index:21;top:54px;left:14px;pointer-events:auto;background:rgba(4,15,25,.9);color:#d8f3ff;border:1px solid rgba(117,240,192,.5);border-radius:4px;padding:9px 11px;font:10px 'DM Mono',monospace;cursor:pointer}
 .flight-computer-button:disabled{opacity:.55;cursor:not-allowed}
 .flight-computer-button[data-phase="FAULT"]{border-color:#e58b73;color:#ffb49f}
-.flight-tuning{position:absolute;z-index:22;right:14px;top:96px;width:min(300px,calc(100% - 28px));display:grid;gap:10px;padding:12px;background:rgba(4,15,25,.94);border:1px solid rgba(255,198,111,.55);border-radius:5px;color:#d8f3ff;font:10px 'DM Mono',monospace}
-.flight-tuning label{display:grid;gap:6px}
-.flight-tuning label:first-of-type{display:flex;align-items:center}
-.flight-tuning input[type=range]{width:100%;accent-color:#9bd7c0}
-.flight-tuning output{color:#ffc978}
-.flight-tuning small{color:#9db5c3}
-@media(max-width:720px){.flight-computer-button{top:46px;left:8px;font-size:8px;padding:7px}.flight-tuning{top:84px;right:8px}}
+.flight-tuning{top:84px;right:8px}}
 
-.test-tuning-menu{position:fixed;z-index:1000;top:72px;right:18px;width:min(300px,calc(100vw - 36px));display:grid;gap:10px;padding:12px;background:rgba(4,15,25,.96);border:1px solid rgba(255,198,111,.65);border-radius:5px;color:#d8f3ff;font:10px 'DM Mono',monospace;box-shadow:0 8px 28px rgba(0,0,0,.35)}
-.test-tuning-menu strong{color:#ffc978;letter-spacing:.12em}
-.test-tuning-menu label{display:grid;gap:6px}
-.test-tuning-menu label:first-of-type{display:flex;align-items:center}
-.test-tuning-menu input[type=range]{width:100%;accent-color:#9bd7c0}
-.test-tuning-menu output{color:#ffc978}
-.test-tuning-menu small{color:#9db5c3;line-height:1.5}
