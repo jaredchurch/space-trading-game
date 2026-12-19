@@ -4,6 +4,7 @@ import { createFixedStepLoop } from "./simulation/fixed-step-loop.js";
 import { createFlightInput } from "./input/flight-input.js";
 import { createFlightScene } from "./rendering/flight-scene.js";
 import { getStationNavigation } from "./navigation/system-world.js";
+import { DOCKING_PORT, createDockingState, getDockingGuidance, updateDocking, validateFlightState } from "./simulation/docking-model.js";
 
 function makeElement(tag, className, text) {
   const node = document.createElement(tag);
@@ -46,6 +47,9 @@ function createNavigationOverlay(host) {
     makeElement("small", "", "2,800 u")
   );
   direction.append(arrow, details);
+  const docking = makeElement("section", "docking-panel");
+  docking.setAttribute("aria-label", "Docking alignment guidance");
+  docking.innerHTML = `<strong>DOCKING ALIGNMENT</strong><span id="dock-distance">PORT RANGE 2,580 u</span><span id="dock-roll">ROLL 0°</span><span id="dock-pitch">PITCH 0°</span><span id="dock-yaw">YAW 0°</span><span id="dock-speed">APPROACH 0 u/s</span><span id="dock-status">LOCATE THE RECTANGULAR PORT</span>`;
   const reticle = makeElement("div", "flight-hud-reticle", "＋");
   reticle.setAttribute("aria-hidden", "true");
   const controls = makeElement("div", "flight-hud-controls",
@@ -67,13 +71,13 @@ function createNavigationOverlay(host) {
     fullscreen.setAttribute("aria-label", active ? "Exit full-screen flight view" : "Enter full-screen flight view");
   };
   document.addEventListener("fullscreenchange", updateFullscreenLabel);
-  overlay.append(scanner, direction, reticle, controls, fullscreen);
+  overlay.append(scanner, direction, docking, reticle, controls, fullscreen);
   host.append(overlay);
 
   const distance = details.querySelector("small");
   distance.id = "station-distance";
   return {
-    update(navigation) {
+    update(navigation, guidance, dockingState) {
       contact.style.left = `${50 + navigation.radarX * 37}%`;
       // Radar top is forward (-Z); a target ahead belongs at the top.
       contact.style.top = `${50 - navigation.radarY * 37}%`;
@@ -82,6 +86,13 @@ function createNavigationOverlay(host) {
       distance.textContent = `${navigation.distance.toLocaleString()} u`;
       arrow.style.transform = `rotate(${navigation.bearingDegrees}deg)`;
       direction.dataset.bearing = String(navigation.bearingDegrees);
+      overlay.querySelector("#dock-distance").textContent = `PORT RANGE ${guidance.distance.toLocaleString()} u`;
+      overlay.querySelector("#dock-roll").textContent = `ROLL ${guidance.roll.toFixed(1)}°`;
+      overlay.querySelector("#dock-pitch").textContent = `PITCH ${guidance.pitch.toFixed(1)}°`;
+      overlay.querySelector("#dock-yaw").textContent = `YAW ${guidance.yaw.toFixed(1)}°`;
+      overlay.querySelector("#dock-speed").textContent = `APPROACH ${guidance.approachSpeed.toFixed(1)} u/s · DRIFT ${guidance.lateralSpeed.toFixed(1)}`;
+      overlay.querySelector("#dock-status").textContent = dockingState.message;
+      overlay.dataset.docked = String(dockingState.status === "docked");
     },
     dispose() { document.removeEventListener("fullscreenchange", updateFullscreenLabel); overlay.remove(); }
   };
@@ -97,16 +108,28 @@ export function startFlight() {
   const view = createFlightScene(host);
   view.ship.visible = false;
   const navigationHud = createNavigationOverlay(host);
+  const dockingState = createDockingState();
   let frameHook = null;
 
   const update = dt => {
-    stepFlight(state, input.read(), dt);
+    if (dockingState.status !== "docked") stepFlight(state, input.read(), dt);
+    view.station.rotation.z += dt * DOCKING_PORT.stationAngularSpeed;
+    if (!validateFlightState(state)) {
+      state.position.set(0, 0, 0);
+      state.velocity.set(0, 0, 0);
+      state.orientation.identity();
+      state.angularVelocity.set(0, 0, 0);
+      dockingState.message = "FLIGHT STATE INVALID · SAFE RESET";
+      dockingState.previousPlaneDistance = null;
+    }
+    updateDocking(dockingState, state, view.station);
     view.ship.position.copy(state.position);
     view.ship.quaternion.copy(state.orientation);
     view.camera.position.copy(state.position);
     view.camera.quaternion.copy(state.orientation);
     const navigation = getStationNavigation(state.position, state.orientation, view.station.position);
-    navigationHud.update(navigation);
+    const guidance = getDockingGuidance(state, view.station);
+    navigationHud.update(navigation, guidance, dockingState);
     frameHook?.(state);
   };
   const render = () => {
@@ -142,6 +165,7 @@ export function startFlight() {
 
   return {
     state,
+    dockingState,
     view,
     setCamera(camera) { view.setActiveCamera(camera); },
     setFrameHook(callback) { frameHook = callback; },
