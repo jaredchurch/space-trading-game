@@ -1,4 +1,4 @@
-import { SYSTEMS, COMMODITIES, createInitialState, buyCommodity, sellCommodity, cargoUsed, saveGame, loadGame } from "./game-core.js";
+import { SYSTEMS, COMMODITIES, createInitialState, buyCommodity, sellCommodity, cargoUsed, saveGame, loadGame, installDockingComputer, DOCKING_COMPUTER_PRICE } from "./game-core.js";
 import { createGameSession, planDestination, launch, completeDocking, attachShipState, canUseStationServices, restoreStationCheckpoint } from "./src/app/game-session.js";
 import { prepareHyperspaceJump } from "./src/navigation/hyperspace-jump.js";
 
@@ -82,8 +82,8 @@ function render() {
   const upgrade = $("docking-computer-upgrade");
   if (upgrade) {
     upgrade.hidden = isTestMode;
-    upgrade.textContent = state.dockingComputerInstalled ? "DOCKING COMPUTER INSTALLED" : "INSTALL DOCKING COMPUTER · ₡250";
-    upgrade.disabled = state.dockingComputerInstalled || !stationMode || state.credits < 250;
+    upgrade.textContent = state.dockingComputerInstalled ? "DOCKING COMPUTER INSTALLED" : "INSTALL DOCKING COMPUTER · ₡${DOCKING_COMPUTER_PRICE}";
+    upgrade.disabled = state.dockingComputerInstalled || !stationMode || state.credits < DOCKING_COMPUTER_PRICE;
   }
   $("flight-status").textContent = stationMode ? "DOCKED" : "IN FLIGHT";
   $("travel-button").disabled = !stationMode;
@@ -182,7 +182,9 @@ $("travel-button").addEventListener("click", event => {
 
 $("docking-computer-upgrade")?.addEventListener("click", () => {
   if (!canUseStationServices(session) || state.dockingComputerInstalled || state.credits < 250) return;
-  state = { ...state, credits: state.credits - 250, dockingComputerInstalled: true, log: [entry("Installed docking computer upgrade for ₡250."), ...state.log].slice(0, 30) };
+  const outcome = installDockingComputer(state);
+  if (outcome.error) return notify(outcome.error);
+  state = outcome.state;
   render();
   notify("Docking computer installed. Fly close to a station before engaging it.");
 });
