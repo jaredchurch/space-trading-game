@@ -12,7 +12,8 @@ export function createGameSession({ currentSystemId = "Greenhaven", plannedDesti
     currentSystemId,
     plannedDestinationSystemId,
     dockingState: DOCKING.DOCKED,
-    transitioning: false
+    transitioning: false,
+    activeShipState: null
   };
 }
 
@@ -46,7 +47,12 @@ export function completeDocking(session) {
   if (session.mode !== MODES.FLIGHT || session.dockingState !== DOCKING.UNDOCKED || session.transitioning) {
     return { ok: false, error: "Docking is not available in the current session state." };
   }
-  return { ok: true, session: { ...session, mode: MODES.STATION, dockingState: DOCKING.DOCKED } };
+  return { ok: true, session: { ...session, mode: MODES.STATION, dockingState: DOCKING.DOCKED, activeShipState: null } };
+}
+
+export function attachShipState(session, shipState) {
+  if (session.mode !== MODES.FLIGHT || session.dockingState !== DOCKING.UNDOCKED || !shipState) return session;
+  return { ...session, activeShipState: shipState };
 }
 
 export function canUseStationServices(session) {
