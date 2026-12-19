@@ -21,9 +21,9 @@ assert.ok(!productionFiles.some(file => file.endsWith("test/index.html")), "Prod
 assert.ok(!productionFiles.some(file => file.includes("dev-entry") || file.includes("test-tools/tuning")), "Production output contains test-only entry or tuning assets");
 const productionText = (await Promise.all(productionFiles.filter(file => /\.(html|js|css)$/.test(file)).map(file => readFile(file, "utf8")))).join("\n");
 const testText = (await Promise.all(testFiles.filter(file => /\.(html|js|css)$/.test(file)).map(file => readFile(file, "utf8")))).join("\n");
-for (const marker of ["createChaseCamera", "CHASE VIEW", "test-tools/chase-camera", "TEST TUNING", "test-tuning-menu"]) {
+for (const marker of ["createChaseCamera", "CHASE VIEW", "test-tools/chase-camera", "TEST TUNING", "test-tuning-menu", "test-tuning-toggle", "test-build-label", "Manual docking tolerance"]) {
   assert.ok(!productionText.includes(marker), `Production output contains test-only marker: ${marker}`);
 }
 assert.ok(testText.includes("createChaseCamera") || testText.includes("CHASE VIEW"), "Test output is missing its developer-only camera controls");
-assert.ok(testText.includes("TEST TUNING") && testText.includes("test-tuning-menu") && testText.includes("Docking computer failure probability"), "Test output is missing the isolated tuning menu and failure control");
+assert.ok(testText.includes("TEST TUNING") && testText.includes("test-tuning-menu") && testText.includes("test-tuning-toggle") && testText.includes("Docking computer failure probability") && testText.includes("Manual docking tolerance") && testText.includes("test-build-label"), "Test output is missing the collapsible tuning menu, build label or tuning controls");
 console.log("Build contract verified: Pages base paths and production/test separation.");
