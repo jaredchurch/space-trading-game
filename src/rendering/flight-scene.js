@@ -73,6 +73,10 @@ export function createFlightScene(container) {
     const height = Math.max(1, container.clientHeight);
     camera.aspect = width / height;
     camera.updateProjectionMatrix();
+    if (activeCamera !== camera) {
+      activeCamera.aspect = width / height;
+      activeCamera.updateProjectionMatrix();
+    }
     renderer.setSize(width, height, false);
   };
   const observer = new ResizeObserver(resize);
