@@ -46,6 +46,7 @@ export function engageDockingComputer(state, shipState, station, dockingState, r
   if (guidance.distance > DOCKING_COMPUTER_CONFIG.engagementDistance || guidance.planeDistance <= 0) {
     return { ok: false, error: `Move within ${DOCKING_COMPUTER_CONFIG.engagementDistance} units of the docking port first.` };
   }
+  state.failureProbability = validateFailureProbability(state.failureProbability);
   state.engaged = true;
   state.phase = "ENGAGING";
   state.faultMessage = null;
