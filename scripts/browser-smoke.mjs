@@ -92,8 +92,9 @@ try {
     assert.equal(await page.locator(".flight-fullscreen-button").count(), 1,
       "Flight view should expose a full-screen control");
     assert.equal(await page.locator(".scanner-panel").evaluate(element => {
-      const style = getComputedStyle(element);
-      return style.bottom !== "auto" && style.top === "auto";
+      const panel = element.getBoundingClientRect();
+      const view = document.querySelector("#flight-view").getBoundingClientRect();
+      return panel.left - view.left < 24 && view.bottom - panel.bottom < 24;
     }), true, "Scanner should be anchored to the lower-left of the flight view");
     assert.equal(await canvas.getAttribute("aria-label"), "First-person space flight view",
       "Normal flight view should be first-person and ship-free");
