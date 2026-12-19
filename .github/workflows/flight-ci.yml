@@ -1,0 +1,40 @@
+name: Flight foundation CI
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches:
+      - "feature/3d-flight-foundation"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: flight-ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+      - name: Set up Node.js
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: 22
+      - name: Install dependencies
+        run: npm install --no-audit --no-fund
+      - name: Run unit tests
+        run: npm test
+      - name: Audit dependencies
+        run: npm audit --audit-level=high
+      - name: Build production output
+        run: npm run build
+      - name: Build test output
+        run: npm run build:test
+      - name: Verify build paths and test separation
+        run: node scripts/verify-build.mjs
