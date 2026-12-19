@@ -1,5 +1,6 @@
 import { SYSTEMS, COMMODITIES, createInitialState, buyCommodity, sellCommodity, travelTo, cargoUsed, saveGame, loadGame } from "./game-core.js";
-import { createGameSession, planDestination, launch, jumpToPlannedDestination, completeDocking, canUseStationServices, restoreStationCheckpoint } from "./src/app/game-session.js";
+import { createGameSession, planDestination, launch, jumpToPlannedDestination, completeDocking, attachShipState, canUseStationServices, restoreStationCheckpoint } from "./src/app/game-session.js";
+import { selectSafeArrivalPosition } from "./src/navigation/system-world.js";
 
 const $ = id => document.getElementById(id);
 const escapeHTML = value => String(value).replace(/[&<>"']/g, char => ({
@@ -127,6 +128,7 @@ $("travel-button").addEventListener("click", event => {
   }
   flight = window.startStarfarerFlight({
     systemId: session.currentSystemId,
+    onFlightReady: shipState => { session = attachShipState(session, shipState); },
     onDocked: () => {
       const result = completeDocking(session);
       if (!result.ok) return;
@@ -140,13 +142,15 @@ $("travel-button").addEventListener("click", event => {
     onJump: () => {
       const result = jumpToPlannedDestination(session);
       if (!result.ok) { notify(result.error); return false; }
+      const arrivalPosition = selectSafeArrivalPosition(result.destination);
+      if (!arrivalPosition) { notify("No safe hyperspace arrival point is available. Jump cancelled."); return null; }
       const outcome = travelTo(state, result.destination);
-      if (outcome.error) { notify(outcome.error); return false; }
+      if (outcome.error) { notify(outcome.error); return null; }
       state = outcome.state;
       session = { ...result.session, plannedDestinationSystemId: null };
       render();
       notify(outcome.event || `Arrived in ${result.destination}. Locate the station and dock manually.`);
-      return { ok: true, systemId: result.destination };
+      return { ok: true, systemId: result.destination, arrivalPosition };
     }
   });
   render();
