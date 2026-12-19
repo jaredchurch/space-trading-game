@@ -11,11 +11,12 @@ function station() {
   value.position.set(0, 0, -2800);
   return value;
 }
-function shipAt(x, y = 0, z = 0) {
+function shipAt(distance, lateral = 0) {
+  const diagonal = lateral * Math.SQRT1_2;
   return {
-    position: new THREE.Vector3(x, y, -2800),
-    velocity: new THREE.Vector3(-10, 0, 0),
-    orientation: new THREE.Quaternion().setFromEuler(new THREE.Euler(0, -Math.PI / 2, 0, "YXZ")),
+    position: new THREE.Vector3(diagonal, 70 + diagonal, -2800 + 220 + distance),
+    velocity: new THREE.Vector3(-0.35, 0, -10),
+    orientation: new THREE.Quaternion().setFromEuler(new THREE.Euler(0, 0, Math.PI / 4, "XYZ")),
     angularVelocity: new THREE.Vector3()
   };
 }
@@ -25,7 +26,7 @@ function primeCrossing(docking) {
 
 test("port guidance exposes the rectangular aperture approach frame", () => {
   const guidance = getDockingGuidance(shipAt(400), station());
-  assert.equal(guidance.distance, 150);
+  assert.equal(guidance.distance, 400);
   assert.ok(Math.abs(guidance.angularError) < 0.01);
 });
 
@@ -47,7 +48,7 @@ test("a misaligned crossing is rejected and safely recovered", () => {
   updateDocking(docking, ship, target);
   assert.equal(docking.status, "approach");
   assert.match(docking.message, /HULL STRIKE/);
-  assert.ok(ship.position.x > DOCKING_PORT.localPosition.x + 100);
+  assert.ok(ship.position.z > -2800 + DOCKING_PORT.localPosition.z + 100);
 });
 
 test("an excessively fast crossing cannot tunnel through the port", () => {
@@ -59,15 +60,15 @@ test("an excessively fast crossing cannot tunnel through the port", () => {
   updateDocking(docking, ship, target);
   assert.equal(docking.status, "approach");
   assert.match(docking.message, /TOO FAST/);
-  assert.ok(ship.position.x > DOCKING_PORT.localPosition.x);
+  assert.ok(ship.position.z > -2800 + DOCKING_PORT.localPosition.z);
 });
 
 test("rotating station transforms the port position and alignment frame", () => {
   const target = station();
   target.rotation.z = Math.PI / 2;
   const guidance = getDockingGuidance(shipAt(400), target);
-  assert.ok(Math.abs(guidance.portPosition.y - 250) < 0.001);
-  assert.ok(Math.abs(guidance.portPosition.x) < 0.001);
+  assert.ok(Math.abs(guidance.portPosition.x + 70) < 0.001);
+  assert.ok(Math.abs(guidance.portPosition.y) < 0.001);
 });
 
 test("invalid or unbounded flight state is rejected", () => {
