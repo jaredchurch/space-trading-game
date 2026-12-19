@@ -94,6 +94,23 @@ try {
     assert.equal(await page.locator(".docking-panel").count(), 1,
       "Flight view should expose rectangular-port alignment guidance");
     assert.match(await page.locator("#dock-status").textContent(), /RECTANGULAR PORT/);
+    await page.waitForFunction(() => document.querySelector("#flight-status")?.textContent === "IN FLIGHT");
+    assert.equal(await page.locator("#travel-button").isDisabled(), true,
+      "Hyperspace travel must be unavailable while undocked");
+    assert.equal(await page.locator("#market-list button").first().isDisabled(), true,
+      "Station trading must be unavailable while undocked");
+    await page.evaluate(() => window.dispatchEvent(new CustomEvent("starfarer:docking-state", {
+      detail: { status: "docked" }
+    })));
+    assert.equal(await page.locator("#travel-button").isDisabled(), false,
+      "Docking should restore station services");
+    assert.equal(await page.locator("#market-list button").first().isDisabled(), false,
+      "Docking should restore trading");
+    await page.evaluate(() => window.dispatchEvent(new CustomEvent("starfarer:docking-state", {
+      detail: { status: "approach" }
+    })));
+    assert.equal(await page.locator("#travel-button").isDisabled(), true,
+      "Undocking should lock station services again");
     assert.equal(await page.locator(".scanner-panel").evaluate(element => {
       const panel = element.getBoundingClientRect();
       const view = document.querySelector("#flight-view").getBoundingClientRect();
