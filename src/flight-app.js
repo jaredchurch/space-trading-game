@@ -233,6 +233,7 @@ export function startFlight({ systemId = "Greenhaven", plannedDestinationId = nu
     dispose() {
       loop.stop();
       input.dispose();
+      assistButton.removeEventListener("click", toggleAssist);
       navigationHud.dispose();
       window.removeEventListener("keydown", onKeyDown);
       document.removeEventListener("visibilitychange", onVisibility);
