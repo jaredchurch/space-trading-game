@@ -41,7 +41,7 @@ export function createInitialState() {
     capacity: CAPACITY,
     trips: 0,
     log: [entry("Welcome aboard. Your freighter is docked at Greenhaven. Find a trade route and make your first credits.")],
-    savedAt: null
+    dockingComputerInstalled: false,\n    savedAt: null
   };
 }
 
@@ -135,7 +135,7 @@ export function loadGame(storage, saveKey = "starfarer-save-v1") {
         .slice(0, 30)
         .map(item => ({ time: item.time.slice(0, 32), message: item.message.slice(0, 300) }))
       : createInitialState().log;
-    return { ...createInitialState(), ...parsed, log: safeLog, capacity: CAPACITY };
+    return { ...createInitialState(), ...parsed, dockingComputerInstalled: parsed.dockingComputerInstalled === true, log: safeLog, capacity: CAPACITY };
   } catch {
     return createInitialState();
   }
