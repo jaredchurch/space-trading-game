@@ -1,4 +1,3 @@
-import * as THREE from "three";
 import { createFlightState, stepFlight, toggleFlightAssist } from "./simulation/flight-model.js";
 import { createFixedStepLoop } from "./simulation/fixed-step-loop.js";
 import { createFlightInput } from "./input/flight-input.js";
@@ -112,7 +111,7 @@ function createNavigationOverlay(host, systemId = "Greenhaven", plannedDestinati
   };
 }
 
-export function startFlight({ systemId = "Greenhaven", plannedDestinationId = null, dockingComputerEquipped = false, dockingComputerFailureProbability = 2, testMode = false, onFlightReady = () => {}, onDocked = () => {}, onJump = () => null } = {}) {
+export function startFlight({ systemId = "Greenhaven", plannedDestinationId = null, dockingComputerEquipped = false, dockingComputerFailureProbability = 2, onFlightReady = () => {}, onDocked = () => {}, onJump = () => null } = {}) {
   const host = document.querySelector("#flight-view");
   if (!host) return null;
   const status = document.querySelector("#flight-speed");
@@ -138,7 +137,7 @@ export function startFlight({ systemId = "Greenhaven", plannedDestinationId = nu
 
   const update = dt => {
     let computerInput = null;
-    if (dockingComputer.engaged) computerInput = updateDockingComputer(dockingComputer, state, view.station, dockingState, dt);
+    if (dockingComputer.engaged) computerInput = updateDockingComputer(dockingComputer, state, view.station, dockingState);
     if (dockingState.status !== "docked" && !computerInput?.fault) stepFlight(state, computerInput || input.read(), dt);
     view.station.rotation.z += dt * DOCKING_PORT.stationAngularSpeed;
     if (!validateFlightState(state)) {
