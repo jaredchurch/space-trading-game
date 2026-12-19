@@ -3,7 +3,7 @@ import * as THREE from "three";
 export function createFlightScene(container) {
   const scene = new THREE.Scene();
   scene.background = new THREE.Color(0x030912);
-  scene.fog = new THREE.FogExp2(0x030912, 0.00065);
+  scene.fog = new THREE.FogExp2(0x030912, 0.000025);
 
   const camera = new THREE.PerspectiveCamera(72, 1, 0.1, 30000);
   camera.position.set(0, 0.15, 0);
