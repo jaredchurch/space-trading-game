@@ -31,9 +31,17 @@ The production build is written to `dist/`. The separate test build is written t
 
 The normal view is a clean first-person space view with no visible ship or cockpit. Use the Full Screen control to expand the flight view to the browser screen; press Escape to leave full-screen mode. The freighter is visible only when the test-only chase camera is enabled. Flight uses a fixed 60 Hz simulation step and retains forward inertia after thrust is released. Flight assist counters lateral and vertical drift. In-system flight does not consume fuel.
 
-## Existing trading loop and saves
+## Station, flight and hyperspace journey
 
-The existing economy code and local browser save key are retained. The trading interface remains below the flight view. Production and test builds use separate save keys.
+- Loading a save opens the station interface with the ship docked. The 3D renderer does not start until Launch is selected.
+- Launch requests full-screen mode and places the ship just outside the station's rectangular docking port.
+- Fly freely in the current system. Use **J** to jump to the planned system; Launch and jump are separate actions.
+- Hyperspace arrival is in validated open space near the destination station. The station appears on the scanner immediately, but the ship remains undocked.
+- Fly to the rectangular port and dock manually. Station trading and management return only after successful docking.
+- Saves are written at station checkpoints only. Loading restores the ship docked at the saved system and preserves the planned destination. Mid-flight resume is not included.
+- Existing credits, cargo, trip and travel-event rules are retained. This increment does not add fuel costs, fuel upgrades or jump-range restrictions.
+
+Production and test builds use separate save keys.
 
 ## Security and test-build boundary
 
