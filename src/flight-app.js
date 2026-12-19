@@ -98,7 +98,7 @@ function createNavigationOverlay(host) {
   };
 }
 
-export function startFlight() {
+export function startFlight({ onDocked = () => {}, onJump = () => false } = {}) {
   const host = document.querySelector("#flight-view");
   if (!host) return null;
   const status = document.querySelector("#flight-speed");
@@ -111,6 +111,7 @@ export function startFlight() {
   const dockingState = createDockingState();
   let lastDockingStatus = null;
   let frameHook = null;
+  let dockNotified = false;
 
   const update = dt => {
     if (dockingState.status !== "docked") stepFlight(state, input.read(), dt);
@@ -128,6 +129,11 @@ export function startFlight() {
     if (lastDockingStatus !== dockingState.status) {
       lastDockingStatus = dockingState.status;
       window.dispatchEvent(new CustomEvent("starfarer:docking-state", { detail: { status: dockingState.status } }));
+      if (dockingState.status === "docked" && !dockNotified) {
+        dockNotified = true;
+        onDocked();
+        return;
+      }
     }
     view.ship.position.copy(state.position);
     view.ship.quaternion.copy(state.orientation);
@@ -150,6 +156,18 @@ export function startFlight() {
     assistButton.setAttribute("aria-pressed", String(enabled));
   };
   assistButton.addEventListener("click", toggleAssist);
+  const resetForArrival = () => {
+    state.position.set(0, 0, 0);
+    state.velocity.set(0, 0, 0);
+    state.orientation.identity();
+    state.angularVelocity.set(0, 0, 0);
+    dockingState.status = "approach";
+    dockingState.message = "ARRIVED IN OPEN SPACE · LOCATE THE STATION";
+    dockingState.previousPlaneDistance = null;
+    dockingState.previousShipPosition = null;
+    dockNotified = false;
+    lastDockingStatus = null;
+  };
   const onKeyDown = event => {
     if (event.code === "Space" && !event.repeat && dockingState.status === "docked") {
       event.preventDefault();
@@ -165,6 +183,10 @@ export function startFlight() {
     if (event.code === "KeyX" && !event.repeat) {
       event.preventDefault();
       toggleAssist();
+    }
+    if (event.code === "KeyJ" && !event.repeat) {
+      event.preventDefault();
+      if (onJump()) resetForArrival();
     }
     if (event.code === "Escape" && document.pointerLockElement) document.exitPointerLock();
   };
@@ -186,6 +208,7 @@ export function startFlight() {
     view,
     setCamera(camera) { view.setActiveCamera(camera); },
     setFrameHook(callback) { frameHook = callback; },
+    resetForArrival,
     dispose() {
       loop.stop();
       input.dispose();
