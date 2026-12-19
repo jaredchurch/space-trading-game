@@ -43,11 +43,20 @@ export function startFlight({ testCameraFactory = null } = {}) {
   };
   const loop = createFixedStepLoop({ update, render });
 
-  assistButton.addEventListener("click", () => {
+  const toggleAssist = () => {
     const enabled = toggleFlightAssist(state);
     assistButton.textContent = `FLIGHT ASSIST: ${enabled ? "ON" : "OFF"}`;
     assistButton.setAttribute("aria-pressed", String(enabled));
-  });
+  };
+  assistButton.addEventListener("click", toggleAssist);
+  const onAssistKey = event => {
+    if (event.code === "KeyX" && !event.repeat) {
+      event.preventDefault();
+      toggleAssist();
+    }
+    if (event.code === "Escape" && document.pointerLockElement) document.exitPointerLock();
+  };
+  window.addEventListener("keydown", onAssistKey);
   view.renderer.domElement.addEventListener("click", () => view.renderer.domElement.requestPointerLock?.());
   const onVisibility = () => {
     if (document.hidden) {
