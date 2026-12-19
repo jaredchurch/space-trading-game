@@ -23,19 +23,17 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  build:
+  validate:
     runs-on: ubuntu-latest
     permissions:
       contents: read
       pull-requests: read
       actions: read
-      pages: read
     outputs:
       eligible: ${{ steps.validate.outputs.eligible }}
       preview: ${{ steps.validate.outputs.preview }}
       pr_number: ${{ steps.validate.outputs.pr_number }}
       pr_sha: ${{ steps.validate.outputs.pr_sha }}
-      main_sha: ${{ steps.build-info.outputs.main_sha }}
     steps:
       - name: Validate deployment source
         id: validate
@@ -109,8 +107,16 @@ jobs:
           echo "pr_sha=$run_sha" >> "$GITHUB_OUTPUT"
           echo "Validated successful $run_event run for PR #$pr_number at $run_sha"
 
+  build-main:
+    needs: validate
+    if: needs.validate.outputs.eligible == 'true'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    outputs:
+      main_sha: ${{ steps.build-info.outputs.main_sha }}
+    steps:
       - name: Checkout main for production output
-        if: steps.validate.outputs.eligible == 'true'
         uses: actions/checkout@8e8c483db84b4bee98b60c0593521ed34d9990e8
         with:
           ref: main
@@ -118,22 +124,18 @@ jobs:
 
       - name: Record production source SHA
         id: build-info
-        if: steps.validate.outputs.eligible == 'true'
         run: echo "main_sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
 
       - name: Set up Node
-        if: steps.validate.outputs.eligible == 'true'
         uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
         with:
           node-version: 22
           cache: npm
 
-      - name: Install main dependencies
-        if: steps.validate.outputs.eligible == 'true'
+      - name: Install locked dependencies
         run: npm ci
 
       - name: Test and build production site
-        if: steps.validate.outputs.eligible == 'true'
         run: |
           npm test
           npm run verify:licenses
@@ -144,54 +146,105 @@ jobs:
           npx playwright install --with-deps chromium
           npm run test:browser
 
-      - name: Checkout exact PR commit for test preview
-        if: steps.validate.outputs.preview == 'true'
+      - name: Upload main site outputs
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: main-site-${{ github.run_id }}-${{ github.run_attempt }}
+          path: |
+            dist
+            dist-test
+          if-no-files-found: error
+          retention-days: 1
+
+  build-preview:
+    needs: validate
+    if: needs.validate.outputs.preview == 'true'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout exact PR commit
         uses: actions/checkout@8e8c483db84b4bee98b60c0593521ed34d9990e8
         with:
           repository: ${{ github.repository }}
-          ref: ${{ steps.validate.outputs.pr_sha }}
-          path: pr-source
+          ref: ${{ needs.validate.outputs.pr_sha }}
           persist-credentials: false
 
-      - name: Install PR dependencies and build isolated test output
-        if: steps.validate.outputs.preview == 'true'
-        working-directory: pr-source
+      - name: Set up Node
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
+        with:
+          node-version: 22
+
+      - name: Install PR dependencies and build test output
         env:
-          VITE_TEST_BUILD_LABEL: "PR #${{ steps.validate.outputs.pr_number }} · ${{ steps.validate.outputs.pr_sha }}"
+          VITE_TEST_BUILD_LABEL: "PR #${{ needs.validate.outputs.pr_number }} · ${{ needs.validate.outputs.pr_sha }}"
         run: |
           npm ci
           npm run build
           npm run build:test
           npm run verify:build
 
-      - name: Assemble Pages site
-        if: steps.validate.outputs.eligible == 'true'
+      - name: Upload isolated PR test output
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: preview-site-${{ github.run_id }}-${{ github.run_attempt }}
+          path: dist-test
+          if-no-files-found: error
+          retention-days: 1
+
+  assemble:
+    needs: [validate, build-main, build-preview]
+    if: always() && needs.validate.outputs.eligible == 'true' && needs.build-main.result == 'success' && (needs.validate.outputs.preview != 'true' || needs.build-preview.result == 'success')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      actions: read
+      pages: read
+    steps:
+      - name: Download production site artifact
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          name: main-site-${{ github.run_id }}-${{ github.run_attempt }}
+          path: main-site
+
+      - name: Download PR test artifact
+        if: needs.validate.outputs.preview == 'true'
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          name: preview-site-${{ github.run_id }}-${{ github.run_attempt }}
+          path: preview-site
+
+      - name: Verify and assemble Pages site
         env:
-          PREVIEW: ${{ steps.validate.outputs.preview }}
+          PREVIEW: ${{ needs.validate.outputs.preview }}
         run: |
           mkdir -p _site/test
-          cp -R dist/. _site/
+          cp -R main-site/dist/. _site/
           if [[ "$PREVIEW" == "true" ]]; then
-            cp -R pr-source/dist-test/test/. _site/test/
+            test -f preview-site/test/index.html
+            if find preview-site -type l -print -quit | grep -q .; then
+              echo "::error::Preview artifact contains a symbolic link"
+              exit 1
+            fi
+            cp -R preview-site/test/. _site/test/
             mkdir -p _site/test/assets
-            if [[ -d pr-source/dist-test/assets ]]; then cp -R pr-source/dist-test/assets/. _site/test/assets/; fi
+            if [[ -d preview-site/assets ]]; then cp -R preview-site/assets/. _site/test/assets/; fi
           else
-            cp -R dist-test/test/. _site/test/
+            cp -R main-site/dist-test/test/. _site/test/
             mkdir -p _site/test/assets
-            if [[ -d dist-test/assets ]]; then cp -R dist-test/assets/. _site/test/assets/; fi
+            if [[ -d main-site/dist-test/assets ]]; then cp -R main-site/dist-test/assets/. _site/test/assets/; fi
           fi
           touch _site/.nojekyll
 
       - name: Upload Pages artifact
-        if: steps.validate.outputs.eligible == 'true'
         uses: actions/upload-pages-artifact@56afc609e74202658d3ffba0e8f6dda462b719fa
         with:
-          name: github-pages
+          name: github-pages-${{ github.run_attempt }}
           path: _site
 
   deploy:
-    if: needs.build.outputs.eligible == 'true'
-    needs: build
+    needs: [validate, build-main, assemble]
+    if: needs.assemble.result == 'success'
     environment:
       name: github-pages
     runs-on: ubuntu-latest
@@ -207,9 +260,9 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           EVENT_NAME: ${{ github.event_name }}
-          PR_NUMBER: ${{ needs.build.outputs.pr_number }}
-          PR_SHA: ${{ needs.build.outputs.pr_sha }}
-          MAIN_SHA: ${{ needs.build.outputs.main_sha }}
+          PR_NUMBER: ${{ needs.validate.outputs.pr_number }}
+          PR_SHA: ${{ needs.validate.outputs.pr_sha }}
+          MAIN_SHA: ${{ needs.build-main.outputs.main_sha }}
           WORKFLOW_RUN_ID: ${{ github.event.workflow_run.id }}
         run: |
           current_main=$(curl -fsSL -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github+json" "https://api.github.com/repos/$GITHUB_REPOSITORY/commits/main" | jq -r '.sha')
@@ -236,7 +289,9 @@ jobs:
               exit 0
             fi
             if [[ "$EVENT_NAME" == "workflow_run" ]]; then
-              latest_run=$(jq -r --arg repo "$GITHUB_REPOSITORY" '[.workflow_runs[] | select(.conclusion == "success" and any(.pull_requests[]?; .base.ref == "main" and .head.repo.full_name == $repo))] | sort_by(.run_started_at) | last | .id // empty' <<< "$runs")
+              open_prs=$(curl -fsSL -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github+json" "https://api.github.com/repos/$GITHUB_REPOSITORY/pulls?state=open&base=main&per_page=100")
+              open_numbers=$(jq -c --arg repo "$GITHUB_REPOSITORY" '[.[] | select(.head.repo.full_name == $repo) | .number]' <<< "$open_prs")
+              latest_run=$(jq -r --arg repo "$GITHUB_REPOSITORY" --argjson open "$open_numbers" '[.workflow_runs[] | select(.conclusion == "success" and any(.pull_requests[]?; .base.ref == "main" and .head.repo.full_name == $repo and (.number as $n | ($open | index($n)) != null)))] | sort_by(.run_started_at) | last | .id // empty' <<< "$runs")
               if [[ "$latest_run" != "$WORKFLOW_RUN_ID" ]]; then
                 echo "eligible=false" >> "$GITHUB_OUTPUT"
                 echo "A newer eligible PR CI run exists; refusing to publish this stale preview"
@@ -251,4 +306,4 @@ jobs:
         id: deployment
         uses: actions/deploy-pages@d6db90164ac5ed86f2b6aed7e0febac5b3c0c03e
         with:
-          artifact_name: github-pages
+          artifact_name: github-pages-${{ github.run_attempt }}
