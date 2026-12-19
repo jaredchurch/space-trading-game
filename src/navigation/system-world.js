@@ -6,6 +6,14 @@ export const SYSTEM_OBJECTS = Object.freeze([
   Object.freeze({
     id: "greenhaven-station",
     name: "Greenhaven Station",
+    systemId: "Greenhaven",
+    type: "station",
+    position: Object.freeze({ x: 0, y: 0, z: -2800 })
+  }),
+  Object.freeze({
+    id: "ironfall-station",
+    name: "Ironfall Station",
+    systemId: "Ironfall",
     type: "station",
     position: Object.freeze({ x: 0, y: 0, z: -2800 })
   })
