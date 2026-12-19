@@ -5,37 +5,60 @@ import { createFlightInput } from "./input/flight-input.js";
 import { createFlightScene } from "./rendering/flight-scene.js";
 import { getStationNavigation } from "./navigation/system-world.js";
 
+function makeElement(tag, className, text) {
+  const node = document.createElement(tag);
+  node.className = className;
+  if (text !== undefined) node.textContent = text;
+  return node;
+}
+
 function createNavigationOverlay(host) {
-  const overlay = document.createElement("div");
-  overlay.className = "flight-hud";
-  overlay.innerHTML = `
-    <section class="scanner-panel" aria-label="System scanner">
-      <div class="scanner-title">SYSTEM SCANNER <span>● ACTIVE</span></div>
-      <div class="radar-scope" aria-hidden="true">
-        <i class="radar-axis radar-axis-x"></i><i class="radar-axis radar-axis-y"></i>
-        <i class="radar-ring radar-ring-inner"></i><i class="radar-ring radar-ring-outer"></i>
-        <i class="radar-player"></i><i class="radar-contact" id="scanner-contact"></i>
-      </div>
-      <strong id="scanner-contact-name">GREENHAVEN STATION</strong>
-      <span id="scanner-bearing">BEARING 0° · RANGE 2,800 u</span>
-    </section>
-    <div class="station-direction" id="station-direction">
-      <span class="station-arrow" id="station-arrow">▲</span>
-      <span><strong>GREENHAVEN STATION</strong><small id="station-distance">2,800 u</small></span>
-    </div>
-    <div class="flight-hud-reticle" aria-hidden="true">＋</div>
-  `;
+  const overlay = makeElement("div", "flight-hud");
+  const scanner = makeElement("section", "scanner-panel");
+  scanner.setAttribute("aria-label", "System scanner");
+  const title = makeElement("div", "scanner-title");
+  title.append(makeElement("span", "", "SYSTEM SCANNER"));
+  title.append(makeElement("span", "", "● ACTIVE"));
+  const radar = makeElement("div", "radar-scope");
+  radar.setAttribute("aria-hidden", "true");
+  radar.append(
+    makeElement("i", "radar-axis radar-axis-x"),
+    makeElement("i", "radar-axis radar-axis-y"),
+    makeElement("i", "radar-ring radar-ring-inner"),
+    makeElement("i", "radar-ring radar-ring-outer"),
+    makeElement("i", "radar-player")
+  );
+  const contact = makeElement("i", "radar-contact");
+  radar.append(contact);
+  const contactName = makeElement("strong", "", "GREENHAVEN STATION");
+  const bearing = makeElement("span", "", "BEARING 0° · RANGE 2,800 u");
+  scanner.append(title, radar, contactName, bearing);
+
+  const direction = makeElement("div", "station-direction");
+  direction.setAttribute("aria-label", "Station direction and distance");
+  const arrow = makeElement("span", "station-arrow", "▲");
+  const details = makeElement("span", "");
+  details.append(
+    makeElement("strong", "", "GREENHAVEN STATION"),
+    makeElement("small", "", "2,800 u")
+  );
+  direction.append(arrow, details);
+  const reticle = makeElement("div", "flight-hud-reticle", "＋");
+  reticle.setAttribute("aria-hidden", "true");
+  overlay.append(scanner, direction, reticle);
   host.append(overlay);
+
+  const distance = details.querySelector("small");
   return {
     update(navigation) {
-      const contact = overlay.querySelector("#scanner-contact");
       contact.style.left = `${50 + navigation.radarX * 37}%`;
+      // Radar top is forward (-Z); a target ahead belongs at the top.
       contact.style.top = `${50 - navigation.radarY * 37}%`;
-      overlay.querySelector("#scanner-bearing").textContent =
+      bearing.textContent =
         `BEARING ${navigation.bearingDegrees}° · RANGE ${navigation.distance.toLocaleString()} u`;
-      overlay.querySelector("#station-distance").textContent = `${navigation.distance.toLocaleString()} u`;
-      overlay.querySelector("#station-arrow").style.transform = `rotate(${navigation.bearingDegrees}deg)`;
-      overlay.querySelector("#station-direction").dataset.bearing = String(navigation.bearingDegrees);
+      distance.textContent = `${navigation.distance.toLocaleString()} u`;
+      arrow.style.transform = `rotate(${navigation.bearingDegrees}deg)`;
+      direction.dataset.bearing = String(navigation.bearingDegrees);
     },
     dispose() { overlay.remove(); }
   };
