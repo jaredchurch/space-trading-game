@@ -42,3 +42,18 @@ test("flight assist can be toggled without changing linear velocity", () => {
 test("simulation rejects invalid frame steps", () => {
   assert.throws(() => stepFlight(createFlightState(), neutral, 0.2), RangeError);
 });
+
+\ntest("flight assist damps lateral and vertical drift but retains forward inertia", () => {
+  const assisted = createFlightState();
+  const unassisted = createFlightState();
+  assisted.velocity.set(10, 10, -20);
+  unassisted.velocity.set(10, 10, -20);
+  unassisted.assist = false;
+  for (let i = 0; i < 60; i += 1) {
+    stepFlight(assisted, neutral, 1 / 60);
+    stepFlight(unassisted, neutral, 1 / 60);
+  }
+  assert.ok(Math.abs(assisted.velocity.x) < Math.abs(unassisted.velocity.x));
+  assert.ok(Math.abs(assisted.velocity.y) < Math.abs(unassisted.velocity.y));
+  assert.ok(Math.abs(assisted.velocity.z) > 15);
+});
