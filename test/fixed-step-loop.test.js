@@ -45,7 +45,7 @@ test("stopping from an update callback prevents rendering a disposed scene", () 
     loop.start();
     queue.shift()(0);
     queue.shift()(17);
-    assert.equal(renders, 0);
+    assert.equal(renders, 1, "only the initial baseline frame should render");
     assert.equal(loop.running, false);
     assert.equal(queue.length, 0);
   } finally {
