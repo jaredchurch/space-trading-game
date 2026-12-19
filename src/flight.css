@@ -11,3 +11,14 @@
 @media(max-width:720px){.flight-destination{top:8px;left:8px;font-size:8px;padding:7px}}
 
 .flight-camera-overlay{position:absolute;z-index:20;top:54px;right:14px;pointer-events:auto;background:rgba(4,15,25,.9);color:#d8f3ff;border:1px solid rgba(117,240,192,.5);border-radius:4px;padding:8px 10px;font:10px 'DM Mono',monospace;cursor:pointer}
+
+.flight-computer-button{position:absolute;z-index:21;top:54px;left:14px;pointer-events:auto;background:rgba(4,15,25,.9);color:#d8f3ff;border:1px solid rgba(117,240,192,.5);border-radius:4px;padding:9px 11px;font:10px 'DM Mono',monospace;cursor:pointer}
+.flight-computer-button:disabled{opacity:.55;cursor:not-allowed}
+.flight-computer-button[data-phase="FAULT"]{border-color:#e58b73;color:#ffb49f}
+.flight-tuning{position:absolute;z-index:22;right:14px;top:96px;width:min(300px,calc(100% - 28px));display:grid;gap:10px;padding:12px;background:rgba(4,15,25,.94);border:1px solid rgba(255,198,111,.55);border-radius:5px;color:#d8f3ff;font:10px 'DM Mono',monospace}
+.flight-tuning label{display:grid;gap:6px}
+.flight-tuning label:first-of-type{display:flex;align-items:center}
+.flight-tuning input[type=range]{width:100%;accent-color:#9bd7c0}
+.flight-tuning output{color:#ffc978}
+.flight-tuning small{color:#9db5c3}
+@media(max-width:720px){.flight-computer-button{top:46px;left:8px;font-size:8px;padding:7px}.flight-tuning{top:84px;right:8px}}
