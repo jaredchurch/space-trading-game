@@ -19,12 +19,14 @@ The production build is written to `dist/`. The separate test build is written t
 ## Flight controls
 
 - **W / S:** forward / reverse thrust
-- **Arrow keys:** pitch and yaw
+- **Shift:** boost thrust
+- **Arrow keys:** pitch
+- **A / D:** yaw
 - **Q / E:** roll
-- **Click the flight view:** capture the pointer for mouse pitch/yaw
-- **Flight assist:** toggle angular stabilisation
+- **X:** toggle flight assist
+- **Click the flight view:** capture the pointer for mouse pitch/yaw; press Escape to release it
 
-The normal view is the cockpit. The chase camera is included only in the test build. Flight uses a fixed 60 Hz simulation step and retains linear inertia after thrust is released. In-system flight does not consume fuel.
+The normal view is the cockpit. The chase camera is included only in the test build. Flight uses a fixed 60 Hz simulation step and retains forward inertia after thrust is released. Flight assist counters lateral and vertical drift. In-system flight does not consume fuel.
 
 ## Existing trading loop and saves
 
