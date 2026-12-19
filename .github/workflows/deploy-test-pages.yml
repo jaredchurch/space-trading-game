@@ -1,0 +1,112 @@
+name: Deploy test build without changing production
+
+on:
+  pull_request:
+    branches:
+      - main
+    paths:
+      - ".github/workflows/deploy-test-pages.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pages-test-refresh
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      pages: read
+    steps:
+      - name: Check out current production source
+        uses: actions/checkout@8e8c483db84b4bee98b60c0593521ed34d9990e8 # v6.0.1
+        with:
+          ref: main
+          path: production
+          persist-credentials: false
+
+      - name: Check out approved test build source
+        uses: actions/checkout@8e8c483db84b4bee98b60c0593521ed34d9990e8 # v6.0.1
+        with:
+          ref: feature/3d-flight-foundation
+          path: test-source
+          persist-credentials: false
+
+      - name: Set up Node
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: test-source/package-lock.json
+
+      - name: Install locked test-build dependencies
+        working-directory: test-source
+        run: npm ci
+
+      - name: Run test-build quality gates
+        working-directory: test-source
+        run: |
+          npm test
+          npm run verify:licenses
+          npm audit --audit-level=high
+          npm run build
+          npm run build:test
+          npm run verify:build
+          npx playwright install --with-deps chromium
+          npm run test:browser
+
+      - name: Configure GitHub Pages
+        uses: actions/configure-pages@983d7736d9b0ae728b81ab479565c72886d7745b # v5.0.0
+
+      - name: Assemble site with production files from main and test files from feature branch
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p _site
+          cp production/index.html production/game.js production/game-core.js production/styles.css _site/
+          mkdir -p _site/assets
+          cp production/assets/gate.js _site/assets/
+
+          mkdir -p _site/test
+          cp -R test-source/dist-test/test/. _site/test/
+          if [[ -d test-source/dist-test/assets ]]; then
+            mkdir -p _site/test/assets
+            cp -R test-source/dist-test/assets/. _site/test/assets/
+          fi
+          touch _site/.nojekyll
+
+          # Prove that the production entry points in the artifact are byte-for-byte
+          # identical to the files checked out from the current main branch.
+          for file in index.html game.js game-core.js styles.css assets/gate.js; do
+            cmp "production/$file" "_site/$file"
+          done
+
+          echo "Production source commit: $(git -C production rev-parse HEAD)"
+          echo "Test source commit: $(git -C test-source rev-parse HEAD)"
+          echo "Production files verified unchanged."
+
+      - name: Upload Pages artifact
+        uses: actions/upload-pages-artifact@56afc609e74202658d3ffba0e8f6dda462b719fa # v3.0.1
+        with:
+          name: github-pages
+          path: _site
+
+  deploy:
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
+    needs: build
+    environment:
+      name: github-pages
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    steps:
+      - name: Deploy test-only refresh
+        uses: actions/deploy-pages@d6db90164ac5ed86f2b6aed7e0febac5b3c0c03e # v4.0.5
+        with:
+          artifact_name: github-pages
