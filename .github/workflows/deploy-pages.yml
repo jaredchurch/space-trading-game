@@ -123,9 +123,10 @@ jobs:
         if: steps.validate.outputs.preview == 'true'
         working-directory: pr-source
         env:
-          VITE_TEST_BUILD_LABEL: PR #${{ steps.validate.outputs.pr_number }} · ${{ steps.validate.outputs.pr_sha }}
+          VITE_TEST_BUILD_LABEL: "PR #${{ steps.validate.outputs.pr_number }} · ${{ steps.validate.outputs.pr_sha }}"
         run: |
           npm ci
+          npm run build
           npm run build:test
           npm run verify:build
 
@@ -163,6 +164,7 @@ jobs:
     permissions:
       contents: read
       pull-requests: read
+      actions: read
       pages: write
       id-token: write
     steps:
@@ -174,6 +176,7 @@ jobs:
           PR_NUMBER: ${{ needs.build.outputs.pr_number }}
           PR_SHA: ${{ needs.build.outputs.pr_sha }}
           MAIN_SHA: ${{ needs.build.outputs.main_sha }}
+          WORKFLOW_RUN_ID: ${{ github.event.workflow_run.id }}
         run: |
           current_main=$(curl -fsSL -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github+json" "https://api.github.com/repos/$GITHUB_REPOSITORY/commits/main" | jq -r '.sha')
           if [[ "$current_main" != "$MAIN_SHA" ]]; then
@@ -182,6 +185,13 @@ jobs:
             exit 0
           fi
           if [[ "$EVENT_NAME" == "workflow_run" ]]; then
+            runs=$(curl -fsSL -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github+json" "https://api.github.com/repos/$GITHUB_REPOSITORY/actions/workflows/flight-ci.yml/runs?status=success&per_page=100")
+            latest_run=$(jq -r --arg repo "$GITHUB_REPOSITORY" '[.workflow_runs[] | select(.conclusion == "success" and any(.pull_requests[]?; .base.ref == "main" and .head.repo.full_name == $repo))] | sort_by(.run_started_at) | last | .id // empty' <<< "$runs")
+            if [[ "$latest_run" != "$WORKFLOW_RUN_ID" ]]; then
+              echo "eligible=false" >> "$GITHUB_OUTPUT"
+              echo "A newer eligible PR CI run exists; refusing to publish this stale preview"
+              exit 0
+            fi
             pr=$(curl -fsSL -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github+json" "https://api.github.com/repos/$GITHUB_REPOSITORY/pulls/$PR_NUMBER")
             if [[ "$(jq -r '.state' <<< "$pr")" != "open" ||
                   "$(jq -r '.base.ref' <<< "$pr")" != "main" ||
