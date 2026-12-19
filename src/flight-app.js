@@ -94,18 +94,22 @@ function createNavigationOverlay(host) {
       overlay.querySelector("#dock-status").textContent = dockingState.message;
       overlay.dataset.docked = String(dockingState.status === "docked");
     },
+    setSystemName(name) {
+      contactName.textContent = `${name.toUpperCase()} STATION`;
+      direction.querySelector("strong").textContent = `${name.toUpperCase()} STATION`;
+    },
     dispose() { document.removeEventListener("fullscreenchange", updateFullscreenLabel); overlay.remove(); }
   };
 }
 
-export function startFlight({ onDocked = () => {}, onJump = () => false } = {}) {
+export function startFlight({ systemId = "Greenhaven", onDocked = () => {}, onJump = () => null } = {}) {
   const host = document.querySelector("#flight-view");
   if (!host) return null;
   const status = document.querySelector("#flight-speed");
   const assistButton = document.querySelector("#flight-assist");
   const state = createFlightState();
   const input = createFlightInput(window);
-  const view = createFlightScene(host);
+  const view = createFlightScene(host, systemId);
   view.ship.visible = false;
   const navigationHud = createNavigationOverlay(host);
   const dockingState = createDockingState();
@@ -186,7 +190,12 @@ export function startFlight({ onDocked = () => {}, onJump = () => false } = {}) 
     }
     if (event.code === "KeyJ" && !event.repeat) {
       event.preventDefault();
-      if (onJump()) resetForArrival();
+      const jump = onJump();
+      if (jump?.ok) {
+        view.setSystem(jump.systemId);
+        navigationHud.setSystemName(jump.systemId);
+        resetForArrival();
+      }
     }
     if (event.code === "Escape" && document.pointerLockElement) document.exitPointerLock();
   };
