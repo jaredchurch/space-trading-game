@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {
   createGameSession, planDestination, launch, jumpToPlannedDestination,
-  completeDocking, canUseStationServices, restoreStationCheckpoint
+  completeDocking, attachShipState, canUseStationServices, restoreStationCheckpoint
 } from "../src/app/game-session.js";
 
 test("session starts docked in station mode and station services are available", () => {
@@ -52,4 +52,13 @@ test("station checkpoint restore always returns docked and retains a valid plan"
   assert.equal(restored.dockingState, "DOCKED");
   assert.equal(restored.currentSystemId, "Ironfall");
   assert.equal(restored.plannedDestinationSystemId, "Greenhaven");
+});
+
+test("active ship state belongs to the flight session and is cleared on docking", () => {
+  const shipState = { position: { x: 1, y: 2, z: 3 } };
+  let session = launch(createGameSession()).session;
+  session = attachShipState(session, shipState);
+  assert.equal(session.activeShipState, shipState);
+  session = completeDocking(session).session;
+  assert.equal(session.activeShipState, null);
 });
