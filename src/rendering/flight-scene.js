@@ -150,16 +150,6 @@ export function createFlightScene(container) {
   scene.add(station);
 
   // Clean first-person view: no cockpit geometry is attached to the camera.
-  const frameMaterial = new THREE.MeshStandardMaterial({ color: 0x182a35, metalness: 0.7, roughness: 0.42 });
-  const barGeometry = new THREE.BoxGeometry(0.12, 0.12, 2.4);
-  for (const x of [-1.1, 1.1]) {
-    const bar = new THREE.Mesh(barGeometry, frameMaterial);
-    bar.position.set(x, -0.55, -1.2);
-    cockpit.add(bar);
-  }
-  const dash = new THREE.Mesh(new THREE.BoxGeometry(2.35, 0.34, 0.7), frameMaterial);
-  dash.position.set(0, -0.9, -1.1);
-  cockpit.add(dash);
   scene.add(camera);
 
   const resize = () => {
