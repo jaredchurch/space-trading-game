@@ -29,9 +29,12 @@ function createNavigationOverlay(host) {
     makeElement("i", "radar-player")
   );
   const contact = makeElement("i", "radar-contact");
+  contact.id = "scanner-contact";
   radar.append(contact);
   const contactName = makeElement("strong", "", "GREENHAVEN STATION");
+  contactName.id = "scanner-contact-name";
   const bearing = makeElement("span", "", "BEARING 0° · RANGE 2,800 u");
+  bearing.id = "scanner-bearing";
   scanner.append(title, radar, contactName, bearing);
 
   const direction = makeElement("div", "station-direction");
@@ -49,6 +52,7 @@ function createNavigationOverlay(host) {
   host.append(overlay);
 
   const distance = details.querySelector("small");
+  distance.id = "station-distance";
   return {
     update(navigation) {
       contact.style.left = `${50 + navigation.radarX * 37}%`;
