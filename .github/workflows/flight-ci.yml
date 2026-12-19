@@ -1,0 +1,46 @@
+name: Flight foundation CI
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches:
+      - "feature/3d-flight-foundation"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: flight-ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout
+        uses: actions/checkout@8e8c483db84b4bee98b60c0593521ed34d9990e8 # v6.0.1
+      - name: Set up Node.js
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 22
+      - name: Install locked dependencies
+        run: npm ci
+      - name: Run unit tests and verify dependency licences
+        run: |
+          npm test
+          npm run verify:licenses
+      - name: Audit dependencies
+        run: npm audit --audit-level=high
+      - name: Build production output
+        run: npm run build
+      - name: Build test output
+        run: npm run build:test
+      - name: Verify build paths and test separation
+        run: node scripts/verify-build.mjs
+      - name: Install Chromium for browser smoke tests
+        run: npx playwright install --with-deps chromium
+      - name: Run browser smoke tests under the shipped CSP
+        run: npm run test:browser

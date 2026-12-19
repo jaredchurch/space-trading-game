@@ -1,45 +1,45 @@
-# Starfarer — first playable prototype
+# Starfarer — browser space-trading game
 
-An original, browser-based space-trading game prototype. The first MVP deliberately focuses on one short trading loop between two systems.
+Starfarer is a static, single-player browser game. The original Greenhaven/Ironfall trading loop remains available alongside the first 3D in-system flight foundation.
 
-## Play locally
+## Run locally
 
-Serve this directory with any static web server (ES modules require HTTP rather than opening the HTML file directly). For example:
+Use Node.js 22 or later:
 
 ```sh
-python3 -m http.server 8000
+npm ci
+npm test
+npm run test:browser
+npm run verify:licenses
+npm run build
+npm run build:test
+npm run preview
 ```
 
-Then open http://localhost:8000.
+The production build is written to `dist/`. The separate test build is written to `dist-test/` and serves the test entry point under `/test/`. Both are static files; no game server is required.
 
-## First flight
+## Flight controls
 
-- Start at Greenhaven with 500 credits and an empty ten-unit cargo hold.
-- Buy food supplies in Greenhaven.
-- Travel to Ironfall and sell the food.
-- Buy machinery in Ironfall.
-- Return to Greenhaven and sell the machinery.
-- Progress is automatically saved in this browser. Use **New Game** to reset.
+- **W / S:** forward / reverse thrust
+- **Shift:** boost thrust
+- **Arrow keys:** pitch
+- **A / D:** yaw
+- **Q / E:** roll
+- **X:** toggle flight assist
+- **Click the flight view:** capture the pointer for mouse pitch/yaw; press Escape to release it
 
-Travel is destination-based and takes a short moment. A simple non-combat incident may occur during a journey. The prototype uses fixed example prices and local browser storage.
+The normal view is the cockpit. The chase camera is included only in the test build. Flight uses a fixed 60 Hz simulation step and retains forward inertia after thrust is released. Flight assist counters lateral and vertical drift. In-system flight does not consume fuel.
 
-## Test mode
+## Existing trading loop and saves
 
-After deployment, the test build is available at `/test/`. It asks for the shared test access code `STARFARER-TEST`. This is a casual access prompt only: the code is included in public client-side JavaScript and can be discovered or bypassed. It is not authentication and must not protect confidential information. The game code is loaded only after the prompt accepts the code. Test-mode saves use a separate browser-storage key from the normal game, so testing will not overwrite a normal save.
+The existing economy code and local browser save key are retained. The trading interface remains below the flight view. Production and test builds use separate save keys.
 
-## Development
+## Security and test-build boundary
 
-- No runtime dependencies.
-- Gameplay rules are in `game-core.js`.
-- Browser interface is in `game.js` and `styles.css`.
-- Run automated gameplay tests with `npm test` (Node.js 22 or later).
+The test build is public client-side code, not an authenticated private environment. Test-only camera code is built from a separate test entry point and is not imported by the production entry point. Do not put secrets, private assets or sensitive data in either build.
 
-## Security notes and limitations
+The CSP is delivered by a meta element. Meta-delivered CSP cannot enforce frame-ancestors, so this does not provide reliable clickjacking protection. Stronger response-header controls require a hosting layer that can set HTTP headers; GitHub Pages does not provide custom response headers for this project. The policy remains same-origin and has not been weakened for WebGL. The app uses bundled dependencies and does not load runtime scripts from a CDN.
 
-The Content Security Policy is delivered using a `meta` element. Browsers do not enforce every CSP directive from a meta policy; in particular, `frame-ancestors` cannot be enforced this way. The static prototype therefore does not claim complete clickjacking protection. Stronger response-header controls require a hosting layer that can set HTTP headers.
+## Current increment
 
-Do not enter personal, confidential or otherwise sensitive information into this public prototype.
-
-## Scope
-
-This is a small MVP, not a complete game. Combat, manual piloting, additional systems, missions, multiplayer and cloud saves are deliberately out of scope. All game content and code are original.
+Increment A covers the 3D scene, cockpit camera, desktop flight controls, flight-assist toggle and fixed-step simulation. Hyperspace, station docking, NPCs and combat are later increments.
