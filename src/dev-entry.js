@@ -4,6 +4,13 @@ import { startFlight } from "./flight-app.js";
 import { createChaseCamera } from "./test-tools/chase-camera.js";
 
 const testTuning = { equipped: false, failureProbability: 2, dockingTolerancePercent: 125, flight: null };
+const buildLabel = import.meta.env.VITE_TEST_BUILD_LABEL;
+if (buildLabel) {
+  const banner = document.createElement("div");
+  banner.className = "test-build-label";
+  banner.textContent = buildLabel;
+  document.body.append(banner);
+}
 const tuning = document.createElement("section");
 tuning.className = "test-tuning-menu";
 tuning.setAttribute("aria-label", "Test tuning");
