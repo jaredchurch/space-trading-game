@@ -1,4 +1,5 @@
-export const CAPACITY = 10;\nexport const DOCKING_COMPUTER_PRICE = 250;
+export const CAPACITY = 10;
+export const DOCKING_COMPUTER_PRICE = 250;
 export const COMMODITIES = {
   food: { name: "Food supplies", icon: "🌾" },
   machinery: { name: "Machinery", icon: "⚙️" }
@@ -66,7 +67,18 @@ export function buyCommodity(state, commodity, quantity = 1) {
   return result(next);
 }
 
-export function installDockingComputer(state) {\n  if (state.dockingComputerInstalled === true) return result(state, "Docking computer is already installed.");\n  if (state.credits < DOCKING_COMPUTER_PRICE) return result(state, "You do not have enough credits for the docking computer.");\n  return result({\n    ...state,\n    credits: state.credits - DOCKING_COMPUTER_PRICE,\n    dockingComputerInstalled: true,\n    log: [entry(`Installed docking computer upgrade for ₡${DOCKING_COMPUTER_PRICE}.`), ...state.log].slice(0, 30)\n  });\n}\n\nexport function sellCommodity(state, commodity, quantity = 1) {
+export function installDockingComputer(state) {
+  if (state.dockingComputerInstalled === true) return result(state, "Docking computer is already installed.");
+  if (state.credits < DOCKING_COMPUTER_PRICE) return result(state, "You do not have enough credits for the docking computer.");
+  return result({
+    ...state,
+    credits: state.credits - DOCKING_COMPUTER_PRICE,
+    dockingComputerInstalled: true,
+    log: [entry(`Installed docking computer upgrade for ₡${DOCKING_COMPUTER_PRICE}.`), ...state.log].slice(0, 30)
+  });
+}
+
+export function sellCommodity(state, commodity, quantity = 1) {
   if (!validCommodity(commodity)) return result(state, "That commodity is not available.");
   if (!Number.isInteger(quantity) || quantity < 1) return result(state, "Choose a valid quantity.");
   if (quantity > state.cargo[commodity]) return result(state, "You do not have that much cargo to sell.");
