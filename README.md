@@ -9,6 +9,8 @@ Use Node.js 22 or later:
 ```sh
 npm ci
 npm test
+npm run test:browser
+npm run verify:licenses
 npm run build
 npm run build:test
 npm run preview
