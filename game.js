@@ -1,6 +1,6 @@
 import { SYSTEMS, COMMODITIES, createInitialState, buyCommodity, sellCommodity, travelTo, cargoUsed, saveGame, loadGame } from "./game-core.js";
 import { createGameSession, planDestination, launch, jumpToPlannedDestination, completeDocking, attachShipState, canUseStationServices, restoreStationCheckpoint } from "./src/app/game-session.js";
-import { selectSafeArrivalPosition } from "./src/navigation/system-world.js";
+import { prepareHyperspaceJump } from "./src/navigation/hyperspace-jump.js";
 
 const $ = id => document.getElementById(id);
 const escapeHTML = value => String(value).replace(/[&<>"']/g, char => ({
@@ -118,6 +118,9 @@ $("travel-button").addEventListener("click", event => {
   const planned = planDestination(session, destination);
   if (!planned.ok) return notify(planned.error);
   session = planned.session;
+  // Save the validated route while still docked; persist() intentionally
+  // refuses writes once the flight transition has begun.
+  persist();
   const next = launch(session);
   if (!next.ok) return notify(next.error);
   session = next.session;
@@ -145,17 +148,16 @@ $("travel-button").addEventListener("click", event => {
       notify("Docking clamps engaged. Station services available.");
     },
     onJump: () => {
-      const result = jumpToPlannedDestination(session);
-      if (!result.ok) { notify(result.error); return false; }
-      const arrivalPosition = selectSafeArrivalPosition(result.destination);
-      if (!arrivalPosition) { notify("No safe hyperspace arrival point is available. Jump cancelled."); return null; }
-      const outcome = travelTo(state, result.destination);
-      if (outcome.error) { notify(outcome.error); return null; }
+      const outcome = prepareHyperspaceJump({ session, state });
+      if (!outcome.ok) {
+        notify(`${outcome.error} Jump cancelled.`);
+        return null;
+      }
       state = outcome.state;
-      session = { ...result.session, plannedDestinationSystemId: null };
+      session = outcome.session;
       render();
-      notify(outcome.event || `Arrived in ${result.destination}. Locate the station and dock manually.`);
-      return { ok: true, systemId: result.destination, arrivalPosition };
+      notify(outcome.event || `Arrived in ${outcome.systemId}. Locate the station and dock manually.`);
+      return { ok: true, systemId: outcome.systemId, arrivalPosition: outcome.arrivalPosition };
     }
     });
   } catch (error) {
