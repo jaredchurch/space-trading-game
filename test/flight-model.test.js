@@ -43,7 +43,8 @@ test("simulation rejects invalid frame steps", () => {
   assert.throws(() => stepFlight(createFlightState(), neutral, 0.2), RangeError);
 });
 
-\ntest("flight assist damps lateral and vertical drift but retains forward inertia", () => {
+
+test("flight assist damps lateral and vertical drift but retains forward inertia", () => {
   const assisted = createFlightState();
   const unassisted = createFlightState();
   assisted.velocity.set(10, 10, -20);
