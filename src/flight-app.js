@@ -109,6 +109,7 @@ export function startFlight() {
   view.ship.visible = false;
   const navigationHud = createNavigationOverlay(host);
   const dockingState = createDockingState();
+  let lastDockingStatus = null;
   let frameHook = null;
 
   const update = dt => {
@@ -124,6 +125,10 @@ export function startFlight() {
       dockingState.previousShipPosition = null;
     }
     updateDocking(dockingState, state, view.station);
+    if (lastDockingStatus !== dockingState.status) {
+      lastDockingStatus = dockingState.status;
+      window.dispatchEvent(new CustomEvent("starfarer:docking-state", { detail: { status: dockingState.status } }));
+    }
     view.ship.position.copy(state.position);
     view.ship.quaternion.copy(state.orientation);
     view.camera.position.copy(state.position);
@@ -146,6 +151,17 @@ export function startFlight() {
   };
   assistButton.addEventListener("click", toggleAssist);
   const onKeyDown = event => {
+    if (event.code === "Space" && !event.repeat && dockingState.status === "docked") {
+      event.preventDefault();
+      const frame = getDockingGuidance(state, view.station);
+      state.position.copy(frame.portPosition).addScaledVector(frame.outward, DOCKING_PORT.safeRecoveryDistance);
+      state.velocity.copy(frame.portVelocity);
+      state.angularVelocity.set(0, 0, 0);
+      dockingState.status = "approach";
+      dockingState.message = "UNDOCKED · CLEAR THE STATION";
+      dockingState.previousPlaneDistance = DOCKING_PORT.safeRecoveryDistance;
+      dockingState.previousShipPosition = state.position.clone();
+    }
     if (event.code === "KeyX" && !event.repeat) {
       event.preventDefault();
       toggleAssist();
