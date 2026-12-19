@@ -132,6 +132,7 @@ $("travel-button").addEventListener("click", event => {
   try {
     flight = window.startStarfarerFlight({
     systemId: session.currentSystemId,
+    plannedDestinationId: session.plannedDestinationSystemId,
     onFlightReady: shipState => { session = attachShipState(session, shipState); },
     onDocked: () => {
       const result = completeDocking(session);
