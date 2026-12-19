@@ -16,7 +16,7 @@ test("docking computer corrects lateral and vertical port offsets", () => {
   const station = new THREE.Group();
   station.position.set(0, 0, -2800);
   const ship = {
-    position: new THREE.Vector3(20, 90, -2800 + 220 + 400),
+    position: new THREE.Vector3(0, 100, -2800 + 220 + 400),
     velocity: new THREE.Vector3(),
     orientation: new THREE.Quaternion().setFromEuler(new THREE.Euler(0, 0, Math.PI / 4, "XYZ")),
     angularVelocity: new THREE.Vector3()
