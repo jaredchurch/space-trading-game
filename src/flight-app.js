@@ -13,7 +13,7 @@ function makeElement(tag, className, text) {
   return node;
 }
 
-function createNavigationOverlay(host, plannedDestinationId = null) {
+function createNavigationOverlay(host, systemId = "Greenhaven", plannedDestinationId = null) {
   const overlay = makeElement("div", "flight-hud");
   const scanner = makeElement("section", "scanner-panel");
   scanner.setAttribute("aria-label", "System scanner");
@@ -32,7 +32,7 @@ function createNavigationOverlay(host, plannedDestinationId = null) {
   const contact = makeElement("i", "radar-contact");
   contact.id = "scanner-contact";
   radar.append(contact);
-  const contactName = makeElement("strong", "", "GREENHAVEN STATION");
+  const contactName = makeElement("strong", "", `${systemId.toUpperCase()} STATION`);
   contactName.id = "scanner-contact-name";
   const bearing = makeElement("span", "", "BEARING 0° · RANGE 2,800 u");
   bearing.id = "scanner-bearing";
@@ -44,7 +44,7 @@ function createNavigationOverlay(host, plannedDestinationId = null) {
   const arrow = makeElement("span", "station-arrow", "▲");
   const details = makeElement("span", "");
   details.append(
-    makeElement("strong", "", "GREENHAVEN STATION"),
+    makeElement("strong", "", `${systemId.toUpperCase()} STATION`),
     makeElement("small", "", "2,800 u")
   );
   direction.append(arrow, details);
@@ -120,7 +120,7 @@ export function startFlight({ systemId = "Greenhaven", plannedDestinationId = nu
   state.orientation.copy(launchFrame.portOrientation);
   state.velocity.copy(launchFrame.portVelocity);
   onFlightReady(state);
-  const navigationHud = createNavigationOverlay(host, plannedDestinationId);
+  const navigationHud = createNavigationOverlay(host, systemId, plannedDestinationId);
   const dockingState = createDockingState();
   dockingState.previousPlaneDistance = DOCKING_PORT.safeRecoveryDistance;
   dockingState.previousShipPosition = state.position.clone();
