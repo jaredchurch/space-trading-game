@@ -88,6 +88,9 @@ try {
     assert.equal(webgl, true, `${path}: WebGL context did not initialise`);
     assert.ok(await canvas.evaluate(element => element.getBoundingClientRect().width > 0),
       `${path}: canvas has no visible width`);
+    assert.equal(await page.locator("#scanner-contact-name").textContent(), "GREENHAVEN STATION");
+    assert.match(await page.locator("#scanner-bearing").textContent(), /BEARING 0° · RANGE 2,800 u/);
+    assert.equal(await page.locator("#station-distance").textContent(), "2,800 u");
 
     const cameraButton = page.locator("#flight-camera");
     if (isTest) {
@@ -126,7 +129,7 @@ try {
 
   await openAndCheck("/space-trading-game/", false);
   await openAndCheck("/space-trading-game/test/", true);
-  console.log("Browser smoke tests passed: WebGL, CSP, same-origin assets, controls and test-only camera separation.");
+  console.log("Browser smoke tests passed: WebGL, CSP, scanner/navigation HUD, same-origin assets, controls and test-only camera separation.");
 } finally {
   if (browser) await browser.close();
   await new Promise(resolveClose => server.close(resolveClose));

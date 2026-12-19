@@ -10,7 +10,7 @@ function makeEvent(type, values = {}) {
   return event;
 }
 
-test("keyboard maps thrust, pitch, yaw, roll and boost", () => {
+test("arrow keys roll left/right and pitch up/down; Q/E remain roll aliases", () => {
   const previousDocument = globalThis.document;
   const documentTarget = new EventTarget();
   documentTarget.pointerLockElement = null;
@@ -18,17 +18,20 @@ test("keyboard maps thrust, pitch, yaw, roll and boost", () => {
   const target = new EventTarget();
   const input = createFlightInput(target);
   try {
-    for (const code of ["KeyW", "ArrowUp", "KeyD", "KeyQ", "ShiftLeft"]) {
+    for (const code of ["ArrowLeft", "ArrowUp", "KeyD", "KeyQ", "ShiftLeft"]) {
       target.dispatchEvent(makeEvent("keydown", { code }));
     }
     assert.deepEqual(input.read(), {
-      pitch: 1, yaw: -1, roll: -1, thrust: 1, boost: true
+      pitch: 1, yaw: -1, roll: -1, thrust: 0, boost: true
     });
-    for (const code of ["KeyW", "ArrowUp", "KeyD", "KeyQ", "ShiftLeft"]) {
+    for (const code of ["ArrowLeft", "ArrowUp", "KeyD", "KeyQ", "ShiftLeft"]) {
       target.dispatchEvent(makeEvent("keyup", { code }));
     }
+    for (const code of ["ArrowRight", "ArrowDown", "KeyE"]) {
+      target.dispatchEvent(makeEvent("keydown", { code }));
+    }
     assert.deepEqual(input.read(), {
-      pitch: 0, yaw: 0, roll: 0, thrust: 0, boost: false
+      pitch: -1, yaw: 0, roll: 1, thrust: 0, boost: false
     });
   } finally {
     input.dispose();

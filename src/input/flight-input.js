@@ -1,6 +1,7 @@
 const KEY_MAP = Object.freeze({
   KeyW: "thrustForward", KeyS: "thrustReverse",
   ArrowUp: "pitchUp", ArrowDown: "pitchDown",
+  ArrowLeft: "rollLeft", ArrowRight: "rollRight",
   KeyA: "yawLeft", KeyD: "yawRight",
   KeyQ: "rollLeft", KeyE: "rollRight",
   ShiftLeft: "boost", ShiftRight: "boost"
@@ -38,7 +39,7 @@ export function createFlightInput(target = window) {
       const has = code => pressed.has(code);
       const pitch = Number(has("ArrowUp")) - Number(has("ArrowDown")) - mouseY;
       const yaw = Number(has("KeyA")) - Number(has("KeyD")) - mouseX;
-      const roll = Number(has("KeyE")) - Number(has("KeyQ"));
+      const roll = Number(has("ArrowRight") || has("KeyE")) - Number(has("ArrowLeft") || has("KeyQ"));
       const thrust = Number(has("KeyW")) - Number(has("KeyS"));
       const boost = has("ShiftLeft") || has("ShiftRight");
       mouseX *= 0.75;
