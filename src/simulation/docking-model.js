@@ -87,7 +87,14 @@ function sweptStationCollision(previous, current, station) {
 }
 
 export function updateDocking(docking, shipState, station) {
-  if (docking.status === "docked") return docking;
+  if (docking.status === "docked") {
+    const frame = getPortFrame(station);
+    shipState.position.copy(frame.position);
+    shipState.orientation.copy(frame.orientation);
+    shipState.velocity.copy(frame.portVelocity);
+    shipState.angularVelocity.set(0, 0, DOCKING_PORT.stationAngularSpeed);
+    return docking;
+  }
   const guidance = getDockingGuidance(shipState, station);
   const planeDistance = guidance.planeDistance;
   const previousPosition = docking.previousShipPosition;
