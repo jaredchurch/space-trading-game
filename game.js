@@ -12,7 +12,7 @@ const storage = {
 };
 let state = loadGame(storage, saveKey);
 let travelling = false;
-let docked = false;
+let docked = true;
 let toastTimer;
 
 function notify(message) {
