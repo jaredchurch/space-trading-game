@@ -36,12 +36,12 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           EVENT_NAME: ${{ github.event_name }}
-          GITHUB_REF: ${{ github.ref }}
+          TARGET_REF: ${{ github.ref }}
           RUN_JSON: ${{ toJSON(github.event.workflow_run) }}
           PR_JSON: ${{ toJSON(github.event.workflow_run.pull_requests) }}
         run: |
           if [[ "$EVENT_NAME" != "workflow_run" ]]; then
-            if [[ "$GITHUB_REF" == "refs/heads/main" ]]; then
+            if [[ "$TARGET_REF" == "refs/heads/main" ]]; then
               echo "eligible=true" >> "$GITHUB_OUTPUT"
             else
               echo "eligible=false" >> "$GITHUB_OUTPUT"
