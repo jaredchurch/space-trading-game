@@ -26,6 +26,7 @@ The production build is written to `dist/`. The separate test build is written t
 - **A / D:** yaw
 - **Q / E:** roll
 - **X:** toggle flight assist
+- **J:** jump to the planned destination while in flight
 - **Click the flight view:** capture the pointer for mouse pitch/yaw; press Escape to release it
 
 The normal view is a clean first-person space view with no visible ship or cockpit. Use the Full Screen control to expand the flight view to the browser screen; press Escape to leave full-screen mode. The freighter is visible only when the test-only chase camera is enabled. Flight uses a fixed 60 Hz simulation step and retains forward inertia after thrust is released. Flight assist counters lateral and vertical drift. In-system flight does not consume fuel.
