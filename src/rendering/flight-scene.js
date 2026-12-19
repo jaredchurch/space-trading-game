@@ -68,6 +68,9 @@ function createStation(definition) {
   const lit = new THREE.MeshStandardMaterial({
     color: 0xffc978, emissive: 0xff8a35, emissiveIntensity: 2.2
   });
+  const portLight = new THREE.MeshStandardMaterial({
+    color: 0x75f0c0, emissive: 0x24ffad, emissiveIntensity: 3.4
+  });
   const ring = new THREE.Mesh(new THREE.TorusGeometry(170, 13, 12, 64), structure);
   station.add(ring);
   const innerRing = new THREE.Mesh(new THREE.TorusGeometry(92, 8, 10, 48), structure);
@@ -85,9 +88,45 @@ function createStation(definition) {
     beacon.position.set(Math.cos(angle) * 170, Math.sin(angle) * 170, 0);
     station.add(beacon);
   }
+
+  // Forward-facing docking gantry. Its aperture is a true rectangle, rolled
+  // 45 degrees around the approach axis so the freighter must roll to fit.
+  const gantry = new THREE.Mesh(new THREE.BoxGeometry(12, 74, 12), structure);
+  gantry.position.set(0, 38, 210);
+  station.add(gantry);
+  const port = new THREE.Group();
+  port.position.set(0, 70, 220);
+  port.rotation.z = Math.PI / 4;
+  const postGeometry = new THREE.BoxGeometry(8, 44, 10);
+  for (const x of [-27, 27]) {
+    const post = new THREE.Mesh(postGeometry, structure);
+    post.position.x = x;
+    port.add(post);
+  }
+  const lintelGeometry = new THREE.BoxGeometry(54, 8, 10);
+  for (const y of [-22, 22]) {
+    const lintel = new THREE.Mesh(lintelGeometry, structure);
+    lintel.position.y = y;
+    port.add(lintel);
+  }
+  const innerWidth = new THREE.Mesh(new THREE.BoxGeometry(2, 36, 2), portLight);
+  innerWidth.position.set(-22, 0, 6);
+  port.add(innerWidth);
+  const innerWidthRight = innerWidth.clone();
+  innerWidthRight.position.x = 22;
+  port.add(innerWidthRight);
+  const innerHeight = new THREE.Mesh(new THREE.BoxGeometry(44, 2, 2), portLight);
+  innerHeight.position.set(0, -18, 6);
+  port.add(innerHeight);
+  const innerHeightTop = innerHeight.clone();
+  innerHeightTop.position.y = 18;
+  port.add(innerHeightTop);
+  port.name = "Rectangular docking aperture";
+  station.add(port);
+
   station.position.set(definition.position.x, definition.position.y, definition.position.z);
   station.name = definition.name;
-  station.userData = { id: definition.id, type: definition.type };
+  station.userData = { id: definition.id, type: definition.type, dockingPort: port };
   return station;
 }
 
