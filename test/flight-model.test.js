@@ -1,0 +1,44 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { createFlightState, stepFlight, toggleFlightAssist } from "../src/simulation/flight-model.js";
+
+const neutral = { pitch: 0, yaw: 0, roll: 0, thrust: 0 };
+
+test("thrust accelerates the ship and released thrust preserves inertia", () => {
+  const state = createFlightState();
+  stepFlight(state, { ...neutral, thrust: 1 }, 1 / 60);
+  const speedAfterBurn = state.velocity.length();
+  assert.ok(speedAfterBurn > 0);
+  for (let i = 0; i < 60; i += 1) stepFlight(state, neutral, 1 / 60);
+  assert.ok(state.velocity.length() > speedAfterBurn * 0.8);
+  assert.ok(state.position.length() > 0);
+});
+
+test("reverse thrust reduces forward velocity", () => {
+  const state = createFlightState();
+  for (let i = 0; i < 30; i += 1) stepFlight(state, { ...neutral, thrust: 1 }, 1 / 60);
+  const before = state.velocity.length();
+  for (let i = 0; i < 30; i += 1) stepFlight(state, { ...neutral, thrust: -1 }, 1 / 60);
+  assert.ok(state.velocity.length() < before);
+});
+
+test("rotation responds to pitch, yaw and roll input", () => {
+  const state = createFlightState();
+  for (let i = 0; i < 20; i += 1) stepFlight(state, { ...neutral, pitch: 1, yaw: -1, roll: 1 }, 1 / 60);
+  assert.ok(Math.abs(state.orientation.x) > 0);
+  assert.ok(Math.abs(state.orientation.y) > 0);
+  assert.ok(Math.abs(state.orientation.z) > 0);
+});
+
+test("flight assist can be toggled without changing linear velocity", () => {
+  const state = createFlightState();
+  state.velocity.set(12, -3, 4);
+  const before = state.velocity.clone();
+  assert.equal(toggleFlightAssist(state), false);
+  assert.deepEqual(state.velocity.toArray(), before.toArray());
+  assert.equal(toggleFlightAssist(state), true);
+});
+
+test("simulation rejects invalid frame steps", () => {
+  assert.throws(() => stepFlight(createFlightState(), neutral, 0.2), RangeError);
+});
