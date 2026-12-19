@@ -15,5 +15,3 @@
 .flight-computer-button{position:absolute;z-index:21;top:54px;left:14px;pointer-events:auto;background:rgba(4,15,25,.9);color:#d8f3ff;border:1px solid rgba(117,240,192,.5);border-radius:4px;padding:9px 11px;font:10px 'DM Mono',monospace;cursor:pointer}
 .flight-computer-button:disabled{opacity:.55;cursor:not-allowed}
 .flight-computer-button[data-phase="FAULT"]{border-color:#e58b73;color:#ffb49f}
-.flight-tuning{top:84px;right:8px}}
-
