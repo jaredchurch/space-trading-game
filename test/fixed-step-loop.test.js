@@ -28,3 +28,30 @@ test("fixed-step loop caps large frame deltas and suspends without catch-up", ()
     else globalThis.cancelAnimationFrame = originalCancel;
   }
 });
+
+test("stopping from an update callback prevents rendering a disposed scene", () => {
+  const originalRequest = globalThis.requestAnimationFrame;
+  const originalCancel = globalThis.cancelAnimationFrame;
+  const queue = [];
+  globalThis.requestAnimationFrame = callback => { queue.push(callback); return queue.length; };
+  globalThis.cancelAnimationFrame = () => {};
+  try {
+    let renders = 0;
+    let loop;
+    loop = createFixedStepLoop({
+      update: () => loop.stop(),
+      render: () => { renders += 1; }
+    });
+    loop.start();
+    queue.shift()(0);
+    queue.shift()(17);
+    assert.equal(renders, 0);
+    assert.equal(loop.running, false);
+    assert.equal(queue.length, 0);
+  } finally {
+    if (originalRequest === undefined) delete globalThis.requestAnimationFrame;
+    else globalThis.requestAnimationFrame = originalRequest;
+    if (originalCancel === undefined) delete globalThis.cancelAnimationFrame;
+    else globalThis.cancelAnimationFrame = originalCancel;
+  }
+});
