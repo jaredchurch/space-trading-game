@@ -93,7 +93,9 @@ function createNavigationOverlay(host, systemId = "Greenhaven", plannedDestinati
       overlay.querySelector("#dock-pitch").textContent = `PITCH ${guidance.pitch.toFixed(1)}°`;
       overlay.querySelector("#dock-yaw").textContent = `YAW ${guidance.yaw.toFixed(1)}°`;
       overlay.querySelector("#dock-speed").textContent = `APPROACH ${guidance.approachSpeed.toFixed(1)} u/s · DRIFT ${guidance.lateralSpeed.toFixed(1)}`;
-      overlay.querySelector("#dock-position").textContent = `OFFSET X ${guidance.lateral.toFixed(1)} · Y ${guidance.vertical.toFixed(1)}`;\n      const corridorSafe = Math.abs(guidance.lateral) <= DOCKING_PORT.width / 2 - DOCKING_PORT.shipHalfWidth && Math.abs(guidance.vertical) <= DOCKING_PORT.height / 2 - DOCKING_PORT.shipHalfHeight;\n      overlay.querySelector("#dock-corridor").textContent = corridorSafe ? "CORRIDOR SAFE" : "CORRECT POSITION";
+      overlay.querySelector("#dock-position").textContent = `OFFSET X ${guidance.lateral.toFixed(1)} · Y ${guidance.vertical.toFixed(1)}`;
+      const corridorSafe = Math.abs(guidance.lateral) <= DOCKING_PORT.width / 2 - DOCKING_PORT.shipHalfWidth && Math.abs(guidance.vertical) <= DOCKING_PORT.height / 2 - DOCKING_PORT.shipHalfHeight;
+      overlay.querySelector("#dock-corridor").textContent = corridorSafe ? "CORRIDOR SAFE" : "CORRECT POSITION";
       overlay.querySelector("#computer-phase").textContent = `COMPUTER ${dockingComputer.phase}`;
       overlay.querySelector("#computer-reliability").textContent = `RELIABILITY ${100 - dockingComputer.failureProbability}%`;
       overlay.querySelector("#dock-status").textContent = dockingState.message;
