@@ -53,7 +53,7 @@ function createNavigationOverlay(host) {
   const reticle = makeElement("div", "flight-hud-reticle", "＋");
   reticle.setAttribute("aria-hidden", "true");
   const controls = makeElement("div", "flight-hud-controls",
-    "W/S THRUST · SHIFT BOOST · ↑/↓ PITCH · ←/→ ROLL · A/D YAW · X ASSIST");
+    "W/S THRUST · SHIFT BOOST · ↑/↓ PITCH · ←/→ ROLL · A/D YAW · X ASSIST · SPACE UNDOCK");
   const fullscreen = makeElement("button", "flight-fullscreen-button", "⛶ FULL SCREEN");
   fullscreen.type = "button";
   fullscreen.setAttribute("aria-label", "Enter full-screen flight view");
