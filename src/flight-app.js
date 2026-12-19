@@ -138,7 +138,7 @@ export function startFlight({ systemId = "Greenhaven", plannedDestinationId = nu
   const update = dt => {
     let computerInput = null;
     if (dockingComputer.engaged) computerInput = updateDockingComputer(dockingComputer, state, view.station, dockingState);
-    if (dockingState.status !== "docked" && !computerInput?.fault) stepFlight(state, computerInput || input.read(), dt);
+    if (dockingState.status !== "docked" && !computerInput?.fault) stepFlight(state, computerInput || input.read(), dt);\n    if (computerInput?.fault) dockingState.message = dockingComputer.faultMessage;
     view.station.rotation.z += dt * DOCKING_PORT.stationAngularSpeed;
     if (!validateFlightState(state)) {
       state.position.set(0, 0, 0);
@@ -149,7 +149,7 @@ export function startFlight({ systemId = "Greenhaven", plannedDestinationId = nu
       dockingState.previousPlaneDistance = null;
       dockingState.previousShipPosition = null;
     }
-    updateDocking(dockingState, state, view.station);
+    if (!computerInput?.fault) updateDocking(dockingState, state, view.station);
     if (lastDockingStatus !== dockingState.status) {
       lastDockingStatus = dockingState.status;
       window.dispatchEvent(new CustomEvent("starfarer:docking-state", { detail: { status: dockingState.status } }));
