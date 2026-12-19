@@ -8,14 +8,16 @@ export const SYSTEM_OBJECTS = Object.freeze([
     name: "Greenhaven Station",
     systemId: "Greenhaven",
     type: "station",
-    position: Object.freeze({ x: 0, y: 0, z: -2800 })
+    position: Object.freeze({ x: 0, y: 0, z: -2800 }),
+    arrivalBounds: Object.freeze({ minDistance: 1800, maxDistance: 3400 })
   }),
   Object.freeze({
     id: "ironfall-station",
     name: "Ironfall Station",
     systemId: "Ironfall",
     type: "station",
-    position: Object.freeze({ x: 0, y: 0, z: -2800 })
+    position: Object.freeze({ x: 0, y: 0, z: -2800 }),
+    arrivalBounds: Object.freeze({ minDistance: 1800, maxDistance: 3400 })
   })
 ]);
 
@@ -49,21 +51,36 @@ const ARRIVAL_EXCLUSIONS = Object.freeze([
 export function selectSafeArrivalPosition(systemId) {
   const station = SYSTEM_OBJECTS.find(object => object.systemId === systemId);
   if (!station) return null;
-  const candidates = [
-    { x: 0, y: 0, z: 0 },
-    { x: 500, y: 0, z: 0 },
-    { x: -500, y: 0, z: 0 },
-    { x: 0, y: 500, z: 0 },
-    { x: 0, y: -500, z: 0 },
-    { x: 0, y: 0, z: 500 }
+  // Candidate offsets are defined relative to the station, keeping arrivals
+  // within the configured station-relative distance band.
+  const offsets = [
+    { x: 0, y: 0, z: 2800 },
+    { x: 500, y: 0, z: 2800 },
+    { x: -500, y: 0, z: 2800 },
+    { x: 0, y: 500, z: 2800 },
+    { x: 0, y: -500, z: 2800 },
+    { x: 0, y: 0, z: 3200 }
   ];
   const safe = point => {
-    const stationDistance = Math.hypot(point.x - station.position.x, point.y - station.position.y, point.z - station.position.z);
-    if (stationDistance < 500) return false;
+    const local = {
+      x: point.x - station.position.x,
+      y: point.y - station.position.y,
+      z: point.z - station.position.z
+    };
+    const distance = Math.hypot(local.x, local.y, local.z);
+    if (distance < station.arrivalBounds.minDistance || distance > station.arrivalBounds.maxDistance) return false;
+    // Keep the arrival clear of the station and the first 700 units of its
+    // forward docking corridor.
+    const corridorZ = Math.max(220, Math.min(920, local.z));
+    if (Math.hypot(local.x, local.y - 70, local.z - corridorZ) < 180) return false;
     return ARRIVAL_EXCLUSIONS.every(hazard =>
       Math.hypot(point.x - hazard.position.x, point.y - hazard.position.y, point.z - hazard.position.z) > hazard.radius
     );
   };
-  const selected = candidates.find(safe);
+  const selected = offsets.map(offset => ({
+    x: station.position.x + offset.x,
+    y: station.position.y + offset.y,
+    z: station.position.z + offset.z
+  })).find(safe);
   return selected ? Object.freeze({ ...selected }) : null;
 }
