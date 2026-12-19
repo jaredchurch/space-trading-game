@@ -1,5 +1,16 @@
 import * as THREE from "three";
 
+export const DEFAULT_DOCKING_TOLERANCE_PERCENT = 125;
+export const MIN_DOCKING_TOLERANCE_PERCENT = 100;
+export const MAX_DOCKING_TOLERANCE_PERCENT = 150;
+
+export function validateDockingTolerancePercent(value) {
+  if (!Number.isInteger(value) || value < MIN_DOCKING_TOLERANCE_PERCENT || value > MAX_DOCKING_TOLERANCE_PERCENT) {
+    throw new RangeError("Docking tolerance must be an integer from 100 to 150 percent");
+  }
+  return value;
+}
+
 export const DOCKING_PORT = Object.freeze({
   localPosition: Object.freeze({ x: 0, y: 70, z: 220 }),
   width: 54,
@@ -17,8 +28,31 @@ const PORT_LOCAL_ORIENTATION = new THREE.Quaternion()
   .setFromEuler(new THREE.Euler(0, 0, Math.PI / 4, "XYZ"));
 
 
-export function createDockingState() {
-  return { status: "approach", previousPlaneDistance: null, previousShipPosition: null, message: "LOCATE THE RECTANGULAR DOCKING PORT" };
+export function createDockingState({ tolerancePercent = DEFAULT_DOCKING_TOLERANCE_PERCENT } = {}) {
+  return {
+    status: "approach",
+    previousPlaneDistance: null,
+    previousShipPosition: null,
+    tolerancePercent: validateDockingTolerancePercent(tolerancePercent),
+    message: "LOCATE THE RECTANGULAR DOCKING PORT"
+  };
+}
+
+export function setDockingTolerance(docking, tolerancePercent) {
+  docking.tolerancePercent = validateDockingTolerancePercent(tolerancePercent);
+  return docking.tolerancePercent;
+}
+
+export function getDockingLimits(docking) {
+  const multiplier = validateDockingTolerancePercent(docking.tolerancePercent) / 100;
+  const extraPositionMargin = (multiplier - 1) * 5;
+  return {
+    lateral: DOCKING_PORT.width / 2 - DOCKING_PORT.shipHalfWidth + extraPositionMargin,
+    vertical: DOCKING_PORT.height / 2 - DOCKING_PORT.shipHalfHeight + extraPositionMargin,
+    angularErrorDegrees: DOCKING_PORT.maxAngularErrorDegrees * multiplier,
+    approachSpeed: DOCKING_PORT.maxApproachSpeed * multiplier,
+    lateralSpeed: DOCKING_PORT.maxLateralSpeed * multiplier
+  };
 }
 
 function getPortFrame(station) {
@@ -124,14 +158,13 @@ export function updateDocking(docking, shipState, station) {
     return docking;
   }
 
-  const fits = Math.abs(guidance.lateral) <=
-      (DOCKING_PORT.width / 2 - DOCKING_PORT.shipHalfWidth) &&
-    Math.abs(guidance.vertical) <=
-      (DOCKING_PORT.height / 2 - DOCKING_PORT.shipHalfHeight);
-  const aligned = guidance.angularError <= DOCKING_PORT.maxAngularErrorDegrees;
+  const limits = getDockingLimits(docking);
+  const fits = Math.abs(guidance.lateral) <= limits.lateral &&
+    Math.abs(guidance.vertical) <= limits.vertical;
+  const aligned = guidance.angularError <= limits.angularErrorDegrees;
   const speedSafe = guidance.approachSpeed > 0 &&
-    guidance.approachSpeed <= DOCKING_PORT.maxApproachSpeed &&
-    guidance.lateralSpeed <= DOCKING_PORT.maxLateralSpeed;
+    guidance.approachSpeed <= limits.approachSpeed &&
+    guidance.lateralSpeed <= limits.lateralSpeed;
 
   if (fits && aligned && speedSafe) {
     docking.status = "docked";

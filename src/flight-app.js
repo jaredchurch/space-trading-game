@@ -3,7 +3,7 @@ import { createFixedStepLoop } from "./simulation/fixed-step-loop.js";
 import { createFlightInput } from "./input/flight-input.js";
 import { createFlightScene } from "./rendering/flight-scene.js";
 import { getStationNavigation } from "./navigation/system-world.js";
-import { DOCKING_PORT, createDockingState, getDockingGuidance, updateDocking, validateFlightState } from "./simulation/docking-model.js";
+import { DOCKING_PORT, createDockingState, getDockingGuidance, getDockingLimits, setDockingTolerance, updateDocking, validateFlightState } from "./simulation/docking-model.js";
 import { createDockingComputerState, engageDockingComputer, disengageDockingComputer, setDockingComputerEquipment, setDockingComputerFailureProbability, updateDockingComputer } from "./simulation/docking-computer.js";
 
 function makeElement(tag, className, text) {
@@ -51,6 +51,22 @@ function createNavigationOverlay(host, systemId = "Greenhaven", plannedDestinati
   const docking = makeElement("section", "docking-panel");
   docking.setAttribute("aria-label", "Docking alignment guidance");
   docking.innerHTML = `<strong>DOCKING GUIDANCE</strong><span id="dock-distance">PORT RANGE 2,580 u</span><span id="dock-roll">ROLL 0°</span><span id="dock-pitch">PITCH 0°</span><span id="dock-yaw">YAW 0°</span><span id="dock-position">OFFSET X 0 · Y 0</span><span id="dock-corridor">CORRIDOR CHECK</span><span id="dock-speed">APPROACH 0 u/s · DRIFT 0</span><span id="computer-phase">COMPUTER STANDBY</span><span id="computer-reliability">RELIABILITY 98%</span><span id="dock-status">LOCATE THE RECTANGULAR PORT</span>`;
+  const alignment = makeElement("div", "dock-alignment-visual");
+  alignment.setAttribute("aria-label", "Visual docking alignment");
+  const scope = makeElement("div", "dock-alignment-scope");
+  scope.setAttribute("aria-hidden", "true");
+  scope.append(makeElement("i", "dock-alignment-axis-x"), makeElement("i", "dock-alignment-axis-y"));
+  const targetMarker = makeElement("i", "dock-alignment-target");
+  const shipMarker = makeElement("i", "dock-alignment-ship");
+  scope.append(targetMarker, shipMarker);
+  const corrections = makeElement("div", "dock-corrections");
+  const positionCue = makeElement("span", "dock-correction", "POSITION · HOLD");
+  const attitudeCue = makeElement("span", "dock-correction", "ATTITUDE · HOLD");
+  const speedCue = makeElement("span", "dock-correction", "SPEED · HOLD");
+  const driftCue = makeElement("span", "dock-correction", "DRIFT · SAFE");
+  corrections.append(positionCue, attitudeCue, speedCue, driftCue);
+  alignment.append(scope, corrections);
+  docking.append(alignment);
   const reticle = makeElement("div", "flight-hud-reticle", "＋");
   reticle.setAttribute("aria-hidden", "true");
   const controls = makeElement("div", "flight-hud-controls",
@@ -93,8 +109,28 @@ function createNavigationOverlay(host, systemId = "Greenhaven", plannedDestinati
       overlay.querySelector("#dock-yaw").textContent = `YAW ${guidance.yaw.toFixed(1)}°`;
       overlay.querySelector("#dock-speed").textContent = `APPROACH ${guidance.approachSpeed.toFixed(1)} u/s · DRIFT ${guidance.lateralSpeed.toFixed(1)}`;
       overlay.querySelector("#dock-position").textContent = `OFFSET X ${guidance.lateral.toFixed(1)} · Y ${guidance.vertical.toFixed(1)}`;
-      const corridorSafe = Math.abs(guidance.lateral) <= DOCKING_PORT.width / 2 - DOCKING_PORT.shipHalfWidth && Math.abs(guidance.vertical) <= DOCKING_PORT.height / 2 - DOCKING_PORT.shipHalfHeight;
+      const limits = getDockingLimits(dockingState);
+      const corridorSafe = Math.abs(guidance.lateral) <= limits.lateral && Math.abs(guidance.vertical) <= limits.vertical;
       overlay.querySelector("#dock-corridor").textContent = corridorSafe ? "CORRIDOR SAFE" : "CORRECT POSITION";
+      const clamp = value => Math.max(-1, Math.min(1, value));
+      shipMarker.style.left = `${50 + clamp(guidance.lateral / limits.lateral) * 42}%`;
+      shipMarker.style.top = `${50 - clamp(guidance.vertical / limits.vertical) * 42}%`;
+      alignment.dataset.state = corridorSafe ? "safe" : "adjust";
+      positionCue.textContent = Math.abs(guidance.lateral) > 1.5
+        ? (guidance.lateral > 0 ? "← MOVE LEFT" : "MOVE RIGHT →")
+        : Math.abs(guidance.vertical) > 1.5
+          ? (guidance.vertical > 0 ? "↓ MOVE DOWN" : "MOVE UP ↑")
+          : "POSITION · CENTRED";
+      attitudeCue.textContent = Math.abs(guidance.angularError) > 2.5
+        ? (Math.abs(guidance.yaw) >= Math.abs(guidance.pitch)
+          ? (guidance.yaw > 0 ? "YAW LEFT" : "YAW RIGHT")
+          : (guidance.pitch > 0 ? "PITCH DOWN" : "PITCH UP"))
+        : "ATTITUDE · ALIGNED";
+      speedCue.textContent = guidance.approachSpeed > limits.approachSpeed
+        ? "REDUCE APPROACH SPEED"
+        : guidance.approachSpeed <= 0 ? "INCREASE APPROACH SPEED" : "SPEED · SAFE";
+      driftCue.textContent = guidance.lateralSpeed > limits.lateralSpeed
+        ? "COUNTER LATERAL DRIFT" : "DRIFT · SAFE";
       overlay.querySelector("#computer-phase").textContent = `COMPUTER ${dockingComputer.phase}`;
       overlay.querySelector("#computer-reliability").textContent = `RELIABILITY ${100 - dockingComputer.failureProbability}%`;
       overlay.querySelector("#dock-status").textContent = dockingState.message;
@@ -111,7 +147,7 @@ function createNavigationOverlay(host, systemId = "Greenhaven", plannedDestinati
   };
 }
 
-export function startFlight({ systemId = "Greenhaven", plannedDestinationId = null, dockingComputerEquipped = false, dockingComputerFailureProbability = 2, onFlightReady = () => {}, onDocked = () => {}, onJump = () => null } = {}) {
+export function startFlight({ systemId = "Greenhaven", plannedDestinationId = null, dockingComputerEquipped = false, dockingComputerFailureProbability = 2, dockingTolerancePercent = 125, onFlightReady = () => {}, onDocked = () => {}, onJump = () => null } = {}) {
   const host = document.querySelector("#flight-view");
   if (!host) return null;
   const status = document.querySelector("#flight-speed");
@@ -126,7 +162,7 @@ export function startFlight({ systemId = "Greenhaven", plannedDestinationId = nu
   state.velocity.copy(launchFrame.portVelocity);
   onFlightReady(state);
   const navigationHud = createNavigationOverlay(host, systemId, plannedDestinationId);
-  const dockingState = createDockingState();
+  const dockingState = createDockingState({ tolerancePercent: dockingTolerancePercent });
   const dockingComputer = createDockingComputerState({ equipped: dockingComputerEquipped, failureProbability: dockingComputerFailureProbability });
 
   dockingState.previousPlaneDistance = DOCKING_PORT.safeRecoveryDistance;
@@ -258,6 +294,7 @@ export function startFlight({ systemId = "Greenhaven", plannedDestinationId = nu
     dockingComputer,
     setDockingComputerEquipment(value) { setDockingComputerEquipment(dockingComputer, value); },
     setDockingComputerFailureProbability(value) { setDockingComputerFailureProbability(dockingComputer, value); },
+    setDockingTolerance(value) { return setDockingTolerance(dockingState, value); },
     view,
     setCamera(camera) { view.setActiveCamera(camera); },
     setFrameHook(callback) { frameHook = callback; },

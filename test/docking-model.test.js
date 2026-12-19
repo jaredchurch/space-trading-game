@@ -113,3 +113,29 @@ test("a docked ship follows the station as its port rotates", () => {
   assert.ok(ship.position.distanceTo(before) > 1);
   assert.ok(ship.velocity.length() > 0);
 });
+
+test("docking tolerance is validated and defaults to a modestly forgiving setting", async () => {
+  const { DEFAULT_DOCKING_TOLERANCE_PERCENT, getDockingLimits, setDockingTolerance } =
+    await import("../src/simulation/docking-model.js");
+  const docking = createDockingState();
+  assert.equal(docking.tolerancePercent, DEFAULT_DOCKING_TOLERANCE_PERCENT);
+  assert.equal(getDockingLimits(docking).angularErrorDegrees, DOCKING_PORT.maxAngularErrorDegrees * 1.25);
+  assert.equal(setDockingTolerance(docking, 150), 150);
+  assert.throws(() => setDockingTolerance(docking, 151), /100 to 150/);
+  assert.throws(() => createDockingState({ tolerancePercent: 99 }), /100 to 150/);
+});
+
+test("increased docking tolerance allows a small additional position margin", () => {
+  const target = station();
+  const strictShip = shipAt(-1, 17);
+  const strict = createDockingState({ tolerancePercent: 100 });
+  primeCrossing(strict);
+  updateDocking(strict, strictShip, target);
+  assert.equal(strict.status, "approach");
+
+  const forgivingShip = shipAt(-1, 17);
+  const forgiving = createDockingState({ tolerancePercent: 150 });
+  primeCrossing(forgiving);
+  updateDocking(forgiving, forgivingShip, target);
+  assert.equal(forgiving.status, "docked");
+});
