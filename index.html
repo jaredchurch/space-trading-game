@@ -8,7 +8,7 @@
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; font-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'">
   <title>Starfarer — Trade Routes</title>
   <link rel="stylesheet" href="./styles.css">
-  <script type="module" src="./game.js"></script>
+  <script type="module" src="./game.js"></script>\n  <script type="module" src="./src/main.js"></script>
 </head>
 <body>
   <div class="shell">
@@ -31,7 +31,7 @@
         <div><span class="stat-label">TRIPS COMPLETED</span><strong id="trips">0</strong></div>
       </section>
 
-      <div class="game-grid">
+      <section class="flight-panel" aria-label="3D flight test">\n        <div class="flight-heading"><h2>In-system flight</h2><span class="flight-readout" id="flight-speed">VELOCITY  0.0 u/s</span></div>\n        <div class="flight-view" id="flight-view"></div>\n        <div class="flight-controls"><span>W/S THRUST · ARROWS PITCH/YAW · Q/E ROLL · CLICK VIEW FOR MOUSE LOOK</span><div><button id="flight-assist" type="button" aria-pressed="true">FLIGHT ASSIST: ON</button><button id="flight-camera" class="flight-test-only" type="button" hidden>CHASE VIEW</button></div></div>\n      </section>\n      <div class="game-grid">
         <section class="panel system-panel">
           <div class="panel-heading"><div><p class="eyebrow">YOU ARE DOCKED AT</p><h2 id="system-name">Greenhaven</h2></div><span class="status-dot" id="flight-status">DOCKED</span></div>
           <p class="system-description" id="system-description"></p>
