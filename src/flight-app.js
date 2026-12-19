@@ -4,7 +4,7 @@ import { createFixedStepLoop } from "./simulation/fixed-step-loop.js";
 import { createFlightInput } from "./input/flight-input.js";
 import { createFlightScene } from "./rendering/flight-scene.js";
 import { getStationNavigation } from "./navigation/system-world.js";
-import { DOCKING_PORT, createDockingState, getDockingGuidance, updateDocking, validateFlightState } from "./simulation/docking-model.js";
+import { DOCKING_PORT, createDockingState, getDockingGuidance, updateDocking, validateFlightState } from "./simulation/docking-model.js";\nimport { createDockingComputerState, engageDockingComputer, disengageDockingComputer, setDockingComputerEquipment, setDockingComputerFailureProbability, updateDockingComputer } from "./simulation/docking-computer.js";
 
 function makeElement(tag, className, text) {
   const node = document.createElement(tag);
@@ -106,7 +106,7 @@ function createNavigationOverlay(host, systemId = "Greenhaven", plannedDestinati
   };
 }
 
-export function startFlight({ systemId = "Greenhaven", plannedDestinationId = null, onFlightReady = () => {}, onDocked = () => {}, onJump = () => null } = {}) {
+export function startFlight({ systemId = "Greenhaven", plannedDestinationId = null, dockingComputerEquipped = false, dockingComputerFailureProbability = 2, testMode = false, onFlightReady = () => {}, onDocked = () => {}, onJump = () => null } = {}) {
   const host = document.querySelector("#flight-view");
   if (!host) return null;
   const status = document.querySelector("#flight-speed");
@@ -121,7 +121,7 @@ export function startFlight({ systemId = "Greenhaven", plannedDestinationId = nu
   state.velocity.copy(launchFrame.portVelocity);
   onFlightReady(state);
   const navigationHud = createNavigationOverlay(host, systemId, plannedDestinationId);
-  const dockingState = createDockingState();
+  const dockingState = createDockingState();\n  const dockingComputer = createDockingComputerState({ equipped: dockingComputerEquipped, failureProbability: dockingComputerFailureProbability });
   dockingState.previousPlaneDistance = DOCKING_PORT.safeRecoveryDistance;
   dockingState.previousShipPosition = state.position.clone();
   let lastDockingStatus = null;
@@ -129,7 +129,7 @@ export function startFlight({ systemId = "Greenhaven", plannedDestinationId = nu
   let dockNotified = false;
 
   const update = dt => {
-    if (dockingState.status !== "docked") stepFlight(state, input.read(), dt);
+    let computerInput = null;\n    if (dockingComputer.engaged) computerInput = updateDockingComputer(dockingComputer, state, view.station, dockingState, dt);\n    if (dockingState.status !== "docked" && !computerInput?.fault) stepFlight(state, computerInput || input.read(), dt);
     view.station.rotation.z += dt * DOCKING_PORT.stationAngularSpeed;
     if (!validateFlightState(state)) {
       state.position.set(0, 0, 0);
@@ -156,14 +156,14 @@ export function startFlight({ systemId = "Greenhaven", plannedDestinationId = nu
     view.camera.quaternion.copy(state.orientation);
     const navigation = getStationNavigation(state.position, state.orientation, view.station.position);
     const guidance = getDockingGuidance(state, view.station);
-    navigationHud.update(navigation, guidance, dockingState);
+    navigationHud.update(navigation, guidance, dockingState);\n    computerButton.hidden = !dockingComputer.equipped;\n    computerButton.textContent = dockingComputer.engaged ? "DISENGAGE DOCKING COMPUTER" : "ENGAGE DOCKING COMPUTER";\n    computerButton.disabled = !dockingComputer.engaged && (guidance.distance > 600 || dockingState.status === "docked");\n    computerButton.dataset.phase = dockingComputer.phase;\n    computerButton.title = dockingComputer.faultMessage || `Reliability ${100 - dockingComputer.failureProbability}% · ${dockingComputer.phase}`;
     frameHook?.(state);
   };
   const render = () => {
     view.render();
     status.textContent = `VELOCITY  ${state.velocity.length().toFixed(1)} u/s`;
   };
-  const loop = createFixedStepLoop({ update, render });
+  const computerButton = makeElement("button", "flight-computer-button", "ENGAGE DOCKING COMPUTER");\n  computerButton.type = "button";\n  computerButton.hidden = !dockingComputer.equipped;\n  computerButton.addEventListener("click", () => {\n    if (dockingComputer.engaged) disengageDockingComputer(dockingComputer);\n    else { const result = engageDockingComputer(dockingComputer, state, view.station, dockingState); if (!result.ok) computerButton.title = result.error; }\n  });\n  host.append(computerButton);\n  const loop = createFixedStepLoop({ update, render });
 
   const toggleAssist = () => {
     const enabled = toggleFlightAssist(state);
@@ -183,7 +183,7 @@ export function startFlight({ systemId = "Greenhaven", plannedDestinationId = nu
     dockNotified = false;
     lastDockingStatus = null;
   };
-  const onKeyDown = event => {
+  const notifyDockingError = message => { computerButton.title = message; computerButton.dataset.error = "true"; };\n  const onKeyDown = event => {
     if (event.code === "Space" && !event.repeat && dockingState.status === "docked") {
       event.preventDefault();
       const frame = getDockingGuidance(state, view.station);
@@ -195,7 +195,7 @@ export function startFlight({ systemId = "Greenhaven", plannedDestinationId = nu
       dockingState.previousPlaneDistance = DOCKING_PORT.safeRecoveryDistance;
       dockingState.previousShipPosition = state.position.clone();
     }
-    if (event.code === "KeyX" && !event.repeat) {
+    if (event.code === "KeyC" && !event.repeat && dockingComputer.equipped) {\n      event.preventDefault();\n      if (dockingComputer.engaged) disengageDockingComputer(dockingComputer);\n      else { const result = engageDockingComputer(dockingComputer, state, view.station, dockingState); if (!result.ok) notifyDockingError(result.error); }\n    }\n    if (event.code === "KeyX" && !event.repeat) {
       event.preventDefault();
       toggleAssist();
     }
@@ -234,7 +234,7 @@ export function startFlight({ systemId = "Greenhaven", plannedDestinationId = nu
       loop.stop();
       input.dispose();
       assistButton.removeEventListener("click", toggleAssist);
-      navigationHud.dispose();
+      navigationHud.dispose();\n      computerButton.removeEventListener("click", () => {});\n      computerButton.remove();
       window.removeEventListener("keydown", onKeyDown);
       document.removeEventListener("visibilitychange", onVisibility);
       view.dispose();
