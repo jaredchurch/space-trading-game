@@ -19,7 +19,7 @@
     </header>
 
     <main>
-      <section class="intro">
+      <section class="intro" id="intro">
         <p class="eyebrow">THE FRONTIER IS OPEN</p>
         <h1>Make your fortune<br><em>between the stars.</em></h1>
         <p class="intro-copy">Two systems. One small freighter. A galaxy of possibilities — starting with your next trade.</p>
@@ -32,12 +32,12 @@
         <div><span class="stat-label">TRIPS COMPLETED</span><strong id="trips">0</strong></div>
       </section>
 
-      <section class="flight-panel" aria-label="3D flight test">
+      <section class="flight-panel" id="flight-panel" aria-label="3D flight">
         <div class="flight-heading"><h2>In-system flight</h2><span class="flight-readout" id="flight-speed">VELOCITY  0.0 u/s</span></div>
         <div class="flight-view" id="flight-view"></div>
         <div class="flight-controls"><span>W/S THRUST · SHIFT BOOST · ↑/↓ PITCH · ←/→ ROLL · A/D YAW · Q/E ROLL ALTERNATE · X ASSIST · ESC RELEASE MOUSE</span><div><button id="flight-assist" type="button" aria-pressed="true">FLIGHT ASSIST: ON</button><button id="flight-camera" class="flight-test-only" type="button" hidden>CHASE VIEW</button></div></div>
       </section>
-      <div class="game-grid">
+      <div class="game-grid" id="game-grid">
         <section class="panel system-panel">
           <div class="panel-heading"><div><p class="eyebrow">YOU ARE DOCKED AT</p><h2 id="system-name">Greenhaven</h2></div><span class="status-dot" id="flight-status">DOCKED</span></div>
           <p class="system-description" id="system-description"></p>
