@@ -119,6 +119,7 @@ $("travel-button").addEventListener("click", event => {
   const next = launch(session);
   if (!next.ok) return notify(next.error);
   session = next.session;
+  render();
   const host = $("flight-view");
   try { if (host.requestFullscreen) host.requestFullscreen().catch(() => {}); } catch {}
   if (typeof window.startStarfarerFlight !== "function") {
