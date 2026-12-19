@@ -36,7 +36,7 @@ The existing economy code and local browser save key are retained. The trading i
 
 The test build is public client-side code, not an authenticated private environment. Test-only camera code is built from a separate test entry point and is not imported by the production entry point. Do not put secrets, private assets or sensitive data in either build.
 
-The current CSP remains same-origin and restrictive. The app uses bundled dependencies; it does not load runtime scripts from a CDN.
+The CSP is delivered by a meta element. Meta-delivered CSP cannot enforce frame-ancestors, so this does not provide reliable clickjacking protection. Stronger response-header controls require a hosting layer that can set HTTP headers; GitHub Pages does not provide custom response headers for this project. The policy remains same-origin and has not been weakened for WebGL. The app uses bundled dependencies and does not load runtime scripts from a CDN.
 
 ## Current increment
 
