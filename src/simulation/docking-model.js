@@ -56,7 +56,7 @@ export function getDockingGuidance(shipState, station) {
     yaw: degrees(angles.y),
     angularError: degrees(2 * Math.acos(THREE.MathUtils.clamp(Math.abs(delta.w), 0, 1))),
     approachSpeed: inwardSpeed,
-    lateralSpeed: Math.hypot(localVelocity.x, localVelocity.y),
+    lateralSpeed: Math.hypot(localVelocity.x, localVelocity.y),\n    lateralVelocity: localVelocity.x,\n    verticalVelocity: localVelocity.y,
     portPosition: frame.position,
     portOrientation: frame.orientation,
     portVelocity: frame.portVelocity,
