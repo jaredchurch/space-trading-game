@@ -130,7 +130,7 @@ function createStation(definition) {
   return station;
 }
 
-export function createFlightScene(container) {
+export function createFlightScene(container, systemId = "Greenhaven") {
   const scene = new THREE.Scene();
   scene.background = new THREE.Color(0x030912);
   scene.fog = new THREE.FogExp2(0x030912, 0.000025);
@@ -184,7 +184,7 @@ export function createFlightScene(container) {
 
   const ship = createFreighter();
   scene.add(ship);
-  const stationDefinition = SYSTEM_OBJECTS.find(object => object.id === "greenhaven-station");
+  let stationDefinition = SYSTEM_OBJECTS.find(object => object.systemId === systemId) ?? SYSTEM_OBJECTS[0];
   const station = createStation(stationDefinition);
   scene.add(station);
 
@@ -209,6 +209,12 @@ export function createFlightScene(container) {
   return {
     scene, camera, renderer, ship, station,
     setActiveCamera(nextCamera) { activeCamera = nextCamera; },
+    setSystem(nextSystemId) {
+      stationDefinition = SYSTEM_OBJECTS.find(object => object.systemId === nextSystemId) ?? SYSTEM_OBJECTS[0];
+      station.position.set(stationDefinition.position.x, stationDefinition.position.y, stationDefinition.position.z);
+      station.name = stationDefinition.name;
+      station.userData = { id: stationDefinition.id, type: stationDefinition.type, dockingPort: station.userData.dockingPort };
+    },
     render() { renderer.render(scene, activeCamera); },
     dispose() { observer.disconnect(); renderer.dispose(); container.replaceChildren(); }
   };
