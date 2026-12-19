@@ -255,6 +255,9 @@ export function startFlight({ systemId = "Greenhaven", plannedDestinationId = nu
   return {
     state,
     dockingState,
+    dockingComputer,
+    setDockingComputerEquipment(value) { setDockingComputerEquipment(dockingComputer, value); },
+    setDockingComputerFailureProbability(value) { setDockingComputerFailureProbability(dockingComputer, value); },
     view,
     setCamera(camera) { view.setActiveCamera(camera); },
     setFrameHook(callback) { frameHook = callback; },
