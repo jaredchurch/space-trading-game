@@ -77,7 +77,7 @@ function createStation(definition) {
   station.add(hub);
   for (let i = 0; i < 8; i += 1) {
     const angle = i * Math.PI / 4;
-    const arm = new THREE.Mesh(new THREE.BoxGeometry(10, 10, 105), structure);
+    const arm = new THREE.Mesh(new THREE.BoxGeometry(105, 10, 10), structure);
     arm.position.set(Math.cos(angle) * 118, Math.sin(angle) * 118, 0);
     arm.rotation.z = angle;
     station.add(arm);

@@ -91,6 +91,8 @@ try {
     assert.equal(await page.locator("#scanner-contact-name").textContent(), "GREENHAVEN STATION");
     assert.match(await page.locator("#scanner-bearing").textContent(), /BEARING 0° · RANGE 2,800 u/);
     assert.equal(await page.locator("#station-distance").textContent(), "2,800 u");
+    assert.equal(await page.locator("#scanner-contact").evaluate(element => element.style.top), "13%",
+      "A station directly ahead should appear at the top of the radar");
 
     const cameraButton = page.locator("#flight-camera");
     if (isTest) {

@@ -30,7 +30,7 @@ function createNavigationOverlay(host) {
     update(navigation) {
       const contact = overlay.querySelector("#scanner-contact");
       contact.style.left = `${50 + navigation.radarX * 37}%`;
-      contact.style.top = `${50 + navigation.radarY * 37}%`;
+      contact.style.top = `${50 - navigation.radarY * 37}%`;
       overlay.querySelector("#scanner-bearing").textContent =
         `BEARING ${navigation.bearingDegrees}° · RANGE ${navigation.distance.toLocaleString()} u`;
       overlay.querySelector("#station-distance").textContent = `${navigation.distance.toLocaleString()} u`;
