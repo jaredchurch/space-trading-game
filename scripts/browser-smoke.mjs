@@ -56,6 +56,7 @@ try {
     assert.equal(await page.locator(".docking-panel").count(), 1);
     assert.match(await page.locator("#dock-status").textContent(), /RECTANGULAR DOCKING PORT/);
     assert.equal(await page.locator("#scanner-contact-name").textContent(), "GREENHAVEN STATION");
+    assert.equal(await page.locator(".flight-destination").textContent(), "PLANNED JUMP: IRONFALL");
     if (isTest) {
       const cameraButton = page.locator("#flight-camera");
       await cameraButton.waitFor({ state: "visible" });
@@ -66,6 +67,7 @@ try {
     }
     await page.keyboard.press("j");
     await page.waitForFunction(() => document.querySelector("#current-location")?.textContent === "Ironfall");
+    assert.equal(await page.locator(".flight-destination").textContent(), "PLANNED JUMP: NONE");
     assert.equal(await page.locator("#scanner-contact-name").textContent(), "IRONFALL STATION",
       "Hyperspace arrival should register the destination station with the scanner");
     assert.equal(await page.locator("#game-grid").isHidden(), true, "Hyperspace arrival must remain in flight");
