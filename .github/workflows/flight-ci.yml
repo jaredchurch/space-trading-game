@@ -6,6 +6,7 @@ on:
   push:
     branches:
       - "feature/3d-flight-foundation"
+      - "feature/flight-navigation-usability"
 
 permissions:
   contents: read
