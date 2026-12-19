@@ -121,6 +121,7 @@ export function startFlight() {
       state.angularVelocity.set(0, 0, 0);
       dockingState.message = "FLIGHT STATE INVALID · SAFE RESET";
       dockingState.previousPlaneDistance = null;
+      dockingState.previousShipPosition = null;
     }
     updateDocking(dockingState, state, view.station);
     view.ship.position.copy(state.position);
