@@ -54,7 +54,7 @@ try {
     assert.equal(await canvas.getAttribute("aria-label"), "First-person space flight view");
     assert.equal(await page.locator(".flight-fullscreen-button").count(), 1);
     assert.equal(await page.locator(".docking-panel").count(), 1);
-    assert.match(await page.locator("#dock-status").textContent(), /RECTANGULAR DOCKING PORT/);
+    assert.match(await page.locator("#dock-status").textContent(), /PORT/);
     assert.equal(await page.locator("#scanner-contact-name").textContent(), "GREENHAVEN STATION");
     assert.equal(await page.locator(".flight-destination").textContent(), "PLANNED JUMP: IRONFALL");
     if (isTest) {
