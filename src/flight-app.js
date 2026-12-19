@@ -263,7 +263,7 @@ export function startFlight({ systemId = "Greenhaven", plannedDestinationId = nu
       assistButton.removeEventListener("click", toggleAssist);
       navigationHud.dispose();
       computerButton.removeEventListener("click", () => {});
-      computerButton.remove();
+      computerButton.remove();\n      computerButton.onclick = null;
       window.removeEventListener("keydown", onKeyDown);
       document.removeEventListener("visibilitychange", onVisibility);
       view.dispose();
