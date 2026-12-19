@@ -4,7 +4,7 @@ import { createFixedStepLoop } from "./simulation/fixed-step-loop.js";
 import { createFlightInput } from "./input/flight-input.js";
 import { createFlightScene } from "./rendering/flight-scene.js";
 
-export function startFlight({ testMode = false } = {}) {
+export function startFlight({ testCameraFactory = null } = {}) {
   const host = document.querySelector("#flight-view");
   if (!host) return;
   const status = document.querySelector("#flight-speed");
