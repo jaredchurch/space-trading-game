@@ -82,7 +82,7 @@ function render() {
   const upgrade = $("docking-computer-upgrade");
   if (upgrade) {
     upgrade.hidden = isTestMode;
-    upgrade.textContent = state.dockingComputerInstalled ? "DOCKING COMPUTER INSTALLED" : "INSTALL DOCKING COMPUTER · ₡${DOCKING_COMPUTER_PRICE}";
+    upgrade.textContent = state.dockingComputerInstalled ? "DOCKING COMPUTER INSTALLED" : `INSTALL DOCKING COMPUTER · ₡${DOCKING_COMPUTER_PRICE}`;
     upgrade.disabled = state.dockingComputerInstalled || !stationMode || state.credits < DOCKING_COMPUTER_PRICE;
   }
   $("flight-status").textContent = stationMode ? "DOCKED" : "IN FLIGHT";
@@ -181,7 +181,7 @@ $("travel-button").addEventListener("click", event => {
 });
 
 $("docking-computer-upgrade")?.addEventListener("click", () => {
-  if (!canUseStationServices(session) || state.dockingComputerInstalled || state.credits < 250) return;
+  if (!canUseStationServices(session) || state.dockingComputerInstalled || state.credits < DOCKING_COMPUTER_PRICE) return;
   const outcome = installDockingComputer(state);
   if (outcome.error) return notify(outcome.error);
   state = outcome.state;
