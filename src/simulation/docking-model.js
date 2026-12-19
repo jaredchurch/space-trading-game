@@ -18,7 +18,7 @@ const PORT_LOCAL_ORIENTATION = new THREE.Quaternion()
 
 
 export function createDockingState() {
-  return { status: "approach", previousPlaneDistance: null, message: "LOCATE THE RECTANGULAR DOCKING PORT" };
+  return { status: "approach", previousPlaneDistance: null, previousShipPosition: null, message: "LOCATE THE RECTANGULAR DOCKING PORT" };
 }
 
 function getPortFrame(station) {
