@@ -97,3 +97,6 @@ h1 em{font-style:normal;color:var(--mint)}
 
 .test-locked{visibility:hidden}
 .test-denied{font:16px system-ui;padding:3rem;color:#e8edf0;background:#101923;min-height:100vh}
+
+.upgrade-button{margin-top:9px;font-size:10px;letter-spacing:.06em}
+.upgrade-button:disabled{opacity:.55;cursor:not-allowed}
