@@ -1,4 +1,4 @@
-import "./flight.css";
+import "./flight.css";\nimport "./test-tools/tuning.css";
 import { startFlight } from "./flight-app.js";
 import { createChaseCamera } from "./test-tools/chase-camera.js";
 
