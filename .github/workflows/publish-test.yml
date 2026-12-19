@@ -1,0 +1,98 @@
+name: Publish test build
+
+on:
+  workflow_dispatch:
+    inputs:
+      test_ref:
+        description: Feature branch to publish under /test
+        required: true
+        type: choice
+        options:
+          - feature/flight-navigation-usability
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    name: Build production shell and selected test branch
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout production source
+        uses: actions/checkout@8e8c483db84b4bee98b60c0593521ed34d9990e8 # v6.0.1
+        with:
+          ref: main
+          path: production-source
+
+      - name: Checkout test source
+        uses: actions/checkout@8e8c483db84b4bee98b60c0593521ed34d9990e8 # v6.0.1
+        with:
+          ref: ${{ inputs.test_ref }}
+          path: test-source
+
+      - name: Set up Node.js
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: test-source/package-lock.json
+
+      - name: Install locked dependencies
+        working-directory: test-source
+        run: npm ci
+
+      - name: Run tests and dependency checks
+        working-directory: test-source
+        run: |
+          npm test
+          npm run verify:licenses
+          npm audit --audit-level=high
+
+      - name: Build and verify production/test separation
+        working-directory: test-source
+        run: |
+          npm run build
+          npm run build:test
+          npm run verify:build
+          npx playwright install --with-deps chromium
+          npm run test:browser
+
+      - name: Assemble Pages site
+        run: |
+          mkdir -p _site/test _site/assets
+          cp production-source/index.html production-source/game.js production-source/game-core.js production-source/styles.css _site/
+          cp production-source/assets/gate.js _site/assets/
+          cp -R test-source/dist-test/test/. _site/test/
+          if [[ -d test-source/dist-test/assets ]]; then
+            mkdir -p _site/test/assets
+            cp -R test-source/dist-test/assets/. _site/test/assets/
+          fi
+          touch _site/.nojekyll
+
+      - name: Upload Pages artifact
+        uses: actions/upload-pages-artifact@56afc609e74202658d3ffba0e8f6dda462b719fa # v3.0.1
+        with:
+          name: github-pages
+          path: _site
+
+  deploy:
+    name: Deploy assembled site
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+    permissions:
+      pages: write
+      id-token: write
+    steps:
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@d6db90164ac5ed86f2b6aed7e0febac5b3c0c03e # v4.0.5
+        with:
+          artifact_name: github-pages
