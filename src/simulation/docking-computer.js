@@ -80,7 +80,7 @@ export function updateDockingComputer(state, shipState, station, dockingState) {
   if (dockingState.status === "docked") {
     state.engaged = false;
     state.phase = "DOCKED";
-    return { pitch: 0, yaw: 0, roll: 0, thrust: 0, boost: false };
+    return { pitch: 0, yaw: 0, roll: 0, thrust: 0, strafe: 0, lift: 0, boost: false };
   }
   const guidance = getDockingGuidance(shipState, station);
   if (state.phase === "ENGAGING") state.phase = "ALIGNING";
