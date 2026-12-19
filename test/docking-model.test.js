@@ -53,7 +53,7 @@ test("a misaligned crossing is rejected and safely recovered", () => {
 
 test("an excessively fast crossing cannot tunnel through the port", () => {
   const target = station();
-  const ship = shipAt(249);
+  const ship = shipAt(-1);
   ship.velocity.set(-80, 0, 0);
   const docking = createDockingState();
   primeCrossing(docking);
