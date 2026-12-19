@@ -1,5 +1,5 @@
-import { SYSTEMS, COMMODITIES, createInitialState, buyCommodity, sellCommodity, travelTo, cargoUsed, saveGame, loadGame } from "./game-core.js";
-import { createGameSession, planDestination, launch, jumpToPlannedDestination, completeDocking, attachShipState, canUseStationServices, restoreStationCheckpoint } from "./src/app/game-session.js";
+import { SYSTEMS, COMMODITIES, createInitialState, buyCommodity, sellCommodity, cargoUsed, saveGame, loadGame } from "./game-core.js";
+import { createGameSession, planDestination, launch, completeDocking, attachShipState, canUseStationServices, restoreStationCheckpoint } from "./src/app/game-session.js";
 import { prepareHyperspaceJump } from "./src/navigation/hyperspace-jump.js";
 
 const $ = id => document.getElementById(id);
