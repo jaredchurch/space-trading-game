@@ -102,12 +102,13 @@ function createNavigationOverlay(host) {
   };
 }
 
-export function startFlight({ systemId = "Greenhaven", onDocked = () => {}, onJump = () => null } = {}) {
+export function startFlight({ systemId = "Greenhaven", onFlightReady = () => {}, onDocked = () => {}, onJump = () => null } = {}) {
   const host = document.querySelector("#flight-view");
   if (!host) return null;
   const status = document.querySelector("#flight-speed");
   const assistButton = document.querySelector("#flight-assist");
   const state = createFlightState();
+  onFlightReady(state);
   const input = createFlightInput(window);
   const view = createFlightScene(host, systemId);
   view.ship.visible = false;
@@ -160,8 +161,8 @@ export function startFlight({ systemId = "Greenhaven", onDocked = () => {}, onJu
     assistButton.setAttribute("aria-pressed", String(enabled));
   };
   assistButton.addEventListener("click", toggleAssist);
-  const resetForArrival = () => {
-    state.position.set(0, 0, 0);
+  const resetForArrival = arrivalPosition => {
+    state.position.set(arrivalPosition.x, arrivalPosition.y, arrivalPosition.z);
     state.velocity.set(0, 0, 0);
     state.orientation.identity();
     state.angularVelocity.set(0, 0, 0);
@@ -191,10 +192,10 @@ export function startFlight({ systemId = "Greenhaven", onDocked = () => {}, onJu
     if (event.code === "KeyJ" && !event.repeat) {
       event.preventDefault();
       const jump = onJump();
-      if (jump?.ok) {
+      if (jump?.ok && jump.arrivalPosition) {
         view.setSystem(jump.systemId);
         navigationHud.setSystemName(jump.systemId);
-        resetForArrival();
+        resetForArrival(jump.arrivalPosition);
       }
     }
     if (event.code === "Escape" && document.pointerLockElement) document.exitPointerLock();
