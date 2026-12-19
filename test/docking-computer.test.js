@@ -93,3 +93,53 @@ test("pilot can immediately disengage and equipment removal disengages", () => {
   assert.equal(state.equipped, false);
   assert.equal(state.engaged, false);
 });
+
+test("intermediate failure probability is evaluated once per attempt", () => {
+  const target = station();
+  const docking = dockingState();
+  const failing = createDockingComputerState({ equipped: true, failureProbability: 50 });
+  let calls = 0;
+  const rolls = [0.49, 0.5];
+  engageDockingComputer(failing, shipAt(), target, docking, () => { calls += 1; return rolls.shift(); });
+  assert.equal(failing.attemptFailurePhase, "APPROACHING");
+  assert.equal(calls, 2);
+
+  const passing = createDockingComputerState({ equipped: true, failureProbability: 50 });
+  calls = 0;
+  engageDockingComputer(passing, shipAt(), target, docking, () => { calls += 1; return 0.51; });
+  assert.equal(passing.attemptFailurePhase, null);
+  assert.equal(calls, 1);
+});
+
+test("simulation boundary rejects a corrupted failure probability", () => {
+  const state = createDockingComputerState({ equipped: true });
+  state.failureProbability = 101;
+  assert.throws(() => engageDockingComputer(state, shipAt(), station(), dockingState(), () => 0), RangeError);
+  assert.equal(state.engaged, false);
+});
+
+test("failures in every control phase safely return control without moving the ship", () => {
+  const scenarios = [
+    { phase: "ALIGNING", phaseRoll: 0, distance: 400 },
+    { phase: "APPROACHING", phaseRoll: 0.4, distance: 400 },
+    { phase: "ENTERING", phaseRoll: 0.8, distance: 20 }
+  ];
+  for (const scenario of scenarios) {
+    const state = createDockingComputerState({ equipped: true, failureProbability: 100 });
+    const target = station();
+    const ship = shipAt(scenario.distance);
+    const beforePosition = ship.position.clone();
+    const beforeVelocity = ship.velocity.clone();
+    const beforeOrientation = ship.orientation.clone();
+    const rolls = [0, scenario.phaseRoll];
+    engageDockingComputer(state, ship, target, dockingState(), () => rolls.shift());
+    assert.equal(state.attemptFailurePhase, scenario.phase);
+    const control = updateDockingComputer(state, ship, target, dockingState());
+    assert.equal(control.fault, true, scenario.phase);
+    assert.equal(state.phase, "FAULT", scenario.phase);
+    assert.equal(state.engaged, false, scenario.phase);
+    assert.deepEqual(ship.position.toArray(), beforePosition.toArray(), scenario.phase);
+    assert.deepEqual(ship.velocity.toArray(), beforeVelocity.toArray(), scenario.phase);
+    assert.deepEqual(ship.orientation.toArray(), beforeOrientation.toArray(), scenario.phase);
+  }
+});
