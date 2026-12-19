@@ -1,21 +1,21 @@
 import * as THREE from "three";
 
 export const DOCKING_PORT = Object.freeze({
-  localPosition: Object.freeze({ x: 250, y: 0, z: 0 }),
-  width: 40,
-  height: 30,
+  localPosition: Object.freeze({ x: 0, y: 70, z: 220 }),
+  width: 54,
+  height: 44,
   shipHalfWidth: 11.5,
   shipHalfHeight: 3,
   maxAngularErrorDegrees: 6,
   maxLateralSpeed: 4,
   maxApproachSpeed: 20,
-  stationAngularSpeed: 0.025,
+  stationAngularSpeed: 0.005,
   safeRecoveryDistance: 140
 });
 
 const PORT_LOCAL_ORIENTATION = new THREE.Quaternion()
-  .setFromEuler(new THREE.Euler(0, -Math.PI / 2, 0, "YXZ"));
-const UP = new THREE.Vector3(0, 0, 1);
+  .setFromEuler(new THREE.Euler(0, 0, Math.PI / 4, "XYZ"));
+
 
 export function createDockingState() {
   return { status: "approach", previousPlaneDistance: null, message: "LOCATE THE RECTANGULAR DOCKING PORT" };
@@ -30,7 +30,7 @@ function getPortFrame(station) {
   );
   station.localToWorld(position);
   const orientation = station.quaternion.clone().multiply(PORT_LOCAL_ORIENTATION).normalize();
-  const outward = new THREE.Vector3(1, 0, 0).applyQuaternion(station.quaternion).normalize();
+  const outward = new THREE.Vector3(0, 0, 1).applyQuaternion(station.quaternion).normalize();
   const angularVelocity = new THREE.Vector3(0, 0, DOCKING_PORT.stationAngularSpeed);
   const portVelocity = angularVelocity.clone().cross(position.clone().sub(station.position));
   return { position, orientation, outward, portVelocity, angularVelocity };
@@ -39,15 +39,16 @@ function getPortFrame(station) {
 export function getDockingGuidance(shipState, station) {
   const frame = getPortFrame(station);
   const relativePosition = shipState.position.clone().sub(frame.position);
-  const localPosition = relativePosition.clone().applyQuaternion(station.quaternion.clone().invert());
+  const localPosition = relativePosition.clone().applyQuaternion(frame.orientation.clone().invert());
   const relativeVelocity = shipState.velocity.clone().sub(frame.portVelocity);
-  const localVelocity = relativeVelocity.clone().applyQuaternion(station.quaternion.clone().invert());
+  const localVelocity = relativeVelocity.clone().applyQuaternion(frame.orientation.clone().invert());
   const delta = frame.orientation.clone().invert().multiply(shipState.orientation).normalize();
   const angles = new THREE.Euler().setFromQuaternion(delta, "YXZ");
   const degrees = value => THREE.MathUtils.radToDeg(value);
   const inwardSpeed = -relativeVelocity.dot(frame.outward);
   return {
-    distance: Math.max(0, Math.round(localPosition.x - DOCKING_PORT.localPosition.x)),
+    distance: Math.max(0, Math.round(localPosition.z)),
+    planeDistance: localPosition.z,
     lateral: localPosition.y,
     vertical: localPosition.z,
     roll: degrees(angles.z),
@@ -65,7 +66,7 @@ export function getDockingGuidance(shipState, station) {
 export function updateDocking(docking, shipState, station) {
   if (docking.status === "docked") return docking;
   const guidance = getDockingGuidance(shipState, station);
-  const planeDistance = -guidance.distance;
+  const planeDistance = guidance.planeDistance;
   if (docking.previousPlaneDistance === null) {
     docking.previousPlaneDistance = planeDistance;
     return docking;
