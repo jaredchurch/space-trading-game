@@ -126,7 +126,8 @@ $("travel-button").addEventListener("click", event => {
     render();
     return notify("Flight renderer is unavailable. Station services remain available.");
   }
-  flight = window.startStarfarerFlight({
+  try {
+    flight = window.startStarfarerFlight({
     systemId: session.currentSystemId,
     onFlightReady: shipState => { session = attachShipState(session, shipState); },
     onDocked: () => {
@@ -152,7 +153,15 @@ $("travel-button").addEventListener("click", event => {
       notify(outcome.event || `Arrived in ${result.destination}. Locate the station and dock manually.`);
       return { ok: true, systemId: result.destination, arrivalPosition };
     }
-  });
+    });
+  } catch (error) {
+    flight = null;
+    session = completeDocking(session).session;
+    render();
+    notify("Flight could not start. Station services remain available.");
+    console.error("Starfarer launch failed", error);
+    return;
+  }
   render();
   notify("Launch successful. Fly to the station and dock manually.");
 });
