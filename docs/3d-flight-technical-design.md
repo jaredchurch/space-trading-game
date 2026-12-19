@@ -80,7 +80,6 @@ src/
     renderer.js
     scene-manager.js
     cameras.js
-    cockpit.js
     hud-renderer.js
   input/
     input-manager.js
@@ -232,9 +231,7 @@ Hyperspace is a discrete transition between systems, not continuous manual inter
 
 - The galaxy map displays known and unexplored systems.
 - A jump can be selected to any visible system within the ship's current fuel range; there are no fixed jump lanes.
-- Fuel is consumed only when a jump is executed.
-- Fuel capacity upgrades increase maximum reachable jump distance.
-- Fuel is replenished at stations.
+- A future fuel increment may consume fuel on jumps, use capacity upgrades to increase jump range and allow refuelling at stations. None of these mechanics is part of the current station/flight integration; see section 6.3.1.
 - On arrival, place the ship in open space within the destination system's configured arrival region near its station. The ship is never automatically docked and must never spawn inside station geometry, a docking corridor, a planet exclusion volume or another hazard.
 - Define the arrival region relative to the station, with explicit minimum/maximum separation and exclusion volumes. Use bounded candidate selection and validate every candidate against world geometry and hazard bounds.
 - If candidate selection fails, use a configured deterministic fallback that is also validated; fail the jump safely rather than spawning at an invalid location.
@@ -256,7 +253,7 @@ The scanner queries the system's object registry rather than relying on rendered
 
 - Basic scanner reports a general bearing/direction to the station.
 - Scanner upgrades improve bearing/position accuracy and identification detail.
-- Scanner results are presented on the cockpit HUD and radar.
+- Scanner results are presented on the flight HUD and radar.
 - The scanner must not reveal details beyond the current equipment's information level.
 - Scanner accuracy is a gameplay parameter, not a rendering parameter.
 
@@ -299,7 +296,7 @@ The first flight-and-docking vertical slice can use non-hostile traffic placehol
 
 ## 9. HUD and user interface
 
-Keep the cockpit HUD readable and stable:
+Keep the flight HUD readable and stable:
 
 - Speed and direction.
 - Station locator and distance.
@@ -387,7 +384,7 @@ No external telemetry is required.
 | A. 3D foundation | Static scene, clean first-person camera, keyboard/mouse flight and flight-assist toggle | Can fly, rotate and retain inertia; simulation remains stable across frame rates |
 | B. System navigation | Data-driven Greenhaven/Ironfall scenes, galaxy map, fuel/range checks, hyperspace and safe random arrival | Valid jumps consume fuel; invalid jumps do not; arrivals avoid exclusion volumes |
 | C. Station and docking | Station, rotating port, scanner locator, manual docking and docking computer upgrade | Scanner finds station; manual docking succeeds; invalid approaches recover; computer docks through same control path |
-| D. HUD and traffic | Required cockpit instruments and basic trader/security/pirate traffic | HUD values match simulation; NPCs spawn/recycle without distant simulation |
+| D. HUD and traffic | Required flight HUD instruments and basic trader/security/pirate traffic | HUD values match simulation; NPCs spawn/recycle without distant simulation |
 | E. Combat | Weapon mount types/orientations, manual fire and targeting assistance | Player input is required to fire; gimbals respect limits; targeting never auto-fires |
 | F. Trading integration | Station trading/services, fuel purchase, upgrade purchase and save migration | Existing trading loop remains functional; existing saves migrate; test and production saves stay separate |
 
