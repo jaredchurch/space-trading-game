@@ -98,13 +98,13 @@ function createStation(definition) {
   port.position.set(0, 70, 220);
   port.rotation.z = Math.PI / 4;
   const postGeometry = new THREE.BoxGeometry(8, 44, 10);
-  for (const x of [-27, 27]) {
+  for (const x of [-31, 31]) {
     const post = new THREE.Mesh(postGeometry, structure);
     post.position.x = x;
     port.add(post);
   }
   const lintelGeometry = new THREE.BoxGeometry(54, 8, 10);
-  for (const y of [-22, 22]) {
+  for (const y of [-26, 26]) {
     const lintel = new THREE.Mesh(lintelGeometry, structure);
     lintel.position.y = y;
     port.add(lintel);
