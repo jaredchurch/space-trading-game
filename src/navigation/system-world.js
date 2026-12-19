@@ -40,3 +40,30 @@ export function getStationNavigation(shipPosition, shipOrientation, stationPosit
     vertical: Math.round(local.y)
   };
 }
+
+const ARRIVAL_EXCLUSIONS = Object.freeze([
+  Object.freeze({ position: Object.freeze({ x: 2200, y: -650, z: -7600 }), radius: 900 }),
+  Object.freeze({ position: Object.freeze({ x: 3300, y: 150, z: -6900 }), radius: 260 })
+]);
+
+export function selectSafeArrivalPosition(systemId) {
+  const station = SYSTEM_OBJECTS.find(object => object.systemId === systemId);
+  if (!station) return null;
+  const candidates = [
+    { x: 0, y: 0, z: 0 },
+    { x: 500, y: 0, z: 0 },
+    { x: -500, y: 0, z: 0 },
+    { x: 0, y: 500, z: 0 },
+    { x: 0, y: -500, z: 0 },
+    { x: 0, y: 0, z: 500 }
+  ];
+  const safe = point => {
+    const stationDistance = Math.hypot(point.x - station.position.x, point.y - station.position.y, point.z - station.position.z);
+    if (stationDistance < 500) return false;
+    return ARRIVAL_EXCLUSIONS.every(hazard =>
+      Math.hypot(point.x - hazard.position.x, point.y - hazard.position.y, point.z - hazard.position.z) > hazard.radius
+    );
+  };
+  const selected = candidates.find(safe);
+  return selected ? Object.freeze({ ...selected }) : null;
+}
