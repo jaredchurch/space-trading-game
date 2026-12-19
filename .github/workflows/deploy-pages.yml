@@ -21,31 +21,35 @@ jobs:
       pages: read
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
       - name: Set up Node
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           node-version: 22
-      - name: Run gameplay tests
-        run: npm test
-      - name: Configure Pages
-        uses: actions/configure-pages@v5
-      - name: Check for site content
+          cache: npm
+      - name: Install locked dependencies
+        run: npm ci
+      - name: Run tests and dependency audit
         run: |
-          if [[ ! -f index.html || ! -f test/index.html || ! -f assets/gate.js ]]; then
-            echo "::error::The production entry point or test-mode entry point is missing."
-            exit 1
-          fi
+          npm test
+          npm audit --audit-level=high
+      - name: Build production and test sites
+        run: |
+          npm run build
+          npm run build:test
+          npm run verify:build
+      - name: Configure Pages
+        uses: actions/configure-pages@983d7736d9b0ae728b81ab479565c72886d7745b # v5.0.0
       - name: Assemble Pages site
         run: |
-          mkdir -p _site
-          cp index.html game.js game-core.js styles.css _site/
           mkdir -p _site/test
-          cp test/index.html _site/test/
-          mkdir -p _site/assets
-          cp assets/gate.js _site/assets/
+          cp -R dist/. _site/
+          cp -R dist-test/test/. _site/test/
+          mkdir -p _site/test/assets
+          if [[ -d dist-test/assets ]]; then cp -R dist-test/assets/. _site/test/assets/; fi
+          touch _site/.nojekyll
       - name: Upload Pages artifact
-        uses: actions/upload-pages-artifact@v3
+        uses: actions/upload-pages-artifact@56afc609e74202658d3ffba0e8f6dda462b719fa # v3.0.1
         with:
           name: github-pages
           path: _site
@@ -61,6 +65,6 @@ jobs:
     steps:
       - name: Deploy to GitHub Pages
         id: deployment
-        uses: actions/deploy-pages@v4
+        uses: actions/deploy-pages@d6db90164ac5ed86f2b6aed7e0febac5b3c0c03e # v4.0.5
         with:
           artifact_name: github-pages
