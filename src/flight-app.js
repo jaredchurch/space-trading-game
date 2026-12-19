@@ -116,16 +116,15 @@ function createNavigationOverlay(host, systemId = "Greenhaven", plannedDestinati
       shipMarker.style.left = `${50 + clamp(guidance.lateral / limits.lateral) * 42}%`;
       shipMarker.style.top = `${50 - clamp(guidance.vertical / limits.vertical) * 42}%`;
       alignment.dataset.state = corridorSafe ? "safe" : "adjust";
-      positionCue.textContent = Math.abs(guidance.lateral) > 1.5
-        ? (guidance.lateral > 0 ? "← MOVE LEFT" : "MOVE RIGHT →")
-        : Math.abs(guidance.vertical) > 1.5
-          ? (guidance.vertical > 0 ? "↓ MOVE DOWN" : "MOVE UP ↑")
-          : "POSITION · CENTRED";
-      attitudeCue.textContent = Math.abs(guidance.angularError) > 2.5
-        ? (Math.abs(guidance.yaw) >= Math.abs(guidance.pitch)
-          ? (guidance.yaw > 0 ? "YAW LEFT" : "YAW RIGHT")
-          : (guidance.pitch > 0 ? "PITCH DOWN" : "PITCH UP"))
-        : "ATTITUDE · ALIGNED";
+      const positionCorrections = [];
+      if (Math.abs(guidance.lateral) > 1.5) positionCorrections.push(guidance.lateral > 0 ? "← MOVE LEFT" : "MOVE RIGHT →");
+      if (Math.abs(guidance.vertical) > 1.5) positionCorrections.push(guidance.vertical > 0 ? "↓ MOVE DOWN" : "MOVE UP ↑");
+      positionCue.textContent = positionCorrections.join(" · ") || "POSITION · CENTRED";
+      const attitudeCorrections = [];
+      if (Math.abs(guidance.yaw) > 2.5) attitudeCorrections.push(guidance.yaw > 0 ? "YAW LEFT" : "YAW RIGHT");
+      if (Math.abs(guidance.pitch) > 2.5) attitudeCorrections.push(guidance.pitch > 0 ? "PITCH DOWN" : "PITCH UP");
+      if (Math.abs(guidance.roll) > 2.5) attitudeCorrections.push(guidance.roll > 0 ? "ROLL LEFT" : "ROLL RIGHT");
+      attitudeCue.textContent = attitudeCorrections.join(" · ") || "ATTITUDE · ALIGNED";
       speedCue.textContent = guidance.approachSpeed > limits.approachSpeed
         ? "REDUCE APPROACH SPEED"
         : guidance.approachSpeed <= 0 ? "INCREASE APPROACH SPEED" : "SPEED · SAFE";

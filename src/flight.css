@@ -15,3 +15,16 @@
 .flight-computer-button{position:absolute;z-index:21;top:54px;left:14px;pointer-events:auto;background:rgba(4,15,25,.9);color:#d8f3ff;border:1px solid rgba(117,240,192,.5);border-radius:4px;padding:9px 11px;font:10px 'DM Mono',monospace;cursor:pointer}
 .flight-computer-button:disabled{opacity:.55;cursor:not-allowed}
 .flight-computer-button[data-phase="FAULT"]{border-color:#e58b73;color:#ffb49f}
+
+.dock-alignment-visual{grid-column:1/-1;display:flex;align-items:center;gap:10px;margin-top:5px;padding-top:6px;border-top:1px solid rgba(117,240,192,.2)}
+.dock-alignment-scope{position:relative;flex:0 0 66px;width:66px;height:66px;border:1px solid rgba(117,240,192,.55);border-radius:4px;background:rgba(10,35,43,.72);overflow:hidden}
+.dock-alignment-axis-x,.dock-alignment-axis-y{position:absolute;background:rgba(177,220,232,.25)}
+.dock-alignment-axis-x{height:1px;width:100%;left:0;top:50%}
+.dock-alignment-axis-y{width:1px;height:100%;top:0;left:50%}
+.dock-alignment-target{position:absolute;left:50%;top:50%;width:12px;height:12px;border:1px solid #9bd7c0;border-radius:50%;transform:translate(-50%,-50%);box-shadow:0 0 7px rgba(155,215,192,.5)}
+.dock-alignment-ship{position:absolute;left:50%;top:50%;width:7px;height:7px;background:#ffc66f;border:1px solid #fff1ce;border-radius:50%;transform:translate(-50%,-50%);box-shadow:0 0 8px #ffc66f;transition:left .08s linear,top .08s linear}
+.dock-alignment-visual[data-state=safe] .dock-alignment-ship{background:#82e0b5;border-color:#d7ffeb;box-shadow:0 0 8px #82e0b5}
+.dock-corrections{display:grid;grid-template-columns:1fr 1fr;gap:5px 8px;min-width:0;flex:1}
+.dock-correction{font-size:8px;line-height:1.35;color:#ffc978}
+.dock-alignment-visual[data-state=safe] .dock-correction{color:#9bd7c0}
+@media(max-width:720px){.dock-alignment-scope{flex-basis:56px;width:56px;height:56px}.dock-corrections{grid-template-columns:1fr}.dock-correction{font-size:7px}}
