@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import * as THREE from "three";
-import { SYSTEM_OBJECTS, getStationNavigation, selectSafeArrivalPosition } from "../src/navigation/system-world.js";
+import { SYSTEM_OBJECTS, getStationNavigation, isSafeArrivalPosition, selectSafeArrivalPosition } from "../src/navigation/system-world.js";
 
 test("Greenhaven station is registered independently of rendered visibility", () => {
   assert.equal(SYSTEM_OBJECTS.length, 2);
@@ -50,4 +50,46 @@ test("both systems register a station and deterministic arrival selection return
     assert.ok(Math.hypot(arrival.x - station.position.x, arrival.y - station.position.y, arrival.z - station.position.z) >= 500);
   }
   assert.equal(selectSafeArrivalPosition("Unknown"), null);
+});
+
+test("arrival candidates remain within station bounds and outside the docking corridor", () => {
+  const station = SYSTEM_OBJECTS.find(object => object.systemId === "Greenhaven");
+  const arrival = selectSafeArrivalPosition("Greenhaven");
+  const distance = Math.hypot(
+    arrival.x - station.position.x,
+    arrival.y - station.position.y,
+    arrival.z - station.position.z
+  );
+  assert.ok(distance >= station.arrivalBounds.minDistance);
+  assert.ok(distance <= station.arrivalBounds.maxDistance);
+  assert.equal(isSafeArrivalPosition(
+    { x: 0, y: 70, z: station.position.z + 280 },
+    station,
+    []
+  ), false, "candidate in the docking corridor must be rejected");
+});
+
+test("arrival selection rejects candidates inside configured planet or moon exclusions", () => {
+  const station = SYSTEM_OBJECTS.find(object => object.systemId === "Greenhaven");
+  const candidate = { x: 0, y: 0, z: station.position.z + 2800 };
+  const exclusions = [{ position: candidate, radius: 100 }];
+  assert.equal(isSafeArrivalPosition(candidate, station, exclusions), false);
+  assert.equal(selectSafeArrivalPosition("Greenhaven", {
+    offsets: [{ x: 0, y: 0, z: 2800 }],
+    exclusions
+  }), null);
+});
+
+test("arrival selection fails when every candidate is excluded", () => {
+  assert.equal(selectSafeArrivalPosition("Ironfall", {
+    offsets: [{ x: 0, y: 0, z: 2800 }],
+    exclusions: [{ position: { x: 0, y: 0, z: 0 }, radius: 5000 }]
+  }), null);
+});
+
+test("arrival selection rejects candidates inside station clearance bounds", () => {
+  assert.equal(selectSafeArrivalPosition("Greenhaven", {
+    offsets: [{ x: 0, y: 0, z: 100 }],
+    exclusions: []
+  }), null);
 });
