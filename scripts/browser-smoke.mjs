@@ -78,7 +78,7 @@ try {
       await page.waitForTimeout(700);
       await page.keyboard.up("w");
       const speedText = await page.locator("#flight-speed").textContent();
-      const speed = Number(speedText.match(/VELOCITY\\s+([0-9.]+)/)?.[1] ?? 0);
+      const speed = Number(speedText.match(/VELOCITY\s+([0-9.]+)/)?.[1] ?? 0);
       assert.ok(speed > 0, `Thrust did not increase speed: ${speedText}`);
     }
     assert.deepEqual(externalRequests, [], `${path}: page made cross-origin requests`);
