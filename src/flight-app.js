@@ -51,11 +51,11 @@ function createNavigationOverlay(host, systemId = "Greenhaven", plannedDestinati
   direction.append(arrow, details);
   const docking = makeElement("section", "docking-panel");
   docking.setAttribute("aria-label", "Docking alignment guidance");
-  docking.innerHTML = `<strong>DOCKING GUIDANCE</strong><span id="dock-distance">PORT RANGE 2,580 u</span><span id="dock-roll">ROLL 0°</span><span id="dock-pitch">PITCH 0°</span><span id="dock-yaw">YAW 0°</span><span id="dock-position">OFFSET X 0 · Y 0</span><span id="dock-speed">APPROACH 0 u/s · DRIFT 0</span><span id="computer-phase">COMPUTER STANDBY</span><span id="computer-reliability">RELIABILITY 98%</span><span id="dock-status">LOCATE THE RECTANGULAR PORT</span>`;
+  docking.innerHTML = `<strong>DOCKING GUIDANCE</strong><span id="dock-distance">PORT RANGE 2,580 u</span><span id="dock-roll">ROLL 0°</span><span id="dock-pitch">PITCH 0°</span><span id="dock-yaw">YAW 0°</span><span id="dock-position">OFFSET X 0 · Y 0</span><span id="dock-corridor">CORRIDOR CHECK</span><span id="dock-speed">APPROACH 0 u/s · DRIFT 0</span><span id="computer-phase">COMPUTER STANDBY</span><span id="computer-reliability">RELIABILITY 98%</span><span id="dock-status">LOCATE THE RECTANGULAR PORT</span>`;
   const reticle = makeElement("div", "flight-hud-reticle", "＋");
   reticle.setAttribute("aria-hidden", "true");
   const controls = makeElement("div", "flight-hud-controls",
-    "W/S THRUST · SHIFT BOOST · ↑/↓ PITCH · ←/→ ROLL · A/D YAW · X ASSIST · J HYPERSPACE JUMP · SPACE UNDOCK");
+    "W/S THRUST · SHIFT BOOST · ↑/↓ PITCH · ←/→ ROLL · A/D YAW · X ASSIST · J HYPERSPACE JUMP · C DOCKING COMPUTER · SPACE UNDOCK");
   const fullscreen = makeElement("button", "flight-fullscreen-button", "⛶ FULL SCREEN");
   fullscreen.type = "button";
   fullscreen.setAttribute("aria-label", "Enter full-screen flight view");
@@ -93,7 +93,7 @@ function createNavigationOverlay(host, systemId = "Greenhaven", plannedDestinati
       overlay.querySelector("#dock-pitch").textContent = `PITCH ${guidance.pitch.toFixed(1)}°`;
       overlay.querySelector("#dock-yaw").textContent = `YAW ${guidance.yaw.toFixed(1)}°`;
       overlay.querySelector("#dock-speed").textContent = `APPROACH ${guidance.approachSpeed.toFixed(1)} u/s · DRIFT ${guidance.lateralSpeed.toFixed(1)}`;
-      overlay.querySelector("#dock-position").textContent = `OFFSET X ${guidance.lateral.toFixed(1)} · Y ${guidance.vertical.toFixed(1)}`;
+      overlay.querySelector("#dock-position").textContent = `OFFSET X ${guidance.lateral.toFixed(1)} · Y ${guidance.vertical.toFixed(1)}`;\n      const corridorSafe = Math.abs(guidance.lateral) <= DOCKING_PORT.width / 2 - DOCKING_PORT.shipHalfWidth && Math.abs(guidance.vertical) <= DOCKING_PORT.height / 2 - DOCKING_PORT.shipHalfHeight;\n      overlay.querySelector("#dock-corridor").textContent = corridorSafe ? "CORRIDOR SAFE" : "CORRECT POSITION";
       overlay.querySelector("#computer-phase").textContent = `COMPUTER ${dockingComputer.phase}`;
       overlay.querySelector("#computer-reliability").textContent = `RELIABILITY ${100 - dockingComputer.failureProbability}%`;
       overlay.querySelector("#dock-status").textContent = dockingState.message;
