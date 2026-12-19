@@ -19,8 +19,8 @@ const productionFiles = await filesUnder("dist");
 const testFiles = await filesUnder("dist-test");
 const productionText = (await Promise.all(productionFiles.filter(file => /\.(html|js|css)$/.test(file)).map(file => readFile(file, "utf8")))).join("\n");
 const testText = (await Promise.all(testFiles.filter(file => /\.(html|js|css)$/.test(file)).map(file => readFile(file, "utf8")))).join("\n");
-for (const marker of ["createChaseCamera", "CHASE VIEW", "test-tools/chase-camera"]) {
+for (const marker of ["createChaseCamera", "CHASE VIEW", "test-tools/chase-camera", "TEST TUNING", "test-tuning-menu", "Docking computer failure probability"]) {
   assert.ok(!productionText.includes(marker), `Production output contains test-only marker: ${marker}`);
 }
-assert.ok(testText.includes("createChaseCamera") || testText.includes("CHASE VIEW"), "Test output is missing its developer-only camera controls");
+assert.ok(testText.includes("createChaseCamera") || testText.includes("CHASE VIEW"), "Test output is missing its developer-only camera controls");\nassert.ok(testText.includes("TEST TUNING") && testText.includes("test-tuning-menu"), "Test output is missing the isolated tuning menu");
 console.log("Build contract verified: Pages base paths and production/test separation.");
