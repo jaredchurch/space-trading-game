@@ -2,7 +2,8 @@ import * as THREE from "three";
 
 export const FLIGHT_STEP = 1 / 60;
 export const FLIGHT_LIMITS = Object.freeze({
-  thrust: 34,\n  lateralThrust: 20,
+  thrust: 34,
+  lateralThrust: 20,
   reverseThrust: 18,
   rotation: 1.35,
   linearDamping: 0.08,
@@ -32,11 +33,17 @@ export function stepFlight(state, input, dt = FLIGHT_STEP, limits = FLIGHT_LIMIT
   const localRotation = new THREE.Vector3(input.pitch ?? 0, input.yaw ?? 0, input.roll ?? 0);
   const forward = new THREE.Vector3(0, 0, -1).applyQuaternion(state.orientation);
   const boost = input.boost ? 1.5 : 1;
-  const thrustPower = (localThrust.x >= 0 ? limits.thrust : limits.reverseThrust) * boost;
+  const forwardInput = input.thrust ?? 0;
+  const thrustPower = (forwardInput >= 0 ? limits.thrust : limits.reverseThrust) * boost;
 
   // Hybrid Newtonian movement: thrust changes velocity; releasing it retains
   // forward momentum. Flight assist counters lateral and vertical slip only.
-  state.velocity.addScaledVector(forward, (input.thrust ?? 0) * thrustPower * dt);\n  const lateralPower = limits.lateralThrust ?? limits.thrust * 0.6;\n  const right = new THREE.Vector3(1, 0, 0).applyQuaternion(state.orientation);\n  const up = new THREE.Vector3(0, 1, 0).applyQuaternion(state.orientation);\n  state.velocity.addScaledVector(right, localThrust.x * lateralPower * dt);\n  state.velocity.addScaledVector(up, localThrust.y * lateralPower * dt);
+  state.velocity.addScaledVector(forward, (input.thrust ?? 0) * thrustPower * dt);
+  const lateralPower = limits.lateralThrust ?? limits.thrust * 0.6;
+  const right = new THREE.Vector3(1, 0, 0).applyQuaternion(state.orientation);
+  const up = new THREE.Vector3(0, 1, 0).applyQuaternion(state.orientation);
+  state.velocity.addScaledVector(right, localThrust.x * lateralPower * dt);
+  state.velocity.addScaledVector(up, localThrust.y * lateralPower * dt);
   state.velocity.multiplyScalar(Math.exp(-limits.linearDamping * dt));
   if (state.assist) {
     const localVelocity = state.velocity.clone().applyQuaternion(state.orientation.clone().invert());
