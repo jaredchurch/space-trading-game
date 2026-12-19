@@ -77,7 +77,7 @@ function render() {
   ].map(([label, value]) => `<div class="fact"><span>${label}</span><strong>${value}</strong></div>`).join("");
   $("destination-name").textContent = destination;
   $("destination-summary").textContent = target.destinationSummary;
-  $("travel-button").textContent = "LAUNCH";\n  const upgrade = $("docking-computer-upgrade");\n  if (upgrade) {\n    upgrade.textContent = state.dockingComputerInstalled ? "DOCKING COMPUTER INSTALLED" : "INSTALL DOCKING COMPUTER · ₡250";\n    upgrade.disabled = state.dockingComputerInstalled || !stationMode || state.credits < 250;\n  }
+  $("travel-button").textContent = "LAUNCH";\n  const upgrade = $("docking-computer-upgrade");\n  if (upgrade) {\n    upgrade.hidden = isTestMode;\n    upgrade.textContent = state.dockingComputerInstalled ? "DOCKING COMPUTER INSTALLED" : "INSTALL DOCKING COMPUTER · ₡250";\n    upgrade.disabled = state.dockingComputerInstalled || !stationMode || state.credits < 250;\n  }
   $("flight-status").textContent = stationMode ? "DOCKED" : "IN FLIGHT";
   $("travel-button").disabled = !stationMode;
   $("new-game").disabled = !stationMode;
