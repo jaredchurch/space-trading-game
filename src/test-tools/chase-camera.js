@@ -6,6 +6,7 @@ export function createChaseCamera(scene, cockpitCamera) {
   const lookOffset = new THREE.Vector3(0, 0, -12);
   let enabled = false;
   return {
+    camera,
     setEnabled(value) { enabled = Boolean(value); },
     update(position, orientation) {
       if (!enabled) return;
