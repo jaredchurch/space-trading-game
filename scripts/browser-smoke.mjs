@@ -91,6 +91,9 @@ try {
     assert.equal(await page.locator("#scanner-contact-name").textContent(), "GREENHAVEN STATION");
     assert.equal(await page.locator(".flight-fullscreen-button").count(), 1,
       "Flight view should expose a full-screen control");
+    assert.equal(await page.locator(".docking-panel").count(), 1,
+      "Flight view should expose rectangular-port alignment guidance");
+    assert.match(await page.locator("#dock-status").textContent(), /RECTANGULAR PORT/);
     assert.equal(await page.locator(".scanner-panel").evaluate(element => {
       const panel = element.getBoundingClientRect();
       const view = document.querySelector("#flight-view").getBoundingClientRect();
