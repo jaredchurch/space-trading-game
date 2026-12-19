@@ -16,7 +16,9 @@ async function filesUnder(path) {
   return nested.flat();
 }
 const productionFiles = await filesUnder("dist");
-const testFiles = await filesUnder("dist-test");\nassert.ok(!productionFiles.some(file => /\\/test\\/index\\.html$/.test(file)), "Production output contains the test entry page");\nassert.ok(!productionFiles.some(file => /dev-entry|test-tools[\\/]tuning/.test(file)), "Production output contains test-only entry or tuning assets");
+const testFiles = await filesUnder("dist-test");
+assert.ok(!productionFiles.some(file => /\\/test\\/index\\.html$/.test(file)), "Production output contains the test entry page");
+assert.ok(!productionFiles.some(file => /dev-entry|test-tools[\\/]tuning/.test(file)), "Production output contains test-only entry or tuning assets");
 const productionText = (await Promise.all(productionFiles.filter(file => /\.(html|js|css)$/.test(file)).map(file => readFile(file, "utf8")))).join("\n");
 const testText = (await Promise.all(testFiles.filter(file => /\.(html|js|css)$/.test(file)).map(file => readFile(file, "utf8")))).join("\n");
 for (const marker of ["createChaseCamera", "CHASE VIEW", "test-tools/chase-camera", "TEST TUNING", "test-tuning-menu"]) {
