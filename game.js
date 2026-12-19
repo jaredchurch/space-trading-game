@@ -77,7 +77,7 @@ function render() {
   ].map(([label, value]) => `<div class="fact"><span>${label}</span><strong>${value}</strong></div>`).join("");
   $("destination-name").textContent = destination;
   $("destination-summary").textContent = target.destinationSummary;
-  $("travel-button").textContent = "LAUNCH";
+  $("travel-button").textContent = "LAUNCH";\n  const upgrade = $("docking-computer-upgrade");\n  if (upgrade) {\n    upgrade.textContent = state.dockingComputerInstalled ? "DOCKING COMPUTER INSTALLED" : "INSTALL DOCKING COMPUTER · ₡250";\n    upgrade.disabled = state.dockingComputerInstalled || !stationMode || state.credits < 250;\n  }
   $("flight-status").textContent = stationMode ? "DOCKED" : "IN FLIGHT";
   $("travel-button").disabled = !stationMode;
   $("new-game").disabled = !stationMode;
@@ -172,7 +172,7 @@ $("travel-button").addEventListener("click", event => {
   notify("Launch successful. Fly to the station and dock manually.");
 });
 
-$("new-game").addEventListener("click", () => {
+$("docking-computer-upgrade")?.addEventListener("click", () => {\n  if (!canUseStationServices(session) || state.dockingComputerInstalled || state.credits < 250) return;\n  state = { ...state, credits: state.credits - 250, dockingComputerInstalled: true, log: [entry("Installed docking computer upgrade for ₡250."), ...state.log].slice(0, 30) };\n  render();\n  notify("Docking computer installed. Fly close to a station before engaging it.");\n});\n\n$("new-game").addEventListener("click", () => {
   if (flight || !canUseStationServices(session)) return;
   if (!window.confirm("Start a new game? Your saved progress will be replaced.")) return;
   state = createInitialState();
