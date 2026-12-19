@@ -37,7 +37,7 @@ export function launch(session) {
 export function jumpToPlannedDestination(session) {
   const destination = session.plannedDestinationSystemId;
   if (session.mode !== MODES.FLIGHT || session.dockingState !== DOCKING.UNDOCKED ||
-      session.transitioning || !destination || destination === session.currentSystemId) {
+      session.transitioning || !["Greenhaven", "Ironfall"].includes(destination) || destination === session.currentSystemId) {
     return { ok: false, error: "No valid hyperspace jump is available." };
   }
   return { ok: true, destination, session: { ...session, currentSystemId: destination, mode: MODES.FLIGHT, dockingState: DOCKING.UNDOCKED } };
