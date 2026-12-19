@@ -41,7 +41,8 @@ export function createInitialState() {
     capacity: CAPACITY,
     trips: 0,
     log: [entry("Welcome aboard. Your freighter is docked at Greenhaven. Find a trade route and make your first credits.")],
-    dockingComputerInstalled: false,\n    savedAt: null
+    dockingComputerInstalled: false,
+    savedAt: null
   };
 }
 
