@@ -7,7 +7,8 @@ export function createFlightScene(container) {
 
   const camera = new THREE.PerspectiveCamera(72, 1, 0.1, 30000);
   camera.position.set(0, 0.15, 0);
-  let activeCamera = camera;\n  const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: false });
+  let activeCamera = camera;
+  const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: false });
   renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   renderer.domElement.setAttribute("aria-label", "Cockpit flight view");
@@ -80,7 +81,8 @@ export function createFlightScene(container) {
 
   return {
     scene, camera, renderer,
-    setActiveCamera(nextCamera) { activeCamera = nextCamera; },\n    render() { renderer.render(scene, activeCamera); },
+    setActiveCamera(nextCamera) { activeCamera = nextCamera; },
+    render() { renderer.render(scene, activeCamera); },
     dispose() { observer.disconnect(); renderer.dispose(); container.replaceChildren(); }
   };
 }
