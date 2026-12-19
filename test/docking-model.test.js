@@ -32,7 +32,7 @@ test("port guidance exposes the rectangular aperture approach frame", () => {
 
 test("a correctly aligned, slow swept crossing docks", () => {
   const target = station();
-  const ship = shipAt(249);
+  const ship = shipAt(-1);
   const docking = createDockingState();
   primeCrossing(docking);
   updateDocking(docking, ship, target);
@@ -42,7 +42,7 @@ test("a correctly aligned, slow swept crossing docks", () => {
 
 test("a misaligned crossing is rejected and safely recovered", () => {
   const target = station();
-  const ship = shipAt(249, 30);
+  const ship = shipAt(-1, 30);
   const docking = createDockingState();
   primeCrossing(docking);
   updateDocking(docking, ship, target);
