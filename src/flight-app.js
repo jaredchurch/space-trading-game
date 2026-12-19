@@ -3,33 +3,21 @@ import { createFixedStepLoop } from "./simulation/fixed-step-loop.js";
 import { createFlightInput } from "./input/flight-input.js";
 import { createFlightScene } from "./rendering/flight-scene.js";
 
-export function startFlight({ testCameraFactory = null } = {}) {
+export function startFlight() {
   const host = document.querySelector("#flight-view");
-  if (!host) return;
+  if (!host) return null;
   const status = document.querySelector("#flight-speed");
   const assistButton = document.querySelector("#flight-assist");
   const state = createFlightState();
   const input = createFlightInput(window);
   const view = createFlightScene(host);
-  let chaseCamera = false;
-  const chaseRig = testCameraFactory ? testCameraFactory(view.scene, view.camera) : null;
-
-  if (chaseRig) {
-    const button = document.querySelector("#flight-camera");
-    button.hidden = false;
-    button.addEventListener("click", () => {
-      chaseCamera = !chaseCamera;
-      chaseRig.setEnabled(chaseCamera);
-      view.setActiveCamera(chaseCamera ? chaseRig.camera : view.camera);
-      button.textContent = chaseCamera ? "COCKPIT VIEW" : "CHASE VIEW";
-    });
-  }
+  let frameHook = null;
 
   const update = dt => {
     stepFlight(state, input.read(), dt);
     view.camera.position.copy(state.position);
     view.camera.quaternion.copy(state.orientation);
-    if (chaseCamera && chaseRig) chaseRig.update(state.position, state.orientation);
+    frameHook?.(state);
   };
   const render = () => {
     view.render();
@@ -62,11 +50,17 @@ export function startFlight({ testCameraFactory = null } = {}) {
   document.addEventListener("visibilitychange", onVisibility);
   loop.start();
 
-  return () => {
-    loop.stop();
-    input.dispose();
-    window.removeEventListener("keydown", onKeyDown);
-    document.removeEventListener("visibilitychange", onVisibility);
-    view.dispose();
+  return {
+    state,
+    view,
+    setCamera(camera) { view.setActiveCamera(camera); },
+    setFrameHook(callback) { frameHook = callback; },
+    dispose() {
+      loop.stop();
+      input.dispose();
+      window.removeEventListener("keydown", onKeyDown);
+      document.removeEventListener("visibilitychange", onVisibility);
+      view.dispose();
+    }
   };
 }
