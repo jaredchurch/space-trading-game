@@ -1,10 +1,10 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import * as THREE from "three";
-import { SYSTEM_OBJECTS, getStationNavigation } from "../src/navigation/system-world.js";
+import { SYSTEM_OBJECTS, getStationNavigation, selectSafeArrivalPosition } from "../src/navigation/system-world.js";
 
 test("Greenhaven station is registered independently of rendered visibility", () => {
-  assert.equal(SYSTEM_OBJECTS.length, 1);
+  assert.equal(SYSTEM_OBJECTS.length, 2);
   assert.equal(SYSTEM_OBJECTS[0].id, "greenhaven-station");
   assert.equal(SYSTEM_OBJECTS[0].name, "Greenhaven Station");
   assert.equal(SYSTEM_OBJECTS[0].position.z, -2800);
@@ -40,4 +40,14 @@ test("scanner bearing changes with ship heading and detects objects behind", () 
   assert.equal(facingAway.detected, true);
   assert.equal(facingAway.distance, 1000);
   assert.equal(Math.abs(facingAway.bearingDegrees), 90);
+});
+
+test("both systems register a station and deterministic arrival selection returns open space", () => {
+  for (const systemId of ["Greenhaven", "Ironfall"]) {
+    const arrival = selectSafeArrivalPosition(systemId);
+    assert.ok(arrival);
+    const station = SYSTEM_OBJECTS.find(object => object.systemId === systemId);
+    assert.ok(Math.hypot(arrival.x - station.position.x, arrival.y - station.position.y, arrival.z - station.position.z) >= 500);
+  }
+  assert.equal(selectSafeArrivalPosition("Unknown"), null);
 });
