@@ -63,10 +63,35 @@ export function getDockingGuidance(shipState, station) {
   };
 }
 
+function sweptStationCollision(previous, current, station) {
+  if (!previous) return false;
+  const inverse = station.quaternion.clone().invert();
+  for (let sample = 1; sample <= 8; sample += 1) {
+    const world = previous.clone().lerp(current, sample / 8);
+    const local = world.sub(station.position).applyQuaternion(inverse);
+    const radial = Math.hypot(local.x, local.y);
+    if (Math.hypot(radial - 170, local.z) < 26) return true;
+    if (Math.hypot(radial - 92, local.z) < 21) return true;
+    if (radial < 50 && Math.abs(local.z) < 35) return true;
+    for (let spoke = 0; spoke < 8; spoke += 1) {
+      const angle = spoke * Math.PI / 4;
+      const along = THREE.MathUtils.clamp(
+        local.x * Math.cos(angle) + local.y * Math.sin(angle), 65, 170
+      );
+      const nearestX = Math.cos(angle) * along;
+      const nearestY = Math.sin(angle) * along;
+      if (Math.hypot(local.x - nearestX, local.y - nearestY, local.z) < 18) return true;
+    }
+  }
+  return false;
+}
+
 export function updateDocking(docking, shipState, station) {
   if (docking.status === "docked") return docking;
   const guidance = getDockingGuidance(shipState, station);
   const planeDistance = guidance.planeDistance;
+  const previousPosition = docking.previousShipPosition;
+  docking.previousShipPosition = shipState.position.clone();
   if (docking.previousPlaneDistance === null) {
     docking.previousPlaneDistance = planeDistance;
     return docking;
@@ -74,6 +99,14 @@ export function updateDocking(docking, shipState, station) {
 
   const crossed = docking.previousPlaneDistance > 0 && planeDistance <= 0;
   docking.previousPlaneDistance = planeDistance;
+  if (!crossed && sweptStationCollision(previousPosition, shipState.position, station)) {
+    docking.message = "STATION HULL COLLISION · SAFE RECOVERY";
+    shipState.position.copy(guidance.portPosition).addScaledVector(guidance.outward, DOCKING_PORT.safeRecoveryDistance);
+    shipState.velocity.copy(guidance.portVelocity);
+    shipState.angularVelocity.set(0, 0, 0);
+    docking.previousPlaneDistance = DOCKING_PORT.safeRecoveryDistance;
+    return docking;
+  }
   if (!crossed) {
     docking.message = guidance.distance < 180
       ? "ALIGN WITH PORT · REDUCE SPEED"
