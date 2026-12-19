@@ -14,8 +14,9 @@ if (host) {
       button.addEventListener("click", () => {
         enabled = !enabled;
         chaseRig.setEnabled(enabled);
+        flight.view.ship.visible = enabled;
         flight.setCamera(enabled ? chaseRig.camera : flight.view.camera);
-        button.textContent = enabled ? "COCKPIT VIEW" : "CHASE VIEW";
+        button.textContent = enabled ? "FIRST-PERSON VIEW" : "CHASE VIEW";
       });
       flight.setFrameHook(state => {
         if (enabled) chaseRig.update(state.position, state.orientation);
