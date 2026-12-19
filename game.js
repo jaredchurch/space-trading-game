@@ -3,7 +3,6 @@ import { createGameSession, planDestination, launch, completeDocking, attachShip
 import { prepareHyperspaceJump } from "./src/navigation/hyperspace-jump.js";
 
 const $ = id => document.getElementById(id);
-const entry = message => ({ time: new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }), message });
 const escapeHTML = value => String(value).replace(/[&<>"']/g, char => ({
   "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
 })[char]);
