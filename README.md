@@ -1,6 +1,6 @@
 # Starfarer — browser space-trading game
 
-Starfarer is a static, single-player browser game. The original Greenhaven/Ironfall trading loop remains available alongside the first 3D in-system flight foundation.
+Starfarer is a static, single-player browser game. The Greenhaven/Ironfall trading loop is integrated with manual 3D flight, hyperspace navigation and station docking.
 
 ## Run locally
 
@@ -42,4 +42,4 @@ The CSP is delivered by a meta element. Meta-delivered CSP cannot enforce frame-
 
 ## Current increment
 
-Increment A covers the 3D scene, first-person camera, desktop flight controls, flight-assist toggle and fixed-step simulation. Hyperspace, station docking, NPCs and combat are later increments.
+The current increment integrates station and flight modes, first-person flight, manual docking, safe hyperspace arrival and station-only save checkpoints. NPC traffic, combat and fuel mechanics remain later increments.
