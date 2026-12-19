@@ -43,7 +43,7 @@ export function engageDockingComputer(state, shipState, station, dockingState, r
   if (state.engaged) return { ok: false, error: "Docking computer is already engaged." };
   if (dockingState.status === "docked") return { ok: false, error: "Undock before engaging the docking computer." };
   const guidance = getDockingGuidance(shipState, station);
-  if (guidance.distance > DOCKING_COMPUTER_CONFIG.engagementDistance) {
+  if (guidance.distance > DOCKING_COMPUTER_CONFIG.engagementDistance || guidance.planeDistance <= 0) {
     return { ok: false, error: `Move within ${DOCKING_COMPUTER_CONFIG.engagementDistance} units of the docking port first.` };
   }
   state.engaged = true;
@@ -54,7 +54,7 @@ export function engageDockingComputer(state, shipState, station, dockingState, r
   // chooses when a preselected failure is surfaced.
   const failureRoll = random();
   state.attemptFailurePhase = failureRoll * 100 < state.attemptProbability
-    ? ["ALIGNING", "APPROACHING", "ENTERING"][Math.floor(random() * 3)]
+    ? ["ALIGNING", "APPROACHING", "ENTERING"][Math.min(2, Math.floor(random() * 3))]
     : null;
   return { ok: true };
 }
@@ -75,7 +75,7 @@ function failAttempt(state, phase) {
   return { pitch: 0, yaw: 0, roll: 0, thrust: 0, boost: false, fault: true };
 }
 
-export function updateDockingComputer(state, shipState, station, dockingState, dt) {
+export function updateDockingComputer(state, shipState, station, dockingState) {
   if (!state.engaged) return null;
   if (dockingState.status === "docked") {
     state.engaged = false;
