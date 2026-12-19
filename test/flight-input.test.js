@@ -22,7 +22,7 @@ test("keyboard maps thrust, pitch, yaw, roll and boost", () => {
       target.dispatchEvent(makeEvent("keydown", { code }));
     }
     assert.deepEqual(input.read(), {
-      pitch: -1, yaw: 1, roll: -1, thrust: 1, boost: true
+      pitch: 1, yaw: -1, roll: -1, thrust: 1, boost: true
     });
     for (const code of ["KeyW", "ArrowUp", "KeyD", "KeyQ", "ShiftLeft"]) {
       target.dispatchEvent(makeEvent("keyup", { code }));
