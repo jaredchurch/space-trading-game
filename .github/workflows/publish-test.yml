@@ -181,9 +181,9 @@ jobs:
               pr.base.repo?.full_name === process.env.EXPECTED_REPO &&
               pr.head.repo?.full_name === process.env.EXPECTED_REPO &&
               pr.head.sha === process.env.RUN_HEAD;
-            process.stdout.write("eligible=" + String(eligible) + "\\n");
+            process.stdout.write("eligible=" + String(eligible) + "\n");
             if (!eligible) {
-              process.stderr.write("::notice::PR changed or closed during the build; skipping stale test deployment.\\n");
+              process.stderr.write("::notice::PR changed or closed during the build; skipping stale test deployment.\n");
             }
           });
           ' >> "$GITHUB_OUTPUT"
