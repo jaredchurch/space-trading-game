@@ -117,7 +117,7 @@ export function updateDocking(docking, shipState, station) {
   if (!crossed) {
     docking.message = guidance.distance < 180
       ? "ALIGN WITH PORT · REDUCE SPEED"
-      : "APPROACH GREENHAVEN STATION";
+      : "APPROACH GREENHAVEN STATION · LOCATE RECTANGULAR PORT";
     return docking;
   }
 
