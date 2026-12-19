@@ -126,6 +126,7 @@ $("travel-button").addEventListener("click", event => {
     return notify("Flight renderer is unavailable. Station services remain available.");
   }
   flight = window.startStarfarerFlight({
+    systemId: session.currentSystemId,
     onDocked: () => {
       const result = completeDocking(session);
       if (!result.ok) return;
@@ -145,7 +146,7 @@ $("travel-button").addEventListener("click", event => {
       session = { ...result.session, plannedDestinationSystemId: null };
       render();
       notify(outcome.event || `Arrived in ${result.destination}. Locate the station and dock manually.`);
-      return true;
+      return { ok: true, systemId: result.destination };
     }
   });
   render();
