@@ -72,7 +72,7 @@ function failAttempt(state, phase) {
   state.phase = "FAULT";
   state.faultMessage = `DOCKING COMPUTER FAULT DURING ${phase} · MANUAL CONTROL RESTORED`;
   state.attemptFailurePhase = null;
-  return { pitch: 0, yaw: 0, roll: 0, thrust: 0, boost: false, fault: true };
+  return { pitch: 0, yaw: 0, roll: 0, thrust: 0, strafe: 0, lift: 0, boost: false, fault: true };
 }
 
 export function updateDockingComputer(state, shipState, station, dockingState) {
@@ -86,13 +86,14 @@ export function updateDockingComputer(state, shipState, station, dockingState) {
   if (state.phase === "ENGAGING") state.phase = "ALIGNING";
   if (state.attemptFailurePhase === state.phase) return failAttempt(state, state.phase);
 
-  const radians = Math.PI / 180;
   const correction = value => Math.max(-1, Math.min(1, -value / 18));
   let input = {
     pitch: correction(guidance.pitch),
     yaw: correction(guidance.yaw),
     roll: correction(guidance.roll),
     thrust: 0,
+    strafe: Math.max(-1, Math.min(1, -guidance.lateral * 0.025 - guidance.lateralVelocity * 0.3)),
+    lift: Math.max(-1, Math.min(1, -guidance.vertical * 0.025 - guidance.verticalVelocity * 0.3)),
     boost: false
   };
 
