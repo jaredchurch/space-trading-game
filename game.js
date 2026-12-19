@@ -1,4 +1,5 @@
 import { SYSTEMS, COMMODITIES, createInitialState, buyCommodity, sellCommodity, travelTo, cargoUsed, saveGame, loadGame } from "./game-core.js";
+import { createGameSession, planDestination, launch, jumpToPlannedDestination, completeDocking, canUseStationServices, restoreStationCheckpoint } from "./src/app/game-session.js";
 
 const $ = id => document.getElementById(id);
 const escapeHTML = value => String(value).replace(/[&<>"']/g, char => ({
@@ -11,8 +12,8 @@ const storage = {
   setItem: (key, value) => window.localStorage.setItem(key, value)
 };
 let state = loadGame(storage, saveKey);
-let travelling = false;
-let docked = true;
+let session = restoreStationCheckpoint(state);
+let flight = null;
 let toastTimer;
 
 function notify(message) {
@@ -24,8 +25,9 @@ function notify(message) {
 }
 
 function persist() {
+  if (!canUseStationServices(session)) return;
   try {
-    saveGame(state, storage, saveKey);
+    saveGame({ ...state, plannedDestinationSystemId: session.plannedDestinationSystemId }, storage, saveKey);
     $("save-status").textContent = "AUTO-SAVE ON";
   } catch {
     $("save-status").textContent = "SAVE UNAVAILABLE";
@@ -41,19 +43,24 @@ function tradeCard(commodity) {
   const maxBuy = Math.max(0, Math.min(free, affordable));
   const buyQty = Math.min(5, maxBuy);
   const sellQty = Math.min(5, quantity);
+  const services = canUseStationServices(session);
   return `<article class="market-item">
     <div><div class="commodity-name"><span class="commodity-icon">${details.icon}</span>${details.name}</div><div class="commodity-price">₡${price.toLocaleString()} <span class="muted">/ unit</span></div></div>
     <div class="commodity-actions">
-      <button class="button button-secondary" aria-label="Buy ${buyQty} ${details.name}" data-action="buy" data-commodity="${commodity}" data-quantity="${buyQty}" ${buyQty < 1 || travelling || !docked ? "disabled" : ""}>Buy ${buyQty || "—"}</button>
-      <button class="button button-secondary" aria-label="Sell ${sellQty} ${details.name}" data-action="sell" data-commodity="${commodity}" data-quantity="${sellQty}" ${sellQty < 1 || travelling || !docked ? "disabled" : ""}>Sell ${sellQty || "—"}</button>
+      <button class="button button-secondary" aria-label="Buy ${buyQty} ${details.name}" data-action="buy" data-commodity="${commodity}" data-quantity="${buyQty}" ${buyQty < 1 || !services ? "disabled" : ""}>Buy ${buyQty || "—"}</button>
+      <button class="button button-secondary" aria-label="Sell ${sellQty} ${details.name}" data-action="sell" data-commodity="${commodity}" data-quantity="${sellQty}" ${sellQty < 1 || !services ? "disabled" : ""}>Sell ${sellQty || "—"}</button>
     </div>
   </article>`;
 }
 
 function render() {
   const system = SYSTEMS[state.location];
-  const destination = state.location === "Greenhaven" ? "Ironfall" : "Greenhaven";
+  const destination = session.plannedDestinationSystemId || (state.location === "Greenhaven" ? "Ironfall" : "Greenhaven");
   const target = SYSTEMS[destination];
+  const stationMode = canUseStationServices(session);
+  $("flight-panel").hidden = stationMode;
+  $("game-grid").hidden = !stationMode;
+  $("intro").hidden = !stationMode;
   $("current-location").textContent = state.location;
   $("credits").textContent = `₡${state.credits.toLocaleString()}`;
   $("cargo-used").textContent = `${cargoUsed(state)} / ${state.capacity} units`;
@@ -67,11 +74,10 @@ function render() {
   ].map(([label, value]) => `<div class="fact"><span>${label}</span><strong>${value}</strong></div>`).join("");
   $("destination-name").textContent = destination;
   $("destination-summary").textContent = target.destinationSummary;
-  $("travel-button").innerHTML = `Launch for ${destination} <span>→</span>`;
-  $("flight-status").textContent = travelling ? "IN TRANSIT" : docked ? "DOCKED" : "IN FLIGHT";
-  $("travel-button").disabled = travelling || !docked;
-  $("new-game").disabled = travelling;
-  $("travel-progress").hidden = !travelling;
+  $("travel-button").textContent = "LAUNCH";
+  $("flight-status").textContent = stationMode ? "DOCKED" : "IN FLIGHT";
+  $("travel-button").disabled = !stationMode;
+  $("new-game").disabled = !stationMode;
   $("market-list").innerHTML = Object.keys(COMMODITIES).map(tradeCard).join("");
   $("cargo-capacity-label").textContent = `${cargoUsed(state)} / ${state.capacity} UNITS`;
   $("cargo-list").innerHTML = Object.keys(COMMODITIES).filter(key => state.cargo[key] > 0).map(key =>
@@ -85,6 +91,7 @@ function render() {
 }
 
 function applyTrade(operation, commodity, quantity) {
+  if (!canUseStationServices(session)) return;
   const outcome = operation === "buy"
     ? buyCommodity(state, commodity, quantity)
     : sellCommodity(state, commodity, quantity);
@@ -98,44 +105,67 @@ function applyTrade(operation, commodity, quantity) {
 
 $("market-list").addEventListener("click", event => {
   const button = event.target.closest("button[data-action]");
-  if (!button || travelling || !docked) return;
+  if (!button || !canUseStationServices(session)) return;
   applyTrade(button.dataset.action, button.dataset.commodity, Number(button.dataset.quantity));
 });
 
-$("travel-button").addEventListener("click", () => {
-  if (travelling || !docked) return;
-  travelling = true;
-  render();
-  window.setTimeout(() => {
-    const destination = state.location === "Greenhaven" ? "Ironfall" : "Greenhaven";
-    const outcome = travelTo(state, destination);
-    state = outcome.state;
-    travelling = false;
+$("travel-button").addEventListener("click", event => {
+  if (!canUseStationServices(session) || flight) return;
+  const destination = session.plannedDestinationSystemId || (state.location === "Greenhaven" ? "Ironfall" : "Greenhaven");
+  const planned = planDestination(session, destination);
+  if (!planned.ok) return notify(planned.error);
+  session = planned.session;
+  const next = launch(session);
+  if (!next.ok) return notify(next.error);
+  session = next.session;
+  const host = $("flight-view");
+  try { if (host.requestFullscreen) host.requestFullscreen().catch(() => {}); } catch {}
+  if (typeof window.startStarfarerFlight !== "function") {
+    session = completeDocking(session).session;
     render();
-    notify(outcome.event || `Docked at ${destination}.`);
-  }, 2200);
+    return notify("Flight renderer is unavailable. Station services remain available.");
+  }
+  flight = window.startStarfarerFlight({
+    onDocked: () => {
+      const result = completeDocking(session);
+      if (!result.ok) return;
+      session = result.session;
+      const finished = flight;
+      flight = null;
+      finished?.dispose();
+      render();
+      notify("Docking clamps engaged. Station services available.");
+    },
+    onJump: () => {
+      const result = jumpToPlannedDestination(session);
+      if (!result.ok) { notify(result.error); return false; }
+      const outcome = travelTo(state, result.destination);
+      if (outcome.error) { notify(outcome.error); return false; }
+      state = outcome.state;
+      session = { ...result.session, plannedDestinationSystemId: null };
+      render();
+      notify(outcome.event || `Arrived in ${result.destination}. Locate the station and dock manually.`);
+      return true;
+    }
+  });
+  render();
+  notify("Launch successful. Fly to the station and dock manually.");
 });
 
 $("new-game").addEventListener("click", () => {
-  if (travelling) return;
+  if (flight || !canUseStationServices(session)) return;
   if (!window.confirm("Start a new game? Your saved progress will be replaced.")) return;
   state = createInitialState();
+  session = createGameSession();
   try { window.localStorage.removeItem(saveKey); } catch {}
   render();
   notify("New flight started at Greenhaven.");
 });
 
 $("clear-log").addEventListener("click", () => {
+  if (!canUseStationServices(session)) return;
   state = { ...state, log: [] };
   render();
-});
-
-window.addEventListener("starfarer:docking-state", event => {
-  const nextDocked = event.detail?.status === "docked";
-  if (nextDocked === docked) return;
-  docked = nextDocked;
-  render();
-  notify(docked ? "Docking clamps engaged. Station services available." : "Undocked. Station services locked.");
 });
 
 render();
