@@ -91,8 +91,8 @@ function createStation(definition) {
 
   // Forward-facing docking gantry. Its aperture is a true rectangle, rolled
   // 45 degrees around the approach axis so the freighter must roll to fit.
-  const gantry = new THREE.Mesh(new THREE.BoxGeometry(12, 74, 12), structure);
-  gantry.position.set(0, 38, 210);
+  const gantry = new THREE.Mesh(new THREE.BoxGeometry(12, 48, 12), structure);
+  gantry.position.set(0, 5, 210);
   station.add(gantry);
   const port = new THREE.Group();
   port.position.set(0, 70, 220);
