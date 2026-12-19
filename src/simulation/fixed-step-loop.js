@@ -17,8 +17,11 @@ export function createFixedStepLoop({ update, render, step = FLIGHT_STEP, maxFra
       update(step);
       accumulator -= step;
       steps += 1;
+      if (!running) return;
     }
+    if (!running) return;
     render(accumulator / step);
+    if (!running) return;
     frame = requestAnimationFrame(tick);
   }
 
