@@ -48,9 +48,9 @@ Introduce Vite as a lightweight build tool:
 
 Keep the existing Node.js 22 environment. Pin direct dependency versions, commit the npm lockfile and use `npm ci` for every CI and release build. A clean checkout plus the committed lockfile must produce the same dependency graph and build inputs.
 
-Before adopting a package, review its direct and transitive dependency provenance, maintainer activity, release history, security posture and licence compatibility. Record the package/version and licence decision. CI must run dependency vulnerability auditing against the lockfile; define severity thresholds and an owner/process for triage, remediation or documented time-limited exceptions. Do not silently suppress advisories.
+Before adopting a package, review its direct and transitive dependency provenance, maintainer activity, release history, security posture and licence compatibility. Record the package/version and licence decision. CI must run dependency vulnerability auditing against the lockfile with explicit release thresholds: block on every Critical or High severity advisory, and block on any severity where a credible exploit affects the shipped dependency/use. Moderate and Low findings must be recorded, triaged and assigned an owner; they do not automatically block a release unless exploitability or exposure warrants it. Do not silently suppress advisories. A release exception may be approved only by the repository owner (the user), must document the affected package/advisory, exposure, mitigation, remediation owner and expiry, and must expire within 30 days; renewals require fresh explicit approval.
 
-GitHub Actions used by build and deployment workflows must be pinned to immutable full commit SHAs, with the corresponding release tag retained in a comment for readability. Keep workflow permissions least-privilege. Pull-request validation must not expose deployment credentials or receive Pages deployment permissions; only trusted pushes to the protected release branch may deploy. Avoid executing untrusted pull-request content in privileged workflows.
+GitHub Actions used by build and deployment workflows must be pinned to immutable full commit SHAs, with the corresponding release tag retained in a comment for readability. Keep workflow permissions least-privilege. Pull-request validation must not expose deployment credentials or receive Pages deployment permissions; only pushes to `main` may deploy to GitHub Pages. Pull-request and other-branch workflows may validate/build but must not deploy. The current Pages workflow's deployment job is gated on `refs/heads/main`; `main` is the authoritative deployment source branch. This design does not assume GitHub branch protection is configured. Avoid executing untrusted pull-request content in privileged workflows.
 
 ## 3. High-level architecture
 
@@ -296,7 +296,22 @@ Migration and validation requirements:
 
 - Recognise the existing unversioned MVP save and migrate credits, cargo, location and trip count without loss; initialise new ship/flight fields to safe defaults.
 - Treat localStorage as fully user-controlled and neither confidential nor integrity-protected. It is convenience persistence only; never trust it for security-sensitive decisions or real-money transactions.
-- Bound the raw serialized save before parsing (proposed maximum: 64 KiB per save) and bound collections and individual strings (for example, at most 30 log entries and 300 characters per message). Define explicit numeric ranges for credits, trip count, fuel, equipment levels, cargo and world coordinates; reject NaN, infinities, unsafe integers, negative values where invalid, unknown identifiers and impossible combinations.
+- Bound the raw serialized save before parsing (maximum: 64 KiB per save), log entries (maximum: 30), log time strings (maximum: 32 characters) and log messages (maximum: 300 characters). Apply the following validation ceilings. These are defensive data-integrity limits, not gameplay balance targets; lower gameplay limits still apply:
+
+  | Field | Accepted range / rule |
+  |---|---|
+  | Credits | Integer from 0 to 1,000,000,000 inclusive; all credit arithmetic must remain within this bound. |
+  | Trip count | Integer from 0 to 1,000,000 inclusive. |
+  | Legacy MVP cargo | `food` and `machinery` are integers from 0 to 10; their sum must not exceed the existing `CAPACITY` of 10. |
+  | Expanded cargo capacity | Integer from 10 to 10,000 inclusive; each registered commodity quantity is an integer from 0 to 10,000 and total cargo must not exceed the saved ship capacity. Unknown commodity IDs are rejected. |
+  | Fuel | Fuel and fuel capacity are finite numbers from 0 to 10,000 inclusive; capacity must be at least 1 and current fuel must be no greater than capacity. Fuel consumption and jump range must remain non-negative. |
+  | Equipment | Upgrade level is an integer from 0 to 10 inclusive; only explicitly registered equipment IDs are accepted. |
+  | System/world position | Each coordinate is finite and within -1,000,000,000 to +1,000,000,000 game units. System and object identifiers must exist in the current data registry. |
+  | Ship velocity | Each component is finite and within -1,000,000 to +1,000,000 game units per second. |
+  | Ship orientation | Quaternion components are finite and each within -1 to +1; the quaternion must have a non-zero norm and be normalised before use. |
+  | Activity log | At most 30 entries; each entry has a valid bounded timestamp string and message no longer than 300 characters. |
+
+  Reject NaN, infinities, unsafe integers for integer fields, negative values where invalid, unknown identifiers and impossible combinations. If future gameplay requires a higher ceiling, change this schema deliberately with corresponding migration and tests; do not silently widen limits.
 - Parse into a temporary candidate, validate the complete schema and only then construct runtime state. Do not partially merge unvalidated input into live state.
 - Add an explicit schema version and ordered migration functions. Reject unsupported future versions without rewriting them.
 - Make migration non-destructive: retain the original legacy save until the migrated save has been successfully written and read back. On validation or migration failure, preserve the original bytes and offer a clear recovery/reset choice rather than silently overwriting it. Keep a recoverable backup during migration.
@@ -355,7 +370,7 @@ Build and validate each increment in test mode. Do not merge a major gameplay in
 - Inspect production output for test-only module names, camera/debug controls and test UI strings. Fail closed if a test-only module is included.
 - Inspect test output and its fixtures for credential-like values, private user data and production data; only synthetic data is permitted.
 - Serve the built production and test outputs locally at the same path depth as GitHub Pages and run browser smoke tests under the shipped CSP. Check Three.js/WebGL startup, asset loading, worker requirements, console errors and CSP violations.
-- Verify workflow permissions and triggers: pull-request jobs receive no Pages deployment permission or secrets; only the trusted main-branch deployment job can publish. Review action references for full commit-SHA pinning.
+- Verify workflow permissions and triggers: pull-request jobs receive no Pages deployment permission or secrets; only the deployment job running for `refs/heads/main` can publish. `main` is the single authoritative Pages deployment source branch; no claim is made that branch protection is enabled. Review action references for full commit-SHA pinning.
 - Test save byte/entry limits, every numeric and string bound, malformed JSON, corrupted and oversized values, partially valid objects, unknown identifiers, unsupported future schema versions, legacy migration, interrupted migration, backup restoration, storage denial and quota failure. Assert that failed migration never overwrites the original save.
 
 ### Unit tests
@@ -398,7 +413,7 @@ Use browser automation for critical user journeys once the new renderer is intro
 - Run browser smoke tests against the built outputs under the effective CSP. Include startup and WebGL failure handling, and check for unexpected console/CSP errors.
 - Keep pull-request validation unprivileged: no deployment permissions or secrets for untrusted PR code. Deployment runs only from the trusted release branch after required checks.
 - Set workflow permissions explicitly to the minimum required for each job. Pin every third-party GitHub Action to a full immutable commit SHA and annotate it with the corresponding version tag.
-- Dependency audit findings must be triaged. Block releases for known exploitable/high-severity findings unless a documented, approved exception records scope, mitigation and expiry.
+- Dependency audit policy: block releases for all Critical and High severity advisories, and for any lower-severity advisory with a credible exploit affecting the shipped dependency/use. Moderate and Low findings require recorded triage and an owner, but are not automatic blockers absent exploitability or material exposure. Only the repository owner (the user) may approve an exception. Every exception must record the advisory/package, exposure, mitigation, remediation owner and expiry no more than 30 days after approval; renewal requires fresh explicit approval. No advisory may be silently suppressed.
 
 ### 15.3 Dependencies and assets
 
