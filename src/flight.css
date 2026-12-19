@@ -4,3 +4,5 @@
 
 .docking-panel{position:absolute;top:62px;left:50%;transform:translateX(-50%);display:grid;grid-template-columns:1fr 1fr;gap:4px 12px;min-width:270px;padding:9px 12px;background:rgba(4,15,25,.84);border:1px solid rgba(117,240,192,.45);border-radius:5px;color:#c8e6ee;font:9px 'DM Mono',monospace;pointer-events:none}.docking-panel strong,.docking-panel span:last-child{grid-column:1/-1}.docking-panel strong{color:#82e0b5;font-size:9px}.docking-panel span:last-child{color:#ffc978;white-space:normal}.docking-panel[data-docked=true]{border-color:#82e0b5;background:rgba(8,38,31,.92)}.docking-panel[data-docked=true] span:last-child{color:#82e0b5}
 @media(max-width:720px){.docking-panel{top:48px;left:auto;right:8px;transform:none;min-width:0;width:174px;padding:7px;gap:3px 7px;font-size:8px}.docking-panel strong{font-size:8px}}
+
+#flight-panel[hidden],#game-grid[hidden],#intro[hidden]{display:none!important}
