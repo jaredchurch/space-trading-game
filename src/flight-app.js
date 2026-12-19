@@ -48,7 +48,26 @@ function createNavigationOverlay(host) {
   direction.append(arrow, details);
   const reticle = makeElement("div", "flight-hud-reticle", "＋");
   reticle.setAttribute("aria-hidden", "true");
-  overlay.append(scanner, direction, reticle);
+  const controls = makeElement("div", "flight-hud-controls",
+    "W/S THRUST · SHIFT BOOST · ↑/↓ PITCH · ←/→ ROLL · A/D YAW · X ASSIST");
+  const fullscreen = makeElement("button", "flight-fullscreen-button", "⛶ FULL SCREEN");
+  fullscreen.type = "button";
+  fullscreen.setAttribute("aria-label", "Enter full-screen flight view");
+  fullscreen.addEventListener("click", async () => {
+    try {
+      if (document.fullscreenElement === host) await document.exitFullscreen();
+      else if (!document.fullscreenElement && host.requestFullscreen) await host.requestFullscreen();
+    } catch {
+      fullscreen.title = "Full-screen mode is unavailable in this browser";
+    }
+  });
+  const updateFullscreenLabel = () => {
+    const active = document.fullscreenElement === host;
+    fullscreen.textContent = active ? "× EXIT FULL SCREEN" : "⛶ FULL SCREEN";
+    fullscreen.setAttribute("aria-label", active ? "Exit full-screen flight view" : "Enter full-screen flight view");
+  };
+  document.addEventListener("fullscreenchange", updateFullscreenLabel);
+  overlay.append(scanner, direction, reticle, controls, fullscreen);
   host.append(overlay);
 
   const distance = details.querySelector("small");
@@ -64,7 +83,7 @@ function createNavigationOverlay(host) {
       arrow.style.transform = `rotate(${navigation.bearingDegrees}deg)`;
       direction.dataset.bearing = String(navigation.bearingDegrees);
     },
-    dispose() { overlay.remove(); }
+    dispose() { document.removeEventListener("fullscreenchange", updateFullscreenLabel); overlay.remove(); }
   };
 }
 
@@ -76,6 +95,7 @@ export function startFlight() {
   const state = createFlightState();
   const input = createFlightInput(window);
   const view = createFlightScene(host);
+  view.ship.visible = false;
   const navigationHud = createNavigationOverlay(host);
   let frameHook = null;
 
