@@ -77,3 +77,27 @@ test("invalid or unbounded flight state is rejected", () => {
   valid.velocity.x = Number.POSITIVE_INFINITY;
   assert.equal(validateFlightState(valid), false);
 });
+
+test("a grazing approach to station structure is swept and recovered", () => {
+  const target = station();
+  const ship = shipAt(100);
+  ship.position.set(170, 0, -2800);
+  const docking = createDockingState();
+  docking.previousPlaneDistance = -200;
+  docking.previousShipPosition = new THREE.Vector3(170, 0, -2700);
+  updateDocking(docking, ship, target);
+  assert.match(docking.message, /HULL COLLISION/);
+  assert.ok(ship.position.z > -2800 + 220);
+});
+
+test("backing out of an approach does not trigger docking", () => {
+  const target = station();
+  const ship = shipAt(20);
+  const docking = createDockingState();
+  updateDocking(docking, ship, target);
+  ship.position.z += 10;
+  ship.velocity.set(0.35, 0, 10);
+  updateDocking(docking, ship, target);
+  assert.equal(docking.status, "approach");
+  assert.doesNotMatch(docking.message, /CLAMPS ENGAGED/);
+});
