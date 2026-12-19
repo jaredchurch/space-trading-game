@@ -6,6 +6,6 @@ export default defineConfig({
     outDir: "dist-test",
     emptyOutDir: true,
     sourcemap: false,
-    rollupOptions: { input: "test.html" }
+    rollupOptions: { input: "test/index.html" }
   }
 });
