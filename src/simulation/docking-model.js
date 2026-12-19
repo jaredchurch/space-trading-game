@@ -58,6 +58,7 @@ export function getDockingGuidance(shipState, station) {
     approachSpeed: inwardSpeed,
     lateralSpeed: Math.hypot(localVelocity.x, localVelocity.y),
     portPosition: frame.position,
+    portOrientation: frame.orientation,
     portVelocity: frame.portVelocity,
     outward: frame.outward
   };
