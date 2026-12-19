@@ -22,6 +22,10 @@ function safeFile(directory, relative) {
 const server = http.createServer(async (request, response) => {
   try {
     const pathname = new URL(request.url, "http://localhost").pathname;
+    if (pathname === "/favicon.ico") {
+      response.writeHead(204).end();
+      return;
+    }
     let file;
     if (pathname === "/space-trading-game/") {
       file = safeFile("dist", "index.html");
