@@ -25,7 +25,7 @@ export function createFlightInput(target = window) {
     mouseX = Math.max(-1, Math.min(1, mouseX + event.movementX * 0.002));
     mouseY = Math.max(-1, Math.min(1, mouseY + event.movementY * 0.002));
   };
-  const onPointerLock = () => { pointerLocked = document.pointerLockElement === target; };
+  const onPointerLock = () => { pointerLocked = document.pointerLockElement !== null; };
 
   target.addEventListener("keydown", onDown);
   target.addEventListener("keyup", onUp);
