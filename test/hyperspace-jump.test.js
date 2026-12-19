@@ -1,8 +1,8 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { createInitialState, loadGame, saveGame } from "../../game-core.js";
-import { createGameSession, planDestination, launch, restoreStationCheckpoint } from "../app/game-session.js";
-import { prepareHyperspaceJump } from "./hyperspace-jump.js";
+import { createInitialState, loadGame, saveGame } from "../game-core.js";
+import { createGameSession, planDestination, launch, restoreStationCheckpoint } from "../src/app/game-session.js";
+import { prepareHyperspaceJump } from "../src/navigation/hyperspace-jump.js";
 
 test("a valid jump returns a new flight session and travel state", () => {
   const planned = planDestination(createGameSession(), "Ironfall").session;
