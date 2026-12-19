@@ -34,7 +34,8 @@ export function stepFlight(state, input, dt = FLIGHT_STEP, limits = FLIGHT_LIMIT
   // Apply local thrust along the ship's forward axis. Releasing the key does not
   // remove velocity: only gentle environmental drag acts on the ship.
   const forward = new THREE.Vector3(0, 0, -1).applyQuaternion(state.orientation);
-  const thrustPower = localThrust.x >= 0 ? limits.thrust : limits.reverseThrust;
+  const boost = input.boost ? 1.5 : 1;
+  const thrustPower = (localThrust.x >= 0 ? limits.thrust : limits.reverseThrust) * boost;
   state.velocity.addScaledVector(forward, localThrust.x * thrustPower * dt);
   state.velocity.multiplyScalar(Math.exp(-limits.linearDamping * dt));
   clampLength(state.velocity, limits.maxSpeed);
