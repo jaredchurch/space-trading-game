@@ -36,8 +36,8 @@ export function createFlightInput(target = window) {
   return {
     read() {
       const has = code => pressed.has(code);
-      const pitch = Number(has("ArrowDown")) - Number(has("ArrowUp")) - mouseY;
-      const yaw = Number(has("KeyD")) - Number(has("KeyA")) - mouseX;
+      const pitch = Number(has("ArrowUp")) - Number(has("ArrowDown")) - mouseY;
+      const yaw = Number(has("KeyA")) - Number(has("KeyD")) - mouseX;
       const roll = Number(has("KeyE")) - Number(has("KeyQ"));
       const thrust = Number(has("KeyW")) - Number(has("KeyS"));
       const boost = has("ShiftLeft") || has("ShiftRight");
