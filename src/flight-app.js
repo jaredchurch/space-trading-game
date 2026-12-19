@@ -50,7 +50,7 @@ function createNavigationOverlay(host, systemId = "Greenhaven", plannedDestinati
   direction.append(arrow, details);
   const docking = makeElement("section", "docking-panel");
   docking.setAttribute("aria-label", "Docking alignment guidance");
-  docking.innerHTML = `<strong>DOCKING ALIGNMENT</strong><span id="dock-distance">PORT RANGE 2,580 u</span><span id="dock-roll">ROLL 0°</span><span id="dock-pitch">PITCH 0°</span><span id="dock-yaw">YAW 0°</span><span id="dock-speed">APPROACH 0 u/s</span><span id="dock-status">LOCATE THE RECTANGULAR PORT</span>`;
+  docking.innerHTML = `<strong>DOCKING GUIDANCE</strong><span id="dock-distance">PORT RANGE 2,580 u</span><span id="dock-roll">ROLL 0°</span><span id="dock-pitch">PITCH 0°</span><span id="dock-yaw">YAW 0°</span><span id="dock-position">OFFSET X 0 · Y 0</span><span id="dock-speed">APPROACH 0 u/s · DRIFT 0</span><span id="computer-phase">COMPUTER STANDBY</span><span id="computer-reliability">RELIABILITY 98%</span><span id="dock-status">LOCATE THE RECTANGULAR PORT</span>`;
   const reticle = makeElement("div", "flight-hud-reticle", "＋");
   reticle.setAttribute("aria-hidden", "true");
   const controls = makeElement("div", "flight-hud-controls",
@@ -92,7 +92,7 @@ function createNavigationOverlay(host, systemId = "Greenhaven", plannedDestinati
       overlay.querySelector("#dock-pitch").textContent = `PITCH ${guidance.pitch.toFixed(1)}°`;
       overlay.querySelector("#dock-yaw").textContent = `YAW ${guidance.yaw.toFixed(1)}°`;
       overlay.querySelector("#dock-speed").textContent = `APPROACH ${guidance.approachSpeed.toFixed(1)} u/s · DRIFT ${guidance.lateralSpeed.toFixed(1)}`;
-      overlay.querySelector("#dock-status").textContent = dockingState.message;
+      overlay.querySelector("#dock-position").textContent = `OFFSET X ${guidance.lateral.toFixed(1)} · Y ${guidance.vertical.toFixed(1)}`;\n      overlay.querySelector("#computer-phase").textContent = `COMPUTER ${dockingComputer.phase}`;\n      overlay.querySelector("#computer-reliability").textContent = `RELIABILITY ${100 - dockingComputer.failureProbability}%`;\n      overlay.querySelector("#dock-status").textContent = dockingState.message;
       overlay.dataset.docked = String(dockingState.status === "docked");
     },
     setPlannedDestination(name) {
@@ -121,7 +121,7 @@ export function startFlight({ systemId = "Greenhaven", plannedDestinationId = nu
   state.velocity.copy(launchFrame.portVelocity);
   onFlightReady(state);
   const navigationHud = createNavigationOverlay(host, systemId, plannedDestinationId);
-  const dockingState = createDockingState();\n  const dockingComputer = createDockingComputerState({ equipped: dockingComputerEquipped, failureProbability: dockingComputerFailureProbability });
+  const dockingState = createDockingState();\n  const dockingComputer = createDockingComputerState({ equipped: dockingComputerEquipped, failureProbability: dockingComputerFailureProbability });\n
   dockingState.previousPlaneDistance = DOCKING_PORT.safeRecoveryDistance;
   dockingState.previousShipPosition = state.position.clone();
   let lastDockingStatus = null;
