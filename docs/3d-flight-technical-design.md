@@ -1,9 +1,9 @@
 # Starfarer — 3D Flight Technical Design
 
-**Status:** Draft for independent review  
+**Status:** Approved for implementation  
 **Owner:** Bunsen Honeydew  
 **Date:** 19 December 2026  
-**Scope:** Technical design only. No gameplay implementation is included in this change.
+**Scope:** Approved technical specification for the station/flight integration. Implementation is in progress on this branch.
 
 ## 1. Purpose and design goals
 
@@ -490,10 +490,10 @@ The following are recommendations or unresolved gameplay choices, not silently a
 
 ## 17. Approval boundary
 
-This document is a technical proposal for review. It does not authorise implementation, merging or deployment of the 3D flight work.
+This technical design was approved by the user on 19 December 2026 and authorises implementation on the existing feature branch. It does not authorise merging or deployment.
 
 Worf's latest independent review identified four required revisions: remove the cockpit viewpoint contradiction; define authoritative application/session state and legal transitions; specify safe open-space hyperspace arrival near the destination station; and resolve save/resume scope. These revisions are addressed in sections 1, 3.1, 5, 6.2, 6.2.1, 10, 13 and 16.
 
 The approved player journey is: station interface only while docked; Launch enters full-screen flight in the current system; the player can fly freely; pressing J initiates a jump to the planned destination; arrival is in open space near the destination station; the player must manually dock to regain station services. Fuel consumption and jump-range upgrades are deferred from this integration, and existing travel/economy rules are retained.
 
-Next gate: Worf independently re-reviews this revision. After Worf confirms the findings are adequately addressed, the user must approve the technical design before implementation begins. No gameplay implementation, merge or deployment is authorised by this document.
+Implementation is proceeding against this approved design. Worf independently reviews the implementation and CI must pass before user testing. Merge and deployment remain subject to separate explicit user approval.
