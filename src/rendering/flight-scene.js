@@ -102,7 +102,7 @@ export function createFlightScene(container) {
   const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: false });
   renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
   renderer.outputColorSpace = THREE.SRGBColorSpace;
-  renderer.domElement.setAttribute("aria-label", "Cockpit flight view");
+  renderer.domElement.setAttribute("aria-label", "First-person space flight view");
   renderer.domElement.tabIndex = 0;
   container.replaceChildren(renderer.domElement);
 
@@ -149,8 +149,7 @@ export function createFlightScene(container) {
   const station = createStation(stationDefinition);
   scene.add(station);
 
-  // Original cockpit frame; critical instruments remain readable HTML overlays.
-  const cockpit = new THREE.Group();
+  // Clean first-person view: no cockpit geometry is attached to the camera.
   const frameMaterial = new THREE.MeshStandardMaterial({ color: 0x182a35, metalness: 0.7, roughness: 0.42 });
   const barGeometry = new THREE.BoxGeometry(0.12, 0.12, 2.4);
   for (const x of [-1.1, 1.1]) {
@@ -161,7 +160,6 @@ export function createFlightScene(container) {
   const dash = new THREE.Mesh(new THREE.BoxGeometry(2.35, 0.34, 0.7), frameMaterial);
   dash.position.set(0, -0.9, -1.1);
   cockpit.add(dash);
-  camera.add(cockpit);
   scene.add(camera);
 
   const resize = () => {
