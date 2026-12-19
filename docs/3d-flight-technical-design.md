@@ -13,7 +13,7 @@ The design must:
 
 - Preserve the existing trading, credits, cargo, system and save behaviour.
 - Run as a single-player browser application and remain deployable to GitHub Pages without a game server.
-- Provide full 3D flight inside a star system, with a cockpit as the normal player viewpoint.
+- Provide full 3D flight inside a star system, with a clean, ship-free first-person viewpoint; no cockpit, canopy, dashboard or player-ship geometry is visible in normal play.
 - Support manual docking, an optional docking-computer upgrade, system navigation and hyperspace travel.
 - Keep rendering, flight simulation, gameplay rules and interface code separate enough to test independently.
 - Allow rapid iteration in test mode without exposing developer-only controls in production.
@@ -30,7 +30,7 @@ Use **Three.js** for WebGL rendering.
 Reasons:
 
 - Mature browser-native 3D rendering with a manageable learning and maintenance burden.
-- Supports cockpit and chase cameras, procedural geometry, lighting, starfields and spatial transforms.
+- Supports a clean first-person camera and a test-only chase camera, procedural geometry, lighting, starfields and spatial transforms.
 - Works with a static hosting model; no server-side rendering or game service is required.
 - The project can create original procedural models initially and replace them with licensed/original assets later.
 
@@ -59,7 +59,7 @@ Use a layered client-side architecture:
 | Layer | Responsibility |
 |---|---|
 | Application shell | Boot, mode selection, lifecycle, error handling and save coordination |
-| Presentation | Three.js renderer, scene composition, cameras, cockpit visuals and HUD |
+| Presentation | Three.js renderer, scene composition, clean first-person camera, HUD and test-only chase camera |
 | Input | Keyboard and mouse capture, mapping and control-state generation |
 | Flight simulation | Fixed-step movement, rotation, inertia, flight assist and collision queries |
 | World model | Star systems, planets, stations, docking geometry and nearby ships |
@@ -125,6 +125,27 @@ test/
 
 This is a proposed organisation, not a requirement to create every module immediately. Keep the existing tested economy functions and move/refactor them only when the new application shell needs to import them.
 
+## 3.1 Authoritative application and session state
+
+The application has exactly two player-facing modes:
+
+- STATION: station management, market, cargo, credits and destination planning are visible; the flight renderer is not running.
+- FLIGHT: the full-screen flight view and flight HUD are visible; station management and all station services are hidden and unavailable.
+
+A single GameSession controller owns the authoritative client-side gameplay state: mode (STATION or FLIGHT), currentSystemId, plannedDestinationSystemId (nullable), dockingState (DOCKED or UNDOCKED), and the active ship state used by the flight simulation.
+
+The controller exposes explicit transition operations:
+1. launch(): valid only from STATION while docked; creates the flight scene, places the ship outside station geometry, sets UNDOCKED and enters FLIGHT.
+2. jumpToPlannedDestination(): valid only from FLIGHT while undocked, with a valid planned destination and existing travel preconditions; performs the existing travel operation and creates a validated open-space arrival.
+3. completeDocking(): valid only after the docking simulation confirms success; sets DOCKED, disposes the flight scene and returns to STATION.
+4. planDestination(id): validates and stores the planned destination without changing the current system.
+
+This controller is the sole authority for transitions and station-service availability. Trading, upgrades and other station actions must check the session state at the gameplay-service boundary, not merely rely on disabled or hidden buttons. Custom DOM events may notify presentation code that state changed; they must not independently set docking state, change the current system or grant services. Invalid transitions must be rejected without partial state mutation.
+
+On initial page load, restore a valid save into STATION with the ship docked. Do not create or start the WebGL flight scene until the player explicitly clicks Launch. The Launch handler requests browser fullscreen synchronously within that user gesture; fullscreen denial must not prevent launch. If fullscreen is exited during flight, flight continues and the HUD provides a way to re-enter fullscreen.
+
+The planned destination is shown in the flight HUD. The J key invokes jumpToPlannedDestination() only in FLIGHT; it is ignored in STATION, during another transition, or when no valid destination is planned. Launch and hyperspace jump are distinct actions.
+
 ## 4. Runtime and simulation model
 
 ### 4.1 Coordinate system and units
@@ -176,9 +197,7 @@ These are proposed defaults, not confirmed final bindings. Provide a central bin
 
 ### 5.1 Normal player mode
 
-The cockpit is the primary and only normal player-facing viewpoint in the initial flight release.
-
-Implement the cockpit as a first-person camera with original procedural or authored cockpit geometry. Keep critical instruments as HTML/CSS HUD elements or a dedicated overlay rather than baking all text into the 3D scene. This improves readability, accessibility and resolution scaling.
+The normal player-facing viewpoint is a clean first-person camera looking out into space. Do not render the player ship, cockpit, canopy, dashboard, interior geometry or cockpit instruments in the 3D scene. Critical flight information is presented in the existing HTML/CSS HUD overlay. The freighter is visible only when the separate test-only chase camera is enabled. This is the approved player experience.
 
 ### 5.2 Test mode
 
@@ -187,7 +206,7 @@ An external chase camera is permitted in test mode only for development and flig
 - Camera mode selection must be controlled by the build/mode configuration, not a client-side secret.
 - Production output must not include the chase-camera control or test camera options.
 - The chase camera follows the ship with smoothing and collision-aware positioning.
-- The cockpit remains the default even in test mode.
+- The normal test-mode view remains the same clean, ship-free first-person view; the chase camera is an explicit test-only option.
 
 Do not rely on a shared key or hidden UI as a security boundary. The current test site is public client-side code; its shared access code is inspectable and bypassable. Treat the entire test deployment, its source, assets, save data and runtime state as public. It must contain no secrets, credentials, private/licensed assets without redistribution rights, privileged operations or sensitive personal/production data. Build-time separation is solely a release-quality and accidental-exposure control, not authorisation. If private testing is ever required, use hosting-level or server-enforced access control; a client-side gate cannot provide it.
 
@@ -216,11 +235,20 @@ Hyperspace is a discrete transition between systems, not continuous manual inter
 - Fuel is consumed only when a jump is executed.
 - Fuel capacity upgrades increase maximum reachable jump distance.
 - Fuel is replenished at stations.
-- On arrival, choose a random safe position within the destination system's configured arrival region.
-- Reject candidate positions that intersect planets, stations or defined hazards; use bounded retries and a deterministic safe fallback.
-- The station need not be visible immediately after arrival.
+- On arrival, place the ship in open space within the destination system's configured arrival region near its station. The ship is never automatically docked and must never spawn inside station geometry, a docking corridor, a planet exclusion volume or another hazard.
+- Define the arrival region relative to the station, with explicit minimum/maximum separation and exclusion volumes. Use bounded candidate selection and validate every candidate against world geometry and hazard bounds.
+- If candidate selection fails, use a configured deterministic fallback that is also validated; fail the jump safely rather than spawning at an invalid location.
+- Register the station with the scanner immediately on arrival, even if it is not initially visible.
 
 The jump-distance/fuel-consumption formula and the actual system coordinates remain balance data to be set during implementation and playtesting. Keep them in data/configuration, not renderer code.
+
+### 6.2.1 Arrival and launch placement contract
+
+Each system definition provides station-relative launch and hyperspace-arrival placement data. Launch spawn is a validated point outside station structure and the docking corridor, with manoeuvring clearance. The hyperspace arrival region is a bounded volume near the destination station, expressed relative to the station transform.
+
+Candidate selection must be deterministic under test (injectable seeded random source), bounded in attempts, and validated against station structure, docking corridor, planets and configured hazards. Each system definition includes a known-good fallback validated by the same checks. If no safe candidate or fallback exists, abort the jump without changing current system, cargo, credits or progression.
+
+The destination station is registered with the scanner as soon as the scene is created. The ship always arrives UNDOCKED in FLIGHT. Arrival must never invoke docking completion or enable station services.
 
 ### 6.3 Scanner and station locator
 
@@ -231,6 +259,10 @@ The scanner queries the system's object registry rather than relying on rendered
 - Scanner results are presented on the cockpit HUD and radar.
 - The scanner must not reveal details beyond the current equipment's information level.
 - Scanner accuracy is a gameplay parameter, not a rendering parameter.
+
+### 6.3.1 Fuel scope for the station/flight integration
+
+The current travel implementation has no fuel-consumption or jump-range model. This integration preserves existing travel/economy behaviour and must not introduce fuel deductions, capacity upgrades or jump-range restrictions by implication. Fuel purchase, consumption, capacity upgrades and range balancing are deferred to a separately specified and approved gameplay increment. Do not present invented fuel values as functional mechanics.
 
 ## 7. Station approach and docking
 
@@ -282,15 +314,16 @@ Use semantic HTML for text and controls wherever possible. Avoid rendering essen
 
 The current MVP uses a small localStorage save object. Preserve its gameplay fields and add a versioned schema rather than replacing save behaviour wholesale.
 
-Proposed save structure:
+Proposed save structure for the initial station/flight integration:
 
 - schema version
 - credits and cargo
 - current system
-- ship equipment and upgrade state
-- fuel and fuel capacity
-- ship position, velocity and orientation where resuming in-flight is supported
+- planned destination
+- ship equipment and upgrade state only for equipment already implemented
 - player/session progression and activity log as appropriate
+
+For this increment, persist gameplay progress at station checkpoints only. Do not persist partial in-flight position, velocity, orientation or a flight-mode flag. Loading a valid save always restores the player docked at the saved current system's station. Mid-flight resume is deferred.
 
 Migration and validation requirements:
 
@@ -318,7 +351,7 @@ Migration and validation requirements:
 - Handle unavailable storage, security exceptions and quota errors explicitly. The game must continue in a clearly indicated volatile session where practical, and must not claim that a save succeeded when it did not.
 - Keep production and test save namespaces separate.
 
-For the first flight increment, saving at a station is the simplest safe checkpoint. Whether mid-flight resume is required should be decided before it is implemented.
+For the first flight and station/flight integration, station-only checkpoints are selected. On load, restore the player docked at the saved current system's station and retain the planned destination. Mid-flight resume is deferred.
 
 ## 11. Test and production build separation
 
@@ -351,7 +384,7 @@ No external telemetry is required.
 
 | Increment | Outcome | Main acceptance evidence |
 |---|---|---|
-| A. 3D foundation | Static scene, ship, cockpit camera, keyboard/mouse flight and flight-assist toggle | Can fly, rotate and retain inertia; simulation remains stable across frame rates |
+| A. 3D foundation | Static scene, clean first-person camera, keyboard/mouse flight and flight-assist toggle | Can fly, rotate and retain inertia; simulation remains stable across frame rates |
 | B. System navigation | Data-driven Greenhaven/Ironfall scenes, galaxy map, fuel/range checks, hyperspace and safe random arrival | Valid jumps consume fuel; invalid jumps do not; arrivals avoid exclusion volumes |
 | C. Station and docking | Station, rotating port, scanner locator, manual docking and docking computer upgrade | Scanner finds station; manual docking succeeds; invalid approaches recover; computer docks through same control path |
 | D. HUD and traffic | Required cockpit instruments and basic trader/security/pirate traffic | HUD values match simulation; NPCs spawn/recycle without distant simulation |
@@ -372,6 +405,21 @@ Build and validate each increment in test mode. Do not merge a major gameplay in
 - Serve the built production and test outputs locally at the same path depth as GitHub Pages and run browser smoke tests under the shipped CSP. Check Three.js/WebGL startup, asset loading, worker requirements, console errors and CSP violations.
 - Verify workflow permissions and triggers: pull-request jobs receive no Pages deployment permission or secrets; only the deployment job running for `refs/heads/main` can publish. `main` is the single authoritative Pages deployment source branch; no claim is made that branch protection is enabled. Review action references for full commit-SHA pinning.
 - Test save byte/entry limits, every numeric and string bound, malformed JSON, corrupted and oversized values, partially valid objects, unknown identifiers, unsupported future schema versions, legacy migration, interrupted migration, backup restoration, storage denial and quota failure. Assert that failed migration never overwrites the original save.
+
+### Station/flight integration acceptance tests
+
+- Initial load displays station interface only; no flight renderer, loop or HUD is started.
+- Launch is accepted only while docked in station mode; it starts flight, spawns clear of station geometry and requests fullscreen from the direct click handler.
+- Fullscreen rejection or unsupported fullscreen does not prevent flight.
+- Station UI is hidden and station services unavailable throughout undocked flight.
+- Planned destination remains visible in the flight HUD; J triggers a jump only in flight mode with a valid destination and existing travel preconditions.
+- A successful jump atomically changes the system and spawns the ship undocked in the safe arrival region near the destination station.
+- Arrival candidates and fallback cannot place the ship in station, planet or hazard geometry; if no safe point exists, the jump fails without partial state mutation.
+- Destination station is immediately discoverable through the scanner.
+- Only successful manual docking returns to station mode and restores station services.
+- Loading a save restores the player docked at the saved system's station with the planned destination preserved; no partial in-flight state is restored.
+- Fullscreen changes do not change docking or application mode. Leaving flight mode disposes the simulation loop and input listeners.
+- Fuel and jump-range mechanics are not added by this integration.
 
 ### Unit tests
 
@@ -394,7 +442,7 @@ Build and validate each increment in test mode. Do not merge a major gameplay in
 
 ### Browser tests
 
-Use browser automation for critical user journeys once the new renderer is introduced. Verify startup, input capture/release, cockpit view, docking, save/resume and graceful WebGL failure. Keep tests deterministic by injecting random sources and controlling simulation time.
+Use browser automation for critical user journeys once the new renderer is introduced. Verify startup, input capture/release, clean first-person view, hyperspace arrival near the destination station, manual docking and station-only save/load and graceful WebGL failure. Keep tests deterministic by injecting random sources and controlling simulation time.
 
 ## 15. Security, build and licence requirements
 
@@ -434,8 +482,8 @@ The following are recommendations or unresolved gameplay choices, not silently a
 
 1. Adopt Three.js and Vite as the rendering/build stack.
 2. Confirm the proposed keyboard and mouse bindings and pointer-lock behaviour.
-3. Confirm whether save/resume is station-only for the first flight increment or must support mid-flight state.
-4. Set actual system coordinates, jump distances, fuel capacity and consumption formula.
+3. Station-only save checkpoints are selected for the initial station/flight integration; mid-flight resume is deferred.
+4. Fuel consumption, capacity upgrades and jump-range mechanics are deferred from this integration. Retain existing travel/economy rules without inventing new fuel costs. Set actual system coordinates and jump-arrival bounds.
 5. Set flight tuning values: thrust, speed, rotational response and flight-assist strength.
 6. Set docking corridor dimensions, station rotation speed, alignment tolerances and recovery behaviour.
 7. Set scanner accuracy levels and upgrade effects.
@@ -447,6 +495,8 @@ The following are recommendations or unresolved gameplay choices, not silently a
 
 This document is a technical proposal for review. It does not authorise implementation, merging or deployment of the 3D flight work.
 
-Worf's first review identified four medium-priority design clarifications: the public test-mode trust boundary; the Vite/GitHub Pages build and CSP contract; dependency and GitHub Actions supply-chain controls; and bounded, non-destructive browser-save migration. These have been addressed in sections 2.2, 5.2, 10, 11, 14 and 15.
+Worf's latest independent review identified four required revisions: remove the cockpit viewpoint contradiction; define authoritative application/session state and legal transitions; specify safe open-space hyperspace arrival near the destination station; and resolve save/resume scope. These revisions are addressed in sections 1, 3.1, 5, 6.2, 6.2.1, 10, 13 and 16.
 
-Next gate: Worf independently re-reviews this revision. After Worf confirms the findings are adequately addressed, the user must approve the technical design before implementation begins. No implementation, merge or deployment is authorised by this document.
+The approved player journey is: station interface only while docked; Launch enters full-screen flight in the current system; the player can fly freely; pressing J initiates a jump to the planned destination; arrival is in open space near the destination station; the player must manually dock to regain station services. Fuel consumption and jump-range upgrades are deferred from this integration, and existing travel/economy rules are retained.
+
+Next gate: Worf independently re-reviews this revision. After Worf confirms the findings are adequately addressed, the user must approve the technical design before implementation begins. No gameplay implementation, merge or deployment is authorised by this document.
