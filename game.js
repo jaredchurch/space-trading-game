@@ -2,7 +2,8 @@ import { SYSTEMS, COMMODITIES, createInitialState, buyCommodity, sellCommodity, 
 import { createGameSession, planDestination, launch, completeDocking, attachShipState, canUseStationServices, restoreStationCheckpoint } from "./src/app/game-session.js";
 import { prepareHyperspaceJump } from "./src/navigation/hyperspace-jump.js";
 
-const $ = id => document.getElementById(id);\nconst entry = message => ({ time: new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }), message });
+const $ = id => document.getElementById(id);
+const entry = message => ({ time: new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }), message });
 const escapeHTML = value => String(value).replace(/[&<>"']/g, char => ({
   "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
 })[char]);
@@ -141,7 +142,8 @@ $("travel-button").addEventListener("click", event => {
   try {
     flight = window.startStarfarerFlight({
     systemId: session.currentSystemId,
-    plannedDestinationId: session.plannedDestinationSystemId,\n    dockingComputerEquipped: !isTestMode && state.dockingComputerInstalled,
+    plannedDestinationId: session.plannedDestinationSystemId,
+    dockingComputerEquipped: !isTestMode && state.dockingComputerInstalled,
     onFlightReady: shipState => { session = attachShipState(session, shipState); },
     onDocked: () => {
       const result = completeDocking(session);
