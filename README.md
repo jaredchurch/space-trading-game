@@ -28,7 +28,7 @@ The production build is written to `dist/`. The separate test build is written t
 - **X:** toggle flight assist
 - **Click the flight view:** capture the pointer for mouse pitch/yaw; press Escape to release it
 
-The normal view is the cockpit. The chase camera is included only in the test build. Flight uses a fixed 60 Hz simulation step and retains forward inertia after thrust is released. Flight assist counters lateral and vertical drift. In-system flight does not consume fuel.
+The normal view is a clean first-person space view with no visible ship or cockpit. Use the Full Screen control to expand the flight view to the browser screen; press Escape to leave full-screen mode. The freighter is visible only when the test-only chase camera is enabled. Flight uses a fixed 60 Hz simulation step and retains forward inertia after thrust is released. Flight assist counters lateral and vertical drift. In-system flight does not consume fuel.
 
 ## Existing trading loop and saves
 
@@ -42,4 +42,4 @@ The CSP is delivered by a meta element. Meta-delivered CSP cannot enforce frame-
 
 ## Current increment
 
-Increment A covers the 3D scene, cockpit camera, desktop flight controls, flight-assist toggle and fixed-step simulation. Hyperspace, station docking, NPCs and combat are later increments.
+Increment A covers the 3D scene, first-person camera, desktop flight controls, flight-assist toggle and fixed-step simulation. Hyperspace, station docking, NPCs and combat are later increments.
