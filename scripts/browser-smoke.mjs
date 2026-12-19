@@ -54,7 +54,7 @@ try {
     assert.equal(await canvas.getAttribute("aria-label"), "First-person space flight view");
     assert.equal(await page.locator(".flight-fullscreen-button").count(), 1);
     assert.equal(await page.locator(".docking-panel").count(), 1);
-    assert.match(await page.locator("#dock-status").textContent(), /LOCATE THE RECTANGULAR PORT/);
+    assert.match(await page.locator("#dock-status").textContent(), /RECTANGULAR DOCKING PORT/);
     assert.equal(await page.locator("#scanner-contact-name").textContent(), "GREENHAVEN STATION");
     if (isTest) {
       const cameraButton = page.locator("#flight-camera");
@@ -66,6 +66,8 @@ try {
     }
     await page.keyboard.press("j");
     await page.waitForFunction(() => document.querySelector("#current-location")?.textContent === "Ironfall");
+    assert.equal(await page.locator("#scanner-contact-name").textContent(), "IRONFALL STATION",
+      "Hyperspace arrival should register the destination station with the scanner");
     assert.equal(await page.locator("#game-grid").isHidden(), true, "Hyperspace arrival must remain in flight");
     assert.equal(await page.locator("#market-list button").first().isDisabled(), true, "Arrival must not grant station services");
     if (!isTest) {
