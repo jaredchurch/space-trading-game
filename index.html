@@ -12,6 +12,7 @@
   <script type="module" src="./src/main.js"></script>
 </head>
 <body>
+  <div id="app-root">
   <div class="shell">
     <header class="topbar">
       <a class="brand" href="./" aria-label="Starfarer home"><span class="brand-mark">✦</span> STARFARER</a>
@@ -35,7 +36,7 @@
       <section class="flight-panel" id="flight-panel" aria-label="3D flight" hidden>
         <div class="flight-heading"><h2>In-system flight</h2><span class="flight-readout" id="flight-speed">VELOCITY  0.0 u/s</span></div>
         <div class="flight-view" id="flight-view"></div>
-        <div class="flight-controls"><span>W/S THRUST · SHIFT BOOST · ↑/↓ PITCH · ←/→ ROLL · A/D YAW · Q/E ROLL ALTERNATE · X ASSIST · SPACE UNDOCK WHEN DOCKED · J HYPERSPACE JUMP · ESC RELEASE MOUSE</span><div><button id="flight-assist" type="button" aria-pressed="true">FLIGHT ASSIST: ON</button></div></div>
+        <div class="flight-controls"><span>W/S THRUST · SHIFT BOOST · ↑/↓ PITCH · ←/→ ROLL · A/D YAW · Q/E ROLL ALTERNATE · X ASSIST · F FIRE · SPACE UNDOCK WHEN DOCKED · J HYPERSPACE JUMP · ESC RELEASE MOUSE</span><div><button id="flight-assist" type="button" aria-pressed="true">FLIGHT ASSIST: ON</button></div></div>
       </section>
       <div class="game-grid" id="game-grid">
         <section class="panel system-panel">
@@ -49,7 +50,8 @@
               <div class="route-copy"><strong id="destination-name">Ironfall</strong><span id="destination-summary">Industrial · Higher technology</span></div>
               <span class="route-distance">SHORT HOP</span>
             </div>
-            <button class="button button-primary button-wide" id="travel-button" type="button">LAUNCH <span>→</span></button>\n            <button class="button button-secondary button-wide upgrade-button" id="docking-computer-upgrade" type="button">INSTALL DOCKING COMPUTER · ₡250</button>
+            <button class="button button-primary button-wide" id="travel-button" type="button">LAUNCH <span>→</span></button>
+            <button class="button button-secondary button-wide upgrade-button" id="docking-computer-upgrade" type="button">INSTALL DOCKING COMPUTER · ₡250</button>
             <div class="travel-progress" id="travel-progress" hidden><div class="travel-progress-bar"></div><span>Plotting route · Stand by</span></div>
           </div>
         </section>
@@ -76,5 +78,7 @@
     </main>
   </div>
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
+  <button id="fullscreen-toggle" class="app-fullscreen-toggle" type="button" aria-label="Enter full-screen mode">⛶ FULL SCREEN</button>
+  </div>
 </body>
 </html>

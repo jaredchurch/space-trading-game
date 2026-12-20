@@ -1,8 +1,25 @@
-import { SYSTEMS, COMMODITIES, createInitialState, buyCommodity, sellCommodity, cargoUsed, saveGame, loadGame, installDockingComputer, DOCKING_COMPUTER_PRICE } from "./game-core.js";
+import { SYSTEMS, COMMODITIES, createInitialState, buyCommodity, sellCommodity, cargoUsed, saveGame, loadGame, installDockingComputer, DOCKING_COMPUTER_PRICE, addStationCheckpoint, restoreLastStationCheckpoint } from "./game-core.js";
 import { createGameSession, planDestination, launch, completeDocking, attachShipState, canUseStationServices, restoreStationCheckpoint } from "./src/app/game-session.js";
 import { prepareHyperspaceJump } from "./src/navigation/hyperspace-jump.js";
 
 const $ = id => document.getElementById(id);
+const appRoot = $("app-root");
+const fullscreenToggle = $("fullscreen-toggle");
+
+function updateFullscreenControl() {
+  const active = document.fullscreenElement === appRoot;
+  fullscreenToggle.textContent = active ? "× EXIT FULL SCREEN" : "⛶ FULL SCREEN";
+  fullscreenToggle.setAttribute("aria-label", active ? "Exit full-screen mode" : "Enter full-screen mode");
+}
+fullscreenToggle?.addEventListener("click", async () => {
+  try {
+    if (document.fullscreenElement === appRoot) await document.exitFullscreen();
+    else if (!document.fullscreenElement && appRoot?.requestFullscreen) await appRoot.requestFullscreen();
+  } catch {
+    fullscreenToggle.title = "Full-screen mode is unavailable in this browser";
+  }
+});
+document.addEventListener("fullscreenchange", updateFullscreenControl);
 const escapeHTML = value => String(value).replace(/[&<>"']/g, char => ({
   "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
 })[char]);
@@ -28,7 +45,9 @@ function notify(message) {
 function persist() {
   if (!canUseStationServices(session)) return;
   try {
-    saveGame({ ...state, plannedDestinationSystemId: session.plannedDestinationSystemId }, storage, saveKey);
+    state = { ...state, plannedDestinationSystemId: session.plannedDestinationSystemId };
+    state = addStationCheckpoint(state, session.currentSystemId);
+    saveGame(state, storage, saveKey);
     $("save-status").textContent = "AUTO-SAVE ON";
   } catch {
     $("save-status").textContent = "SAVE UNAVAILABLE";
@@ -131,8 +150,7 @@ $("travel-button").addEventListener("click", event => {
   if (!next.ok) return notify(next.error);
   session = next.session;
   render();
-  const host = $("flight-view");
-  try { if (host.requestFullscreen) host.requestFullscreen().catch(() => {}); } catch {}
+  try { if (appRoot?.requestFullscreen && !document.fullscreenElement) appRoot.requestFullscreen().catch(() => {}); } catch {}
   if (typeof window.startStarfarerFlight !== "function") {
     session = completeDocking(session).session;
     render();
@@ -142,9 +160,17 @@ $("travel-button").addEventListener("click", event => {
     flight = window.startStarfarerFlight({
     systemId: session.currentSystemId,
     plannedDestinationId: session.plannedDestinationSystemId,
+    criminalityValue: state.criminality ?? 0,
+    shipShields: state.shipShields ?? 100,
+    shipHull: state.shipHull ?? 100,
     dockingComputerEquipped: !isTestMode && state.dockingComputerInstalled,
     onFlightReady: shipState => { session = attachShipState(session, shipState); },
     onDocked: () => {
+      state = { ...state, criminality: flight?.combat?.criminality?.value ?? state.criminality ?? 0,
+        shipShields: flight?.combat?.defence?.shield ?? state.shipShields ?? 100,
+        shipHull: flight?.combat?.defence?.hull ?? state.shipHull ?? 100
+      };
+      state = addStationCheckpoint(state, session.currentSystemId);
       const result = completeDocking(session);
       if (!result.ok) return;
       session = result.session;
@@ -153,6 +179,15 @@ $("travel-button").addEventListener("click", event => {
       finished?.dispose();
       render();
       notify("Docking clamps engaged. Station services available.");
+    },
+    onDestroyed: () => {
+      const finished = flight;
+      flight = null;
+      finished?.dispose();
+      state = restoreLastStationCheckpoint(loadGame(storage, saveKey));
+      session = restoreStationCheckpoint(state);
+      render();
+      notify("Ship destroyed. Returned to the last saved station checkpoint.");
     },
     onJump: () => {
       const outcome = prepareHyperspaceJump({ session, state });

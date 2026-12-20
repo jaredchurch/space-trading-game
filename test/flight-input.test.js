@@ -22,7 +22,7 @@ test("arrow keys roll left/right and pitch up/down; Q/E remain roll aliases", ()
       target.dispatchEvent(makeEvent("keydown", { code }));
     }
     assert.deepEqual(input.read(), {
-      pitch: 1, yaw: -1, roll: -1, thrust: 0, boost: true
+      pitch: 1, yaw: -1, roll: -1, thrust: 0, boost: true, fire: false
     });
     for (const code of ["ArrowLeft", "ArrowUp", "KeyD", "KeyQ", "ShiftLeft"]) {
       target.dispatchEvent(makeEvent("keyup", { code }));
@@ -31,7 +31,7 @@ test("arrow keys roll left/right and pitch up/down; Q/E remain roll aliases", ()
       target.dispatchEvent(makeEvent("keydown", { code }));
     }
     assert.deepEqual(input.read(), {
-      pitch: -1, yaw: 0, roll: 1, thrust: 0, boost: false
+      pitch: -1, yaw: 0, roll: 1, thrust: 0, boost: false, fire: false
     });
   } finally {
     input.dispose();
@@ -49,7 +49,7 @@ test("mouse look is ignored until pointer capture and can be cleared", () => {
   try {
     target.dispatchEvent(makeEvent("mousemove", { movementX: 100, movementY: 50 }));
     assert.deepEqual(input.read(), {
-      pitch: 0, yaw: 0, roll: 0, thrust: 0, boost: false
+      pitch: 0, yaw: 0, roll: 0, thrust: 0, boost: false, fire: false
     });
 
     documentTarget.pointerLockElement = {};
@@ -61,7 +61,7 @@ test("mouse look is ignored until pointer capture and can be cleared", () => {
 
     input.clear();
     assert.deepEqual(input.read(), {
-      pitch: 0, yaw: 0, roll: 0, thrust: 0, boost: false
+      pitch: 0, yaw: 0, roll: 0, thrust: 0, boost: false, fire: false
     });
   } finally {
     input.dispose();

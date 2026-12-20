@@ -1,0 +1,134 @@
+import * as THREE from "three";
+
+const ROLE_COLOURS = Object.freeze({ cargo: 0x79c9a5, police: 0x7db7ff, pirate: 0xe87969 });
+
+export function createCombatWorldView(scene) {
+  const meshes = new Map();
+  const effects = [];
+  const maxEffects = 64;
+  const retainEffect = effect => {
+    if (effects.length >= maxEffects) {
+      const oldest = effects.shift();
+      scene.remove(oldest.object);
+      oldest.geometry.dispose();
+      oldest.material.dispose();
+    }
+    effects.push(effect);
+  };
+  const geometries = {
+    asteroid: new THREE.IcosahedronGeometry(1, 0),
+    npc: new THREE.ConeGeometry(1, 2.8, 6)
+  };
+  geometries.npc.rotateX(-Math.PI / 2);
+
+  function makeActorMesh(actor) {
+    if (actor.kind === "asteroid") {
+      const material = new THREE.MeshStandardMaterial({ color: 0x8b929a, roughness: 0.94, metalness: 0.08 });
+      const mesh = new THREE.Mesh(geometries.asteroid, material);
+      mesh.scale.setScalar(actor.radius);
+      mesh.userData.actorId = actor.id;
+      mesh.userData.kind = actor.kind;
+      return mesh;
+    }
+    const material = new THREE.MeshStandardMaterial({
+      color: ROLE_COLOURS[actor.role] ?? 0xffffff,
+      emissive: ROLE_COLOURS[actor.role] ?? 0xffffff,
+      emissiveIntensity: actor.role === "pirate" ? 0.16 : 0.08,
+      roughness: 0.48, metalness: 0.5
+    });
+    const mesh = new THREE.Mesh(geometries.npc, material);
+    mesh.scale.set(8, 12, 8);
+    mesh.userData.actorId = actor.id;
+    mesh.userData.kind = actor.kind;
+    mesh.userData.role = actor.role;
+    return mesh;
+  }
+
+  function addBeam(start, end, colour = 0x8ce8ff) {
+    const geometry = new THREE.BufferGeometry().setFromPoints([
+      new THREE.Vector3(start.x, start.y, start.z),
+      new THREE.Vector3(end.x, end.y, end.z)
+    ]);
+    const material = new THREE.LineBasicMaterial({ color: colour, transparent: true, opacity: 0.95 });
+    const line = new THREE.Line(geometry, material);
+    scene.add(line);
+    retainEffect({ object: line, geometry, material, life: 0.18, maxLife: 0.18 });
+  }
+
+  function addExplosion(position, colour = 0xffb36a) {
+    const geometry = new THREE.SphereGeometry(1, 8, 6);
+    const material = new THREE.MeshBasicMaterial({ color: colour, transparent: true, opacity: 0.8 });
+    const mesh = new THREE.Mesh(geometry, material);
+    mesh.position.set(position.x, position.y, position.z);
+    scene.add(mesh);
+    retainEffect({ object: mesh, geometry, material, life: 0.55, maxLife: 0.55, explosion: true });
+  }
+
+  return {
+    sync(world) {
+      const actors = [...world.npcs, ...world.asteroids];
+      const active = new Set(actors.map(actor => actor.id));
+      for (const actor of actors) {
+        let mesh = meshes.get(actor.id);
+        if (!mesh) {
+          mesh = makeActorMesh(actor);
+          meshes.set(actor.id, mesh);
+          scene.add(mesh);
+        }
+        mesh.position.set(actor.position.x, actor.position.y, actor.position.z);
+        if (actor.kind === "npc" && actor.velocity) {
+          const velocity = new THREE.Vector3(actor.velocity.x, actor.velocity.y, actor.velocity.z);
+          if (velocity.lengthSq() > 0.01) mesh.lookAt(mesh.position.clone().sub(velocity));
+          mesh.visible = actor.playerDetection !== "unknown";
+          if (mesh.material?.color) {
+            const colour = actor.playerDetection === "detected" ? 0x7d8790
+              : actor.mining ? 0xd2aa68 : ROLE_COLOURS[actor.role] ?? 0xffffff;
+            mesh.material.color.setHex(colour);
+          }
+        } else if (actor.kind === "asteroid") {
+          mesh.rotation.x += 0.0008;
+          mesh.rotation.y += 0.0012;
+        }
+      }
+      for (const [id, mesh] of meshes) {
+        if (!active.has(id)) {
+          scene.remove(mesh);
+          mesh.material.dispose();
+          meshes.delete(id);
+        }
+      }
+    },
+    beam(start, end, colour) { addBeam(start, end, colour); },
+    explosion(position, colour) { addExplosion(position, colour); },
+    stepEffects(dt) {
+      for (let index = effects.length - 1; index >= 0; index -= 1) {
+        const effect = effects[index];
+        effect.life -= dt;
+        const progress = Math.max(0, effect.life / effect.maxLife);
+        effect.material.opacity = progress * 0.9;
+        if (effect.explosion) effect.object.scale.setScalar((1 - progress) * 38 + 1);
+        if (effect.life <= 0) {
+          scene.remove(effect.object);
+          effect.geometry.dispose();
+          effect.material.dispose();
+          effects.splice(index, 1);
+        }
+      }
+    },
+    dispose() {
+      for (const mesh of meshes.values()) {
+        scene.remove(mesh);
+        mesh.material.dispose();
+      }
+      meshes.clear();
+      for (const effect of effects) {
+        scene.remove(effect.object);
+        effect.geometry.dispose();
+        effect.material.dispose();
+      }
+      effects.length = 0;
+      geometries.asteroid.dispose();
+      geometries.npc.dispose();
+    }
+  };
+}
