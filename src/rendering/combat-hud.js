@@ -41,7 +41,9 @@ export function createCombatHud(host) {
   panel.append(status, target, contacts, shotResult, hint);
   const tracerLayer = element("div", "combat-tracer-layer");
   tracerLayer.setAttribute("aria-hidden", "true");
-  host.append(panel, tracerLayer);
+  const bottomHud = host.querySelector(".flight-bottom-hud");
+  (bottomHud || host).append(panel);
+  host.append(tracerLayer);
 
   return {
     tracer(colour = "#8ce8ff") {

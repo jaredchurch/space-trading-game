@@ -122,6 +122,9 @@ function createNavigationOverlay(host, systemId = "Greenhaven", plannedDestinati
   corrections.append(positionCue, attitudeCue, speedCue, driftCue);
   alignment.append(scope, corrections);
   docking.append(alignment);
+  const bottomHud = makeElement("div", "flight-bottom-hud");
+  bottomHud.setAttribute("aria-label", "Flight status and docking guidance");
+  bottomHud.append(docking);
   const reticle = makeElement("div", "flight-hud-reticle", "＋");
   reticle.setAttribute("aria-hidden", "true");
   const controls = document.querySelector(".flight-controls");
@@ -191,7 +194,7 @@ function createNavigationOverlay(host, systemId = "Greenhaven", plannedDestinati
   fireButton.addEventListener("lostpointercapture", onFirePointerEnd);
   fireButton.addEventListener("contextmenu", event => event.preventDefault());
   controlActions?.append(cameraControls, fireButton, fullscreen);
-  overlay.append(scanner, direction, planned, docking, reticle, controls);
+  overlay.append(scanner, direction, planned, bottomHud, reticle, controls);
   host.append(overlay);
 
   const distance = details.querySelector("small");
