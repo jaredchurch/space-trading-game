@@ -210,7 +210,7 @@ test("NPC starting defence tuning applies to newly spawned ships", () => {
     npcDensity: 100, asteroidDensity: 0, npcStartShield: 45, npcStartHull: 25,
     spawn: { cargo: true, police: false, pirate: false }
   });
-  stepLocalWorld(world, player, 0.1, tuning, 0.1);
+  stepLocalWorld(world, player, 0.1, tuning, 0.1, { playerForward: { x: 0, y: 0, z: -1 } });
   assert.equal(world.npcs.length, 1);
   assert.equal(world.npcs[0].role, "cargo");
   assert.equal(world.npcs[0].defence.shield, 45);
