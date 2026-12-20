@@ -147,3 +147,65 @@
   .flight-bottom-hud .dock-alignment-scope{flex-basis:48px;width:48px;height:48px}
   .flight-view .scanner-panel{bottom:calc(112px + 34vh + 8px)}
 }
+
+
+/* Keep scanner, speed and ship systems together along the bottom of the flight view. */
+.flight-bottom-hud{
+  grid-template-columns:166px 108px minmax(200px,240px);
+  align-items:end;
+}
+.flight-bottom-hud .scanner-panel{
+  position:relative;inset:auto;left:auto;right:auto;top:auto;bottom:auto;
+  width:100%;max-height:100%;padding:8px;
+}
+.flight-bottom-hud .combat-hud{grid-column:3;align-self:stretch}
+.flight-speed-readout{
+  align-self:stretch;display:flex;align-items:center;justify-content:center;
+  min-width:0;padding:10px 6px;background:rgba(4,15,25,.9);
+  border:1px solid rgba(112,190,220,.4);border-radius:5px;
+  color:#9bd7c0;font:700 11px 'DM Mono',monospace;letter-spacing:.04em;
+  white-space:normal;text-align:center;
+}
+.flight-view .scanner-panel{bottom:auto}
+@media(max-width:720px){
+  .flight-bottom-hud{
+    grid-template-columns:112px 76px minmax(154px,1fr);
+    left:8px;right:8px;bottom:112px;gap:5px;max-height:34vh;overflow:visible;
+  }
+  .flight-bottom-hud .scanner-panel{width:100%;padding:6px;gap:4px}
+  .flight-bottom-hud .radar-scope{width:72px;height:72px}
+  .flight-bottom-hud .scanner-title{font-size:7px}
+  .flight-bottom-hud .scanner-panel strong{font-size:7px}
+  .flight-bottom-hud .scanner-panel>span{font-size:6px}
+  .flight-bottom-hud .combat-hud{grid-column:3;padding:6px;font-size:7px;overflow:hidden}
+  .flight-bottom-hud .combat-hud-title{margin-bottom:3px}
+  .flight-bottom-hud .combat-meter{margin:2px 0}
+  .flight-bottom-hud .combat-meter-track{height:3px}
+  .flight-bottom-hud .combat-contact-list{max-height:1.5em;white-space:nowrap;text-overflow:ellipsis}
+  .flight-bottom-hud .combat-hud-hint{margin-top:3px}
+  .flight-speed-readout{font-size:8px;padding:6px 3px;overflow-wrap:anywhere}
+  .flight-view .scanner-panel{bottom:auto}
+}
+
+/* Launch enters app-root fullscreen; expand the actual flight viewport to the display. */
+#app-root:fullscreen:has(#flight-panel:not([hidden])){
+  display:block;width:100vw;height:100vh;min-height:100vh;max-height:100vh;
+  margin:0;padding:0;overflow:hidden;background:#030912;
+}
+#app-root:fullscreen:has(#flight-panel:not([hidden])) .shell{
+  display:flex;flex-direction:column;width:100%;max-width:none;height:100vh;
+  min-height:0;margin:0;padding:0;
+}
+#app-root:fullscreen:has(#flight-panel:not([hidden])) .topbar{display:none}
+#app-root:fullscreen:has(#flight-panel:not([hidden])) main{
+  display:flex;flex:1;flex-direction:column;min-height:0;height:100%;
+}
+#app-root:fullscreen:has(#flight-panel:not([hidden])) .flight-panel{
+  display:flex;flex:1;flex-direction:column;width:100%;height:100%;
+  min-height:0;margin:0;border:0;border-radius:0;
+}
+#app-root:fullscreen:has(#flight-panel:not([hidden])) .flight-heading{display:none}
+#app-root:fullscreen:has(#flight-panel:not([hidden])) .flight-view{
+  flex:1;width:100%;height:auto;min-height:0;max-height:none;
+}
+#app-root:fullscreen:has(#flight-panel:not([hidden])) .flight-view canvas{width:100%;height:100%}
