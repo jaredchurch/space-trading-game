@@ -12,6 +12,7 @@ export function createFlightInput(target = window) {
   let mouseX = 0;
   let mouseY = 0;
   let pointerLocked = false;
+  let pointerFire = false;
 
   const onDown = event => {
     if (KEY_MAP[event.code]) {
@@ -20,7 +21,7 @@ export function createFlightInput(target = window) {
     }
   };
   const onUp = event => pressed.delete(event.code);
-  const onBlur = () => pressed.clear();
+  const onBlur = () => { pressed.clear(); pointerFire = false; };
   const onMouseMove = event => {
     if (!pointerLocked) return;
     mouseX = Math.max(-1, Math.min(1, mouseX + event.movementX * 0.002));
@@ -42,12 +43,13 @@ export function createFlightInput(target = window) {
       const roll = Number(has("ArrowRight") || has("KeyE")) - Number(has("ArrowLeft") || has("KeyQ"));
       const thrust = Number(has("KeyW")) - Number(has("KeyS"));
       const boost = has("ShiftLeft") || has("ShiftRight");
-      const fire = has("KeyF");
+      const fire = has("KeyF") || pointerFire;
       mouseX *= 0.75;
       mouseY *= 0.75;
       return { pitch, yaw, roll, thrust, boost, fire };
     },
-    clear() { pressed.clear(); mouseX = 0; mouseY = 0; },
+    setFire(value) { pointerFire = value === true; },
+    clear() { pressed.clear(); mouseX = 0; mouseY = 0; pointerFire = false; },
     dispose() {
       target.removeEventListener("keydown", onDown);
       target.removeEventListener("keyup", onUp);
