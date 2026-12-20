@@ -89,3 +89,17 @@
   .flight-view .scanner-panel{bottom:145px}
 }
 @media(prefers-reduced-motion:reduce){.flight-view .flight-fire-button[aria-pressed=true]{animation:none}}
+
+
+/* Readable nearby traffic and screen-space weapon tracers. */
+.radar-npc-contact{width:5px;height:5px;border:1px solid rgba(255,255,255,.9);box-shadow:0 0 7px currentColor}
+.radar-npc-contact[data-role=cargo]{background:#79c9a5;color:#79c9a5}
+.radar-npc-contact[data-role=police]{background:#7db7ff;color:#7db7ff}
+.radar-npc-contact[data-role=pirate]{background:#e87969;color:#e87969}
+.combat-tracer-layer{position:absolute;z-index:14;inset:0;overflow:hidden;pointer-events:none}
+.combat-hud-tracer{position:absolute;left:50%;bottom:16%;width:0;height:0;filter:drop-shadow(0 0 5px var(--tracer-colour))}
+.combat-hud-tracer i{position:absolute;bottom:0;display:block;width:2px;height:min(38vh,360px);background:linear-gradient(to top,transparent,var(--tracer-colour) 28%,#fff 52%,var(--tracer-colour));box-shadow:0 0 9px var(--tracer-colour);transform-origin:bottom center;animation:hud-laser-tracer .22s ease-out forwards}
+.combat-hud-tracer-left{rotate:-3.5deg}
+.combat-hud-tracer-right{rotate:3.5deg}
+@keyframes hud-laser-tracer{0%{opacity:0;transform:scaleY(.08)}18%{opacity:1}100%{opacity:0;transform:scaleY(1)}}
+@media(prefers-reduced-motion:reduce){.combat-hud-tracer i{animation-duration:.12s}}

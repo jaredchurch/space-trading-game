@@ -33,11 +33,11 @@ export function createCombatWorldView(scene) {
     const material = new THREE.MeshStandardMaterial({
       color: ROLE_COLOURS[actor.role] ?? 0xffffff,
       emissive: ROLE_COLOURS[actor.role] ?? 0xffffff,
-      emissiveIntensity: actor.role === "pirate" ? 0.16 : 0.08,
+      emissiveIntensity: actor.role === "pirate" ? 0.72 : actor.role === "police" ? 0.55 : 0.42,
       roughness: 0.48, metalness: 0.5
     });
     const mesh = new THREE.Mesh(geometries.npc, material);
-    mesh.scale.set(8, 12, 8);
+    mesh.scale.set(12, 18, 12);
     mesh.userData.actorId = actor.id;
     mesh.userData.kind = actor.kind;
     mesh.userData.role = actor.role;
@@ -79,10 +79,9 @@ export function createCombatWorldView(scene) {
         if (actor.kind === "npc" && actor.velocity) {
           const velocity = new THREE.Vector3(actor.velocity.x, actor.velocity.y, actor.velocity.z);
           if (velocity.lengthSq() > 0.01) mesh.lookAt(mesh.position.clone().sub(velocity));
-          mesh.visible = actor.playerDetection !== "unknown";
+          mesh.visible = true; // Scanner classification is not a cloak: nearby ships remain physically visible.
           if (mesh.material?.color) {
-            const colour = actor.playerDetection === "detected" ? 0x7d8790
-              : actor.mining ? 0xd2aa68 : ROLE_COLOURS[actor.role] ?? 0xffffff;
+            const colour = actor.mining ? 0xd2aa68 : ROLE_COLOURS[actor.role] ?? 0xffffff;
             mesh.material.color.setHex(colour);
           }
         } else if (actor.kind === "asteroid") {

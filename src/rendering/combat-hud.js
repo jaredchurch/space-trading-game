@@ -36,9 +36,19 @@ export function createCombatHud(host) {
   const hint = element("div", "combat-hud-hint", "F OR FIRE BUTTON · HOLD TO SHOOT");
   panel.prepend(title);
   panel.append(status, target, contacts, hint);
-  host.append(panel);
+  const tracerLayer = element("div", "combat-tracer-layer");
+  tracerLayer.setAttribute("aria-hidden", "true");
+  host.append(panel, tracerLayer);
 
   return {
+    tracer(colour = "#8ce8ff") {
+      while (tracerLayer.children.length >= 8) tracerLayer.firstElementChild?.remove();
+      const shot = element("div", "combat-hud-tracer");
+      shot.style.setProperty("--tracer-colour", colour);
+      shot.append(element("i", "combat-hud-tracer-left"), element("i", "combat-hud-tracer-right"));
+      shot.addEventListener("animationend", () => shot.remove(), { once: true });
+      tracerLayer.append(shot);
+    },
     update(defence, weapon, criminality, actors, acquiredTarget, firing = false) {
       panel.dataset.firing = String(firing);
       hint.textContent = firing ? "WEAPONS FIRING · RELEASE TO STOP" : "F OR FIRE BUTTON · HOLD TO SHOOT";
@@ -62,6 +72,6 @@ export function createCombatHud(host) {
         ? `CONTACTS · ${visible.slice(0, 5).map(actor => actor.playerDetection === "detected" ? "UNKNOWN CONTACT" : `${actor.mining ? "MINING CARGO" : actor.role.toUpperCase()} ${actor.playerDetection.toUpperCase()}`).join(" · ")}`
         : "SCANNER: NO CONTACTS";
     },
-    dispose() { panel.remove(); }
+    dispose() { panel.remove(); tracerLayer.replaceChildren(); tracerLayer.remove(); }
   };
 }

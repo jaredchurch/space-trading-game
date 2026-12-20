@@ -51,6 +51,7 @@ function createNavigationOverlay(host, systemId = "Greenhaven", plannedDestinati
   const contact = makeElement("i", "radar-contact");
   contact.id = "scanner-contact";
   radar.append(contact);
+  const npcMarkers = new Map();
   const contactName = makeElement("strong", "", `${systemId.toUpperCase()} STATION`);
   contactName.id = "scanner-contact-name";
   const bearing = makeElement("span", "", "BEARING 0° · RANGE 2,800 u");
@@ -161,10 +162,26 @@ function createNavigationOverlay(host, systemId = "Greenhaven", plannedDestinati
   const distance = details.querySelector("small");
   distance.id = "station-distance";
   return {
-    update(navigation, guidance, dockingState, dockingComputer) {
+    update(navigation, guidance, dockingState, dockingComputer, npcs = [], playerPosition = null, playerOrientation = null) {
       contact.style.left = `${50 + navigation.radarX * 37}%`;
       // Radar top is forward (-Z); a target ahead belongs at the top.
       contact.style.top = `${50 - navigation.radarY * 37}%`;
+      const activeNpcIds = new Set();
+      const inverseOrientation = playerOrientation ? playerOrientation.clone().invert() : null;
+      for (const npc of npcs) {
+        if (!npc?.position || !playerPosition || !inverseOrientation) continue;
+        const relative = new THREE.Vector3(npc.position.x - playerPosition.x, npc.position.y - playerPosition.y, npc.position.z - playerPosition.z);
+        const range = relative.length();
+        if (range > 4200) continue;
+        relative.applyQuaternion(inverseOrientation);
+        let marker = npcMarkers.get(npc.id);
+        if (!marker) { marker = makeElement("i", "radar-contact radar-npc-contact"); marker.dataset.role = npc.role; radar.append(marker); npcMarkers.set(npc.id, marker); }
+        activeNpcIds.add(npc.id);
+        marker.style.left = `${50 + THREE.MathUtils.clamp(relative.x / 4200, -1, 1) * 44}%`;
+        marker.style.top = `${50 + THREE.MathUtils.clamp(relative.z / 4200, -1, 1) * 44}%`;
+        marker.title = `${npc.role.toUpperCase()} · ${Math.round(range)} u`;
+      }
+      for (const [id, marker] of npcMarkers) if (!activeNpcIds.has(id)) { marker.remove(); npcMarkers.delete(id); }
       bearing.textContent =
         `BEARING ${navigation.bearingDegrees}° · RANGE ${navigation.distance.toLocaleString()} u`;
       distance.textContent = `${navigation.distance.toLocaleString()} u`;
@@ -307,7 +324,8 @@ export function startFlight({ systemId = "Greenhaven", plannedDestinationId = nu
       stationPosition,
       tradeRouteEnd,
       nearTradeRoute: distanceToSegment(state.position, stationPosition, tradeRouteEnd) < 1400,
-      nearAsteroidField: state.position.distanceTo(asteroidFieldCentre) < 3200
+      nearAsteroidField: state.position.distanceTo(asteroidFieldCentre) < 3200,
+      playerForward: new THREE.Vector3(0, 0, -1).applyQuaternion(state.orientation)
     });
     for (const event of npcEvents) {
       const target = event.targetId === "player" ? playerActor : world.npcs.find(actor => actor.id === event.targetId);
@@ -351,6 +369,7 @@ export function startFlight({ systemId = "Greenhaven", plannedDestinationId = nu
         ? outcome.target.position
         : { x: origin.x + direction.x * weapon.range, y: origin.y + direction.y * weapon.range, z: origin.z + direction.z * weapon.range };
       combatView.beam(origin, end, outcome.target?.role === "pirate" ? 0xff8874 : 0x8ce8ff);
+      combatHud.tracer(outcome.target?.role === "pirate" ? "#ff8874" : "#8ce8ff");
       if (outcome.hit?.destroyed) combatView.explosion(outcome.target.position, outcome.target.kind === "asteroid" ? 0xffc978 : 0xff9c72);
     }
 
@@ -395,7 +414,7 @@ export function startFlight({ systemId = "Greenhaven", plannedDestinationId = nu
     view.camera.quaternion.copy(state.orientation).multiply(cameraViewRotations[cameraView]);
     const navigation = getStationNavigation(state.position, state.orientation, view.station.position);
     const guidance = getDockingGuidance(state, view.station);
-    navigationHud.update(navigation, guidance, dockingState, dockingComputer);
+    navigationHud.update(navigation, guidance, dockingState, dockingComputer, world.npcs, state.position, state.orientation);
     computerButton.hidden = !dockingComputer.equipped;
     computerButton.textContent = dockingComputer.engaged ? "DISENGAGE DOCKING COMPUTER" : "ENGAGE DOCKING COMPUTER";
     computerButton.disabled = !dockingComputer.engaged && (guidance.distance > 600 || guidance.planeDistance <= 0 || dockingState.status === "docked");

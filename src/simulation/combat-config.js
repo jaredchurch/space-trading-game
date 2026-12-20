@@ -5,7 +5,7 @@ export const COMBAT_DEFAULTS = Object.freeze({
   shieldRechargeRate: 5,
   weapon: Object.freeze({ shotsPerSecond: 4, heatPerShot: 13, coolingPerSecond: 18, maxHeat: 100, rearmHeat: 55, damage: 18, range: 1800 }),
   scanner: Object.freeze({ playerRange: 4200, civilianRange: 1800, policeRange: 3200, miningRange: 5200 }),
-  world: Object.freeze({ maxNpcs: 20, maxAsteroids: 28, activeRange: 4800, spawnInterval: 2.5 })
+  world: Object.freeze({ maxNpcs: 24, maxAsteroids: 28, activeRange: 4800, spawnInterval: 2.0 })
 });
 
 const clamp = (value, min, max, fallback) => {
@@ -19,7 +19,7 @@ export function createCombatTuning(overrides = {}) {
   const weapon = source.weapon && typeof source.weapon === "object" ? source.weapon : {};
   const toggles = source.spawn && typeof source.spawn === "object" ? source.spawn : {};
   return Object.freeze({
-    npcDensity: clamp(source.npcDensity, 0, 100, 45),
+    npcDensity: clamp(source.npcDensity, 0, 100, 65),
     asteroidDensity: clamp(source.asteroidDensity, 0, 100, 40),
     playerStartShield: clamp(source.playerStartShield, 0, 100, 100),
     playerStartHull: clamp(source.playerStartHull, 0, 100, 100),

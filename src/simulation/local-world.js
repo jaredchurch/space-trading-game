@@ -12,6 +12,35 @@ const randomVector = (random, radius) => {
   return { x: Math.cos(angle) * ring * radius, y: z * radius, z: Math.sin(angle) * ring * radius };
 };
 
+function randomForwardOffset(random, forward) {
+  if (!finiteVector(forward)) return randomVector(random, 1100);
+  const magnitude = Math.hypot(forward.x, forward.y, forward.z) || 1;
+  const f = { x: forward.x / magnitude, y: forward.y / magnitude, z: forward.z / magnitude };
+  const referenceUp = Math.abs(f.y) > 0.92 ? { x: 0, y: 0, z: 1 } : { x: 0, y: 1, z: 0 };
+  let right = {
+    x: f.y * referenceUp.z - f.z * referenceUp.y,
+    y: f.z * referenceUp.x - f.x * referenceUp.z,
+    z: f.x * referenceUp.y - f.y * referenceUp.x
+  };
+  const rightLength = Math.hypot(right.x, right.y, right.z) || 1;
+  right = { x: right.x / rightLength, y: right.y / rightLength, z: right.z / rightLength };
+  const up = {
+    x: right.y * f.z - right.z * f.y,
+    y: right.z * f.x - right.x * f.z,
+    z: right.x * f.y - right.y * f.x
+  };
+  const angle = 0.18 + random() * 0.48;
+  const azimuth = random() * Math.PI * 2;
+  const distanceFromPlayer = 650 + random() * 1000;
+  const forwardScale = Math.cos(angle) * distanceFromPlayer;
+  const sideScale = Math.sin(angle) * distanceFromPlayer;
+  return {
+    x: f.x * forwardScale + (right.x * Math.cos(azimuth) + up.x * Math.sin(azimuth)) * sideScale,
+    y: f.y * forwardScale + (right.y * Math.cos(azimuth) + up.y * Math.sin(azimuth)) * sideScale,
+    z: f.z * forwardScale + (right.z * Math.cos(azimuth) + up.z * Math.sin(azimuth)) * sideScale
+  };
+}
+
 export function createLocalWorld(seed = null) {
   // Seeded randomness is for repeatable tests only; it is not a security control.
   let random = Math.random;
@@ -76,7 +105,7 @@ export function stepLocalWorld(world, player, dt, tuningInput = {}, now = null, 
           selection -= weight;
           if (selection <= 0) { role = candidate; break; }
         }
-        const offset = randomVector(random, 1500 + random() * 1800);
+        const offset = randomForwardOffset(random, env.playerForward);
         const mining = role === "cargo" && random() < (nearAsteroidField ? 0.7 : 0.12);
         const baseSpeed = role === "pirate" ? 85 : role === "police" ? 78 : mining ? 55 : 62;
         const maxSpeed = baseSpeed * (0.75 + random() * 0.5);

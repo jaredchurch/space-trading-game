@@ -99,6 +99,8 @@ try {
     await page.mouse.down();
     await page.waitForFunction(() => document.querySelector('.combat-meter[data-meter="weapon heat"] strong')?.textContent !== "0%");
     assert.notEqual(await heatValue.textContent(), "0%", "Holding the on-screen fire control must fire the laser and generate weapon heat");
+    await page.waitForFunction(() => document.querySelectorAll(".combat-hud-tracer").length > 0, undefined, { timeout: 1000 });
+    assert.ok(await page.locator(".combat-hud-tracer i").count() >= 2, "Each laser shot must create paired screen-space HUD tracers");
     await page.waitForTimeout(350);
     assert.equal(await fireControl.getAttribute("aria-pressed"), "true", "Holding the fire control must engage weapons");
     assert.equal(await page.locator(".combat-hud").getAttribute("data-firing"), "true", "Combat HUD must clearly indicate active firing");
@@ -107,7 +109,7 @@ try {
     if (isTest) {
       await page.waitForFunction(() => {
         const text = document.querySelector(".combat-contact-list")?.textContent ?? "";
-        return text && !text.includes("NO CONTACTS");
+        return text && !text.includes("NO CONTACTS") && document.querySelectorAll(".radar-npc-contact").length > 0;
       }, undefined, { timeout: 3000 });
     }
     assert.equal(await page.locator("#game-grid").isHidden(), true, "Station services must be hidden in flight");
