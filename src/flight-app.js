@@ -32,7 +32,7 @@ function makeElement(tag, className, text) {
   return node;
 }
 
-function createNavigationOverlay(host, systemId = "Greenhaven", plannedDestinationId = null) {
+function createNavigationOverlay(host, systemId = "Greenhaven", plannedDestinationId = null, onCameraSelect = () => {}, onFireChange = () => {}) {
   const overlay = makeElement("div", "flight-hud");
   const scanner = makeElement("section", "scanner-panel");
   scanner.setAttribute("aria-label", "System scanner");
@@ -110,7 +110,51 @@ function createNavigationOverlay(host, systemId = "Greenhaven", plannedDestinati
     fullscreen.setAttribute("aria-pressed", String(active));
   };
   document.addEventListener("fullscreenchange", updateFullscreenLabel);
-  controlActions?.append(fullscreen);
+  const cameraControls = makeElement("div", "flight-camera-controls");
+  cameraControls.setAttribute("role", "group");
+  cameraControls.setAttribute("aria-label", "Flight camera view");
+  const cameraOptions = [
+    ["forward", "1 FWD", "Forward view"],
+    ["backward", "2 BACK", "Backward view"],
+    ["left", "3 LEFT", "Left view"],
+    ["right", "4 RIGHT", "Right view"]
+  ];
+  const cameraButtons = new Map();
+  for (const [mode, label, accessibleName] of cameraOptions) {
+    const button = makeElement("button", "flight-camera-select", label);
+    button.type = "button";
+    button.dataset.view = mode;
+    button.setAttribute("aria-label", accessibleName);
+    button.setAttribute("aria-pressed", String(mode === "forward"));
+    button.addEventListener("click", () => {
+      onCameraSelect(mode);
+      for (const [key, item] of cameraButtons) item.setAttribute("aria-pressed", String(key === mode));
+    });
+    cameraButtons.set(mode, button);
+    cameraControls.append(button);
+  }
+  const fireButton = makeElement("button", "flight-fire-button", "FIRE · HOLD");
+  fireButton.type = "button";
+  fireButton.setAttribute("aria-label", "Hold to fire weapons");
+  fireButton.setAttribute("aria-pressed", "false");
+  const setFiring = active => {
+    onFireChange(active);
+    fireButton.setAttribute("aria-pressed", String(active));
+    fireButton.textContent = active ? "FIRING · RELEASE" : "FIRE · HOLD";
+  };
+  const onFirePointerDown = event => {
+    if (event.button !== 0) return;
+    event.preventDefault();
+    fireButton.setPointerCapture?.(event.pointerId);
+    setFiring(true);
+  };
+  const onFirePointerEnd = () => setFiring(false);
+  fireButton.addEventListener("pointerdown", onFirePointerDown);
+  fireButton.addEventListener("pointerup", onFirePointerEnd);
+  fireButton.addEventListener("pointercancel", onFirePointerEnd);
+  fireButton.addEventListener("lostpointercapture", onFirePointerEnd);
+  fireButton.addEventListener("contextmenu", event => event.preventDefault());
+  controlActions?.append(cameraControls, fireButton, fullscreen);
   overlay.append(scanner, direction, planned, docking, reticle, controls);
   host.append(overlay);
 
@@ -162,6 +206,9 @@ function createNavigationOverlay(host, systemId = "Greenhaven", plannedDestinati
       overlay.dataset.docked = String(dockingState.status === "docked");
     },
     addControl(control) { controlActions?.append(control); },
+    setCameraView(mode) {
+      for (const [key, button] of cameraButtons) button.setAttribute("aria-pressed", String(key === mode));
+    },
     setPlannedDestination(name) {
       planned.textContent = `PLANNED JUMP: ${name ? name.toUpperCase() : "NONE"}`;
     },
@@ -174,6 +221,11 @@ function createNavigationOverlay(host, systemId = "Greenhaven", plannedDestinati
         document.exitFullscreen().catch(() => {});
       }
       document.removeEventListener("fullscreenchange", updateFullscreenLabel);
+      setFiring(false);
+      fireButton.removeEventListener("pointerdown", onFirePointerDown);
+      fireButton.removeEventListener("pointerup", onFirePointerEnd);
+      fireButton.removeEventListener("pointercancel", onFirePointerEnd);
+      fireButton.removeEventListener("lostpointercapture", onFirePointerEnd);
       fullscreen.remove();
       overlay.remove();
       if (controls) document.querySelector("#flight-panel")?.append(controls);
@@ -190,6 +242,14 @@ export function startFlight({ systemId = "Greenhaven", plannedDestinationId = nu
   const input = createFlightInput(window);
   const view = createFlightScene(host, systemId);
   view.ship.visible = false;
+  const cameraViewRotations = Object.freeze({
+    forward: new THREE.Quaternion(),
+    backward: new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), Math.PI),
+    left: new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), -Math.PI / 2),
+    right: new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), Math.PI / 2)
+  });
+  const cameraKeys = Object.freeze({ Digit1: "forward", Digit2: "backward", Digit3: "left", Digit4: "right" });
+  let cameraView = "forward";
   let combatTuning = createCombatTuning(testMode ? tuningInput : {});
   const playerDefence = createShipDefence({
     shield: testMode ? COMBAT_DEFAULTS.maxShield * combatTuning.playerStartShield / 100 : shipShields,
@@ -210,10 +270,15 @@ export function startFlight({ systemId = "Greenhaven", plannedDestinationId = nu
   let destructionNotified = false;
   const launchFrame = getDockingGuidance(state, view.station);
   state.position.copy(launchFrame.portPosition).addScaledVector(launchFrame.outward, DOCKING_PORT.safeRecoveryDistance);
-  state.orientation.copy(launchFrame.portOrientation);
+  const awayFromStation = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), Math.PI);
+  state.orientation.copy(launchFrame.portOrientation).multiply(awayFromStation);
   state.velocity.copy(launchFrame.portVelocity);
   onFlightReady(state);
-  const navigationHud = createNavigationOverlay(host, systemId, plannedDestinationId);
+  const navigationHud = createNavigationOverlay(
+    host, systemId, plannedDestinationId,
+    mode => { cameraView = mode; },
+    active => input.setFire(active)
+  );
   const dockingState = createDockingState({ tolerancePercent: dockingTolerancePercent });
   const dockingComputer = createDockingComputerState({ equipped: dockingComputerEquipped, failureProbability: dockingComputerFailureProbability });
 
@@ -296,7 +361,7 @@ export function startFlight({ systemId = "Greenhaven", plannedDestinationId = nu
     });
     combatView.sync(world);
     combatView.stepEffects(dt);
-    combatHud.update(playerDefence, weapon, criminality, visibleActors, acquiredTarget);
+    combatHud.update(playerDefence, weapon, criminality, visibleActors, acquiredTarget, shot.fired);
     if (playerDefence.destroyed && !destructionNotified) {
       destructionNotified = true;
       loop.stop();
@@ -327,7 +392,7 @@ export function startFlight({ systemId = "Greenhaven", plannedDestinationId = nu
     view.ship.position.copy(state.position);
     view.ship.quaternion.copy(state.orientation);
     view.camera.position.copy(state.position);
-    view.camera.quaternion.copy(state.orientation);
+    view.camera.quaternion.copy(state.orientation).multiply(cameraViewRotations[cameraView]);
     const navigation = getStationNavigation(state.position, state.orientation, view.station.position);
     const guidance = getDockingGuidance(state, view.station);
     navigationHud.update(navigation, guidance, dockingState, dockingComputer);
@@ -380,6 +445,7 @@ export function startFlight({ systemId = "Greenhaven", plannedDestinationId = nu
       event.preventDefault();
       const frame = getDockingGuidance(state, view.station);
       state.position.copy(frame.portPosition).addScaledVector(frame.outward, DOCKING_PORT.safeRecoveryDistance);
+      state.orientation.copy(frame.portOrientation).multiply(awayFromStation);
       state.velocity.copy(frame.portVelocity);
       state.angularVelocity.set(0, 0, 0);
       dockingState.status = "approach";
@@ -391,6 +457,11 @@ export function startFlight({ systemId = "Greenhaven", plannedDestinationId = nu
       event.preventDefault();
       if (dockingComputer.engaged) disengageDockingComputer(dockingComputer);
       else { const result = engageDockingComputer(dockingComputer, state, view.station, dockingState); if (!result.ok) notifyDockingError(result.error); }
+    }
+    if (cameraKeys[event.code]) {
+      event.preventDefault();
+      cameraView = cameraKeys[event.code];
+      navigationHud.setCameraView(cameraView);
     }
     if (event.code === "KeyX" && !event.repeat) {
       event.preventDefault();
