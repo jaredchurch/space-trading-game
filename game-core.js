@@ -66,7 +66,7 @@ export function addStationCheckpoint(state, location = state?.location) {
   if (!state || typeof state !== "object" || Array.isArray(state) || !Object.hasOwn(SYSTEMS, location)) return state;
   const base = { ...state, location };
   const history = Array.isArray(state.stationCheckpoints)
-    ? state.stationCheckpoints.filter(validCheckpoint).slice(-3) : [];
+    ? state.stationCheckpoints.filter(validCheckpoint).slice(-3).map(checkpointSnapshot) : [];
   const snapshot = checkpointSnapshot(base);
   if (history.length && history[history.length - 1].location === location) history[history.length - 1] = snapshot;
   else history.push(snapshot);
