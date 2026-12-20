@@ -11,7 +11,7 @@ export function selectNpcRole(random, profile, { nearStation = false, nearTradeR
   const weights = [
     ["cargo", Number.isFinite(source.cargo) ? Math.max(0, source.cargo) : 94],
     ["police", Number.isFinite(source.police) ? Math.max(0, source.police) * (nearStation || nearTradeRoute ? 1.35 : 0.65) : 5],
-    ["pirate", Number.isFinite(source.pirate) ? Math.max(0, source.pirate) * (nearTradeRoute || nearAsteroidField ? 1.5 : nearStation ? 0.25 : 0.1) : 1]
+    ["pirate", Number.isFinite(source.pirate) ? Math.max(0, source.pirate) * (nearTradeRoute || nearAsteroidField ? 1.5 : nearStation ? 0.05 : 0.1) : 1]
   ];
   const total = weights.reduce((sum, [, weight]) => sum + weight, 0);
   if (total <= 0) return "cargo";
