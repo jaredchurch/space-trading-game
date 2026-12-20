@@ -168,7 +168,9 @@ function createNavigationOverlay(host, systemId = "Greenhaven", plannedDestinati
       direction.querySelector("strong").textContent = `${name.toUpperCase()} STATION`;
     },
     dispose() {
-      if (document.fullscreenElement === host) document.exitFullscreen?.().catch?.(() => {});
+      if (document.fullscreenElement === host && document.exitFullscreen) {
+        document.exitFullscreen().catch(() => {});
+      }
       document.removeEventListener("fullscreenchange", updateFullscreenLabel);
       fullscreen.remove();
       overlay.remove();
