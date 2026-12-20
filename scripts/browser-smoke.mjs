@@ -128,8 +128,19 @@ try {
     }
     assert.equal(await page.locator("#game-grid").isHidden(), true, "Full-screen changes must not alter flight mode");
     assert.equal(await page.locator(".docking-panel").count(), 1);
+    assert.equal(await page.locator(".docking-panel").isVisible(), true, "Docking guidance should be visible near the station");
     assert.match(await page.locator("#dock-status").textContent(), /PORT/);
     assert.equal(await page.locator("#scanner-contact-name").textContent(), "GREENHAVEN STATION");
+    if (isTest) {
+      await page.keyboard.down("Shift");
+      await page.keyboard.down("s");
+      await page.waitForTimeout(7000);
+      await page.keyboard.up("s");
+      await page.keyboard.up("Shift");
+      await page.waitForFunction(() => document.querySelector(".docking-panel")?.hidden === true, undefined, { timeout: 2500 });
+      assert.equal(await page.locator(".station-direction").isVisible(), true, "Station direction remains available beyond docking-guidance range");
+      assert.equal(await canvas.isVisible(), true, "Flying beyond docking-guidance range must not stop flight");
+    }
     assert.equal(await page.locator(".flight-destination").textContent(), "PLANNED JUMP: IRONFALL");
     if (isTest) {
       const cameraButton = page.locator("#flight-camera");
