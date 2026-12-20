@@ -4,7 +4,14 @@ import { calculatePlayerAvoidance, createNpc, stepNpc, PLAYER_COLLISION_RADIUS }
 
 const vectorLength = value => Math.hypot(value.x, value.y, value.z);
 
-test("uses a documented player collision envelope when the flight state has no hull radius", () => {\n  assert.equal(PLAYER_COLLISION_RADIUS, 28);\n  const npc = createNpc({ id: "radius", position: { x: -200, y: 0, z: 0 }, velocity: { x: 50, y: 0, z: 0 } });\n  const result = calculatePlayerAvoidance(npc, { x: 200, y: 0, z: 0 }, { x: -50, y: 0, z: 0 });\n  assert.equal(result.safeDistance, npc.collisionRadius + PLAYER_COLLISION_RADIUS + 36);\n});\n\ntest("predicts and evades a head-on collision before contact", () => {
+test("uses a documented player collision envelope when the flight state has no hull radius", () => {
+  assert.equal(PLAYER_COLLISION_RADIUS, 28);
+  const npc = createNpc({ id: "radius", position: { x: -200, y: 0, z: 0 }, velocity: { x: 50, y: 0, z: 0 } });
+  const result = calculatePlayerAvoidance(npc, { x: 200, y: 0, z: 0 }, { x: -50, y: 0, z: 0 });
+  assert.equal(result.safeDistance, npc.collisionRadius + PLAYER_COLLISION_RADIUS + 36);
+});
+
+test("predicts and evades a head-on collision before contact", () => {
   const npc = createNpc({ id: "head-on", role: "cargo", position: { x: -200, y: 0, z: 0 }, velocity: { x: 50, y: 0, z: 0 } });
   const result = calculatePlayerAvoidance(npc, { x: 200, y: 0, z: 0 }, { x: -50, y: 0, z: 0 });
   assert.equal(result.active, true);
