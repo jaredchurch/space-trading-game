@@ -11,6 +11,7 @@ import { createShipDefence, applyShipDamage, rechargeShields } from "./simulatio
 import { createWeaponState, stepWeapon } from "./simulation/weapon-model.js";
 import { createCriminality, decayCriminality } from "./simulation/criminality-model.js";
 import { createLocalWorld, stepLocalWorld } from "./simulation/local-world.js";
+import { SYSTEM_TRAFFIC_PROFILES } from "./simulation/traffic-profile.js";
 import { asteroidImpactDamage } from "./simulation/asteroid-model.js";
 import { findForwardTarget } from "./simulation/combat-targeting.js";
 import { resolvePlayerShot, applyNpcAttack } from "./gameplay/combat-service.js";
@@ -366,6 +367,7 @@ export function startFlight({ systemId = "Greenhaven", plannedDestinationId = nu
       tradeRouteEnd,
       nearTradeRoute: distanceToSegment(state.position, stationPosition, tradeRouteEnd) < 1400,
       nearAsteroidField: state.position.distanceTo(asteroidFieldCentre) < 3200,
+      trafficProfile: SYSTEM_TRAFFIC_PROFILES[systemId] ?? SYSTEM_TRAFFIC_PROFILES.Greenhaven,
       playerForward: new THREE.Vector3(0, 0, -1).applyQuaternion(state.orientation)
     });
     for (const event of npcEvents) {

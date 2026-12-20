@@ -39,7 +39,7 @@ Shield and hull condition persist across station visits. If shields are below ma
 
 The local world retains a small boundary margin for actors leaving scanner range, but active actor counts remain hard-capped. Production encounter randomness is non-deterministic. Test mode uses repeatable seeds to make tuning reproducible; seeded randomness is not a security control.
 
-Cargo and police traffic are weighted towards stations and the trade corridor. Pirates are weighted towards trade routes and asteroid fields. Mining ships are cargo-role variants (base speed 55 u/s) and are more common near asteroid fields. Role speeds vary by ±25% per ship.
+Traffic is system-governed rather than uniformly random. Greenhaven uses a 94% cargo / 5% police / 1% pirate baseline; Ironfall uses 90% cargo / 7% police / 3% pirate. Station and trade-route proximity modestly increases police presence. Pirates remain uncommon in governed systems and are weighted towards trade routes and asteroid fields, not routine station traffic. Future poorly governed systems can define a more criminal population profile without changing NPC behaviour code. Mining ships are cargo-role variants (base speed 55 u/s) and are more common near asteroid fields. Role speeds vary by ±25% per ship.
 
 ## NPC behaviour
 
@@ -51,7 +51,7 @@ Cargo and police traffic are weighted towards stations and the trade corridor. P
 | Attack range | — | 900 u | 900 u |
 
 - Cargo ships flee from nearby pirates. Individual ships vary around their role speed, so a faster cargo ship can escape while a slower one may be caught.
-- Pirates pursue cargo ships and may attack the player when no cargo target is nearby.
+- Cargo ships are the normal civilian traffic: they follow routes, do not initiate combat, and evade the player or nearby pirates rather than behaving as hostile targets.\n- Pirates are a small minority in governed systems; they pursue cargo ships and may attack the player when no cargo target is nearby.\n- Police presence and pirate frequency are driven by each system traffic profile; a lawful player is not a police target.
 - Police pursue a locally detected player once criminality reaches 30, otherwise they may engage nearby pirates.
 - Non-police NPCs attempt to flee when hull falls below 30%, or when shields fall below 15% while hull is below 50%.
 - NPC shields recharge using the same delay and rate as the player. NPC lasers use the shared weapon heat, cadence and overheat model.

@@ -2,6 +2,7 @@ import { COMBAT_DEFAULTS, createCombatTuning } from "./combat-config.js";
 import { createAsteroid, stepAsteroid } from "./asteroid-model.js";
 import { createNpc, stepNpc, PLAYER_COLLISION_RADIUS } from "./npc-model.js";
 import { rechargeShields } from "./ship-defence.js";
+import { selectNpcRole } from "./traffic-profile.js";
 
 export const NPC_VISUAL_RANGE = 1800;
 export const NPC_SCANNER_RANGE = COMBAT_DEFAULTS.scanner.playerRange;
@@ -96,19 +97,14 @@ export function stepLocalWorld(world, player, dt, tuningInput = {}, now = null, 
     const actorCount = world.npcs.length;
     const chance = tuning.npcDensity / 100;
     if (actorCount < COMBAT_DEFAULTS.world.maxNpcs && random() < chance) {
-      const roleWeights = [
-        ["cargo", nearStation || nearTradeRoute ? 4 : 2],
-        ["police", nearStation || nearTradeRoute ? 3 : 0.8],
-        ["pirate", nearTradeRoute || nearAsteroidField ? 2.5 : 1]
-      ].filter(([role]) => tuning.spawn[role]);
-      const totalWeight = roleWeights.reduce((sum, [, weight]) => sum + weight, 0);
-      if (roleWeights.length) {
-        let selection = random() * totalWeight;
-        let role = roleWeights[0][0];
-        for (const [candidate, weight] of roleWeights) {
-          selection -= weight;
-          if (selection <= 0) { role = candidate; break; }
-        }
+      const profile = env.trafficProfile ?? { cargo: 94, police: 5, pirate: 1 };
+      const eligibleProfile = {
+        cargo: tuning.spawn.cargo ? profile.cargo : 0,
+        police: tuning.spawn.police ? profile.police : 0,
+        pirate: tuning.spawn.pirate ? profile.pirate : 0
+      };
+      const role = selectNpcRole(random, eligibleProfile, { nearStation, nearTradeRoute, nearAsteroidField });
+      if (tuning.spawn[role]) {
         const offset = randomForwardOffset(random, env.playerForward);
         const mining = role === "cargo" && random() < (nearAsteroidField ? 0.7 : 0.12);
         const baseSpeed = role === "pirate" ? 85 : role === "police" ? 78 : mining ? 55 : 62;
