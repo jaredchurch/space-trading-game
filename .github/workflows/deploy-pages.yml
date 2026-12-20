@@ -11,9 +11,6 @@ on:
         description: "Open same-repository PR number to publish its test build (leave blank for main)"
         required: false
         type: string
-  workflow_run:
-    workflows: ["Flight foundation CI"]
-    types: [completed]
 
 permissions:
   contents: read
