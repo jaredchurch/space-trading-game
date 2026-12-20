@@ -118,7 +118,7 @@ try {
       const target = document.elementFromPoint(x, y);
       return { tag: target?.tagName, id: target?.id, className: String(target?.className ?? ""), pointerEvents: target ? getComputedStyle(target).pointerEvents : "none" };
     }, { x: fireBox.x + fireBox.width / 2, y: fireBox.y + fireBox.height / 2 });
-    assert.ok(fireHitTarget.className.includes("flight-fire-button"), `Fire button is obscured at its centre: ${JSON.stringify(fireHitTarget)}`);
+    assert.ok(fireHitTarget.className.includes("flight-fire-button"), `Fire button is obscured at its centre: ${JSON.stringify({ fireBox, viewport: await page.evaluate(() => ({ width: innerWidth, height: innerHeight })), fireHitTarget })}`);
     await page.mouse.down();
     await page.waitForFunction(() => document.querySelector(".flight-fire-button")?.getAttribute("aria-pressed") === "true", undefined, { timeout: 1200 });
     await page.waitForFunction(() => document.querySelector('.combat-meter[data-meter="weapon heat"] strong')?.textContent !== "0%", undefined, { timeout: 1200 });
