@@ -89,6 +89,8 @@ try {
     await page.waitForFunction(() => !document.querySelector("#flight-panel")?.hidden);
     assert.equal(await page.locator(".combat-hud").count(), 1, "Combat HUD must be present in flight");
     const heatValue = page.locator('.combat-meter[data-meter="weapon heat"] strong');
+    const fireControl = page.locator(".flight-fire-button");
+    assert.equal(await fireControl.isVisible(), true, "A prominent on-screen fire control must be visible");
     await page.keyboard.down("f");
     await page.waitForTimeout(350);
     await page.keyboard.up("f");
@@ -119,8 +121,6 @@ try {
     assert.equal(await page.locator('.flight-camera-select[data-view="backward"]').getAttribute("aria-pressed"), "true");
     await page.keyboard.press("3");
     assert.equal(await page.locator('.flight-camera-select[data-view="left"]').getAttribute("aria-pressed"), "true");
-    const fireControl = page.locator(".flight-fire-button");
-    assert.equal(await fireControl.isVisible(), true, "A prominent on-screen fire control must be visible");
     assert.equal(await page.locator(".flight-view .flight-controls").count(), 1, "All flight controls must be inside the flight viewport");
     await page.locator(".flight-fullscreen-button").click();
     await page.waitForFunction(() => document.fullscreenElement?.id === "flight-view", undefined, { timeout: 1200 }).catch(() => {});
