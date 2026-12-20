@@ -361,7 +361,7 @@ export function startFlight({ systemId = "Greenhaven", plannedDestinationId = nu
     });
     combatView.sync(world);
     combatView.stepEffects(dt);
-    combatHud.update(playerDefence, weapon, criminality, visibleActors, acquiredTarget, shot.fired);
+    combatHud.update(playerDefence, weapon, criminality, visibleActors, acquiredTarget, Boolean(controls.fire));
     if (playerDefence.destroyed && !destructionNotified) {
       destructionNotified = true;
       loop.stop();
