@@ -326,7 +326,6 @@ export function startFlight({ systemId = "Greenhaven", plannedDestinationId = nu
   const hitSound = createHitSound();
   const world = createLocalWorld(testMode ? (systemId === "Ironfall" ? 1338 : 1337) : null);
   const combatView = createCombatWorldView(view.scene);
-  const combatHud = createCombatHud(host);
   const playerActor = { id: "player", kind: "player", position: state.position, defence: playerDefence, criminality: criminality.value };
   const collisionCooldowns = new Map();
   let destructionNotified = false;
@@ -341,6 +340,8 @@ export function startFlight({ systemId = "Greenhaven", plannedDestinationId = nu
     mode => { cameraView = mode; },
     active => { input.setFire(active); if (active) hitSound.activate(); }
   );
+  // Build ship systems after the bottom HUD exists so the panel is mounted inside it.
+  const combatHud = createCombatHud(host);
   const dockingState = createDockingState({ tolerancePercent: dockingTolerancePercent });
   const dockingComputer = createDockingComputerState({ equipped: dockingComputerEquipped, failureProbability: dockingComputerFailureProbability });
 
