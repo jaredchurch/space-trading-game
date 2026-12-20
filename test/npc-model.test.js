@@ -61,7 +61,7 @@ test("pirates continue engaging at range while steering away from collision", ()
 });
 
 test("police retain their wanted-player engagement state while avoiding collision", () => {
-  const npc = createNpc({ id: "police-engage", role: "police", position: { x: -500, y: 0, z: 0 }, velocity: { x: 50, y: 0, z: 0 } });
+  const npc = createNpc({ id: "police-engage", role: "police", position: { x: -300, y: 0, z: 0 }, velocity: { x: 50, y: 0, z: 0 } });
   npc.detection = "identified";
   stepNpc(npc, 0.1, { playerPosition: { x: 0, y: 0, z: 0 }, playerVelocity: { x: 0, y: 0, z: 0 }, playerCriminality: 50, nearby: [] });
   assert.equal(npc.state, "ATTACK");
