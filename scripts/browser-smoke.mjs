@@ -115,7 +115,8 @@ try {
     const fireBox = await fireControl.boundingBox();
     await page.mouse.move(fireBox.x + fireBox.width / 2, fireBox.y + fireBox.height / 2);
     await page.mouse.down();
-    await page.waitForFunction(() => document.querySelector('.combat-meter[data-meter="weapon heat"] strong')?.textContent !== "0%");
+    await page.waitForFunction(() => document.querySelector(".flight-fire-button")?.getAttribute("aria-pressed") === "true", undefined, { timeout: 1200 });
+    await page.waitForFunction(() => document.querySelector('.combat-meter[data-meter="weapon heat"] strong')?.textContent !== "0%", undefined, { timeout: 1200 });
     assert.notEqual(await heatValue.textContent(), "0%", "Holding the on-screen fire control must fire the laser and generate weapon heat");
     await page.waitForFunction(() => document.querySelectorAll(".combat-hud-tracer").length > 0, undefined, { timeout: 1000 });
     assert.ok(await page.locator(".combat-hud-tracer i").count() >= 2, "Each laser shot must create paired screen-space HUD tracers");
