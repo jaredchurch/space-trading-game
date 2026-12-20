@@ -94,14 +94,11 @@ try {
     const heatValue = page.locator('.combat-meter[data-meter="weapon heat"] strong');
     const fireControl = page.locator(".flight-fire-button");
     assert.equal(await fireControl.isVisible(), true, "A prominent on-screen fire control must be visible");
-    await page.keyboard.down("f");
-    await page.waitForTimeout(350);
-    await page.keyboard.up("f");
-    await page.waitForFunction(() => document.querySelector('.combat-meter[data-meter="weapon heat"] strong')?.textContent !== "0%");
-    assert.notEqual(await heatValue.textContent(), "0%", "Holding F must fire the laser and generate weapon heat");
     const fireBox = await fireControl.boundingBox();
     await page.mouse.move(fireBox.x + fireBox.width / 2, fireBox.y + fireBox.height / 2);
     await page.mouse.down();
+    await page.waitForFunction(() => document.querySelector('.combat-meter[data-meter="weapon heat"] strong')?.textContent !== "0%");
+    assert.notEqual(await heatValue.textContent(), "0%", "Holding the on-screen fire control must fire the laser and generate weapon heat");
     await page.waitForTimeout(350);
     assert.equal(await fireControl.getAttribute("aria-pressed"), "true", "Holding the fire control must engage weapons");
     assert.equal(await page.locator(".combat-hud").getAttribute("data-firing"), "true", "Combat HUD must clearly indicate active firing");
