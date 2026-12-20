@@ -126,6 +126,7 @@ function createNavigationOverlay(host, systemId = "Greenhaven", plannedDestinati
       distance.textContent = `${navigation.distance.toLocaleString()} u`;
       arrow.style.transform = `rotate(${navigation.bearingDegrees}deg)`;
       direction.dataset.bearing = String(navigation.bearingDegrees);
+      // Use true 3D port range: guidance.distance clamps behind-port values to zero.
       const dockingRange = Math.hypot(guidance.lateral, guidance.vertical, guidance.planeDistance);
       docking.hidden = dockingRange > 600 || guidance.planeDistance <= 0;
       overlay.querySelector("#dock-distance").textContent = `PORT RANGE ${guidance.distance.toLocaleString()} u`;
