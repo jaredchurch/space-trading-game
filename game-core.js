@@ -34,41 +34,56 @@ const entry = message => ({ time: nowLabel(), message });
 const totalCargo = cargo => Object.values(cargo).reduce((sum, amount) => sum + amount, 0);
 const validCommodity = commodity => Object.hasOwn(COMMODITIES, commodity);
 
+/**
+ * Checkpoint helpers expect a state returned by createInitialState/loadGame.
+ * Snapshot fields are allowlisted and checkpoint history is revalidated here.
+ */
 function checkpointSnapshot(state) {
+  const cargo = state?.cargo && typeof state.cargo === "object" ? state.cargo : {};
+  const log = Array.isArray(state?.log)
+    ? state.log.slice(0, 30).filter(item => item && typeof item.time === "string" && typeof item.message === "string")
+      .map(item => ({ time: item.time.slice(0, 32), message: item.message.slice(0, 300) }))
+    : [];
   return {
-    location: state.location,
-    credits: state.credits,
-    cargo: { food: state.cargo?.food ?? 0, machinery: state.cargo?.machinery ?? 0 },
-    shipShields: Number.isFinite(state.shipShields) ? Math.max(0, Math.min(100, state.shipShields)) : 100,
-    shipHull: Number.isFinite(state.shipHull) ? Math.max(0, Math.min(100, state.shipHull)) : 100,
+    location: Object.hasOwn(SYSTEMS, state?.location) ? state.location : "Greenhaven",
+    credits: Number.isSafeInteger(state?.credits) && state.credits >= 0 ? state.credits : 0,
+    cargo: {
+      food: Number.isSafeInteger(cargo.food) && cargo.food >= 0 ? cargo.food : 0,
+      machinery: Number.isSafeInteger(cargo.machinery) && cargo.machinery >= 0 ? cargo.machinery : 0
+    },
+    shipShields: Number.isFinite(state?.shipShields) ? Math.max(0, Math.min(100, state.shipShields)) : 100,
+    shipHull: Number.isFinite(state?.shipHull) ? Math.max(0, Math.min(100, state.shipHull)) : 100,
     capacity: CAPACITY,
-    plannedDestinationSystemId: Object.hasOwn(SYSTEMS, state.plannedDestinationSystemId) ? state.plannedDestinationSystemId : null,
-    trips: state.trips,
-    log: Array.isArray(state.log) ? state.log.slice(0, 30).map(item => ({ time: item.time, message: item.message })) : [],
-    dockingComputerInstalled: state.dockingComputerInstalled === true,
-    criminality: Number.isFinite(state.criminality) ? Math.max(0, Math.min(100, state.criminality)) : 0
+    plannedDestinationSystemId: Object.hasOwn(SYSTEMS, state?.plannedDestinationSystemId) ? state.plannedDestinationSystemId : null,
+    trips: Number.isSafeInteger(state?.trips) && state.trips >= 0 ? state.trips : 0,
+    log,
+    dockingComputerInstalled: state?.dockingComputerInstalled === true,
+    criminality: Number.isFinite(state?.criminality) ? Math.max(0, Math.min(100, state.criminality)) : 0
   };
 }
 
 export function addStationCheckpoint(state, location = state?.location) {
-  if (!state || !Object.hasOwn(SYSTEMS, location)) return state;
+  if (!state || typeof state !== "object" || Array.isArray(state) || !Object.hasOwn(SYSTEMS, location)) return state;
   const base = { ...state, location };
-  const history = Array.isArray(state.stationCheckpoints) ? state.stationCheckpoints.slice(-3) : [];
+  const history = Array.isArray(state.stationCheckpoints)
+    ? state.stationCheckpoints.filter(validCheckpoint).slice(-3) : [];
   const snapshot = checkpointSnapshot(base);
-  if (history.length && history[history.length - 1]?.location === location) history[history.length - 1] = snapshot;
+  if (history.length && history[history.length - 1].location === location) history[history.length - 1] = snapshot;
   else history.push(snapshot);
   return { ...base, stationCheckpoints: history.slice(-3) };
 }
 
 export function restoreLastStationCheckpoint(state) {
-  const checkpoints = Array.isArray(state?.stationCheckpoints) ? state.stationCheckpoints : [];
+  if (!state || typeof state !== "object" || Array.isArray(state)) return state;
+  const checkpoints = Array.isArray(state.stationCheckpoints)
+    ? state.stationCheckpoints.filter(validCheckpoint).slice(-3) : [];
   const checkpoint = checkpoints[checkpoints.length - 1];
-  if (!checkpoint || !Object.hasOwn(SYSTEMS, checkpoint.location)) return state;
+  if (!checkpoint) return state;
   return {
     ...state,
     ...checkpoint,
     cargo: { ...checkpoint.cargo },
-    log: checkpoint.log.map(item => ({ ...item })),
+    log: checkpoint.log.map(item => ({ time: item.time, message: item.message })),
     stationCheckpoints: checkpoints
   };
 }
