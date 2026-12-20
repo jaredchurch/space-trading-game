@@ -218,3 +218,6 @@
 .flight-view .flight-controls{box-sizing:border-box;width:100%}
 .flight-view .flight-controls>div{flex:0 1 auto;min-width:0;max-width:100%}
 .flight-view .flight-controls button{pointer-events:auto}
+
+/* The header must not consume a strip of the fullscreen game viewport. */
+#app-root:fullscreen .topbar{display:none!important}
