@@ -267,3 +267,12 @@ test("weapon state is re-bounded before every simulation step", () => {
   assert.equal(weapon.shotsPerSecond, 20);
   assert.equal(weapon.coolingPerSecond, COMBAT_DEFAULTS.weapon.coolingPerSecond);
 });
+
+test("checkpoint helpers retain only validated allowlisted snapshot fields", () => {
+  let state = createInitialState();
+  state.stationCheckpoints[0].unexpectedCheckpointField = "ignore";
+  state = addStationCheckpoint(state, "Greenhaven");
+  assert.equal(state.stationCheckpoints[0].unexpectedCheckpointField, undefined);
+  const restored = restoreLastStationCheckpoint(state);
+  assert.equal(restored.stationCheckpoints[0].unexpectedCheckpointField, undefined);
+});
