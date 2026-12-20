@@ -46,3 +46,203 @@ jobs:
         run: npx playwright install --with-deps chromium
       - name: Run browser smoke tests under the shipped CSP
         run: npm run test:browser
+
+  # Publish the PR test build only after the complete CI job succeeds. The PR
+  # build runs without Pages credentials; only the artifact-only deploy job can
+  # publish. Production files are rebuilt from main and remain unchanged.
+  resolve-preview:
+    needs: validate
+    if: github.event_name == 'push' || github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: read
+    outputs:
+      eligible: ${{ steps.resolve.outputs.eligible }}
+      pr_number: ${{ steps.resolve.outputs.pr_number }}
+      pr_sha: ${{ steps.resolve.outputs.pr_sha }}
+    steps:
+      - name: Resolve and validate the open PR for this CI commit
+        id: resolve
+        env:
+          GH_TOKEN: ${{ github.token }}
+          EVENT_NAME: ${{ github.event_name }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          PR_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          BRANCH_NAME: ${{ github.ref_name }}
+          REPOSITORY: ${{ github.repository }}
+          REPOSITORY_OWNER: ${{ github.repository_owner }}
+          PUSH_SHA: ${{ github.sha }}
+        run: |
+          if [[ "$EVENT_NAME" == "pull_request" ]]; then
+            pr_number="$PR_NUMBER"
+            expected_sha="$PR_HEAD_SHA"
+          else
+            prs=$(curl -fsSL -G -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github+json" \
+              --data-urlencode "state=open" --data-urlencode "head=$REPOSITORY_OWNER:$BRANCH_NAME" \
+              --data-urlencode "base=main" --data-urlencode "per_page=100" \
+              "https://api.github.com/repos/$REPOSITORY/pulls")
+            pr_number=$(jq -r '.[0].number // empty' <<< "$prs")
+            expected_sha="$PUSH_SHA"
+          fi
+          if [[ -z "$pr_number" ]]; then
+            echo "eligible=false" >> "$GITHUB_OUTPUT"
+            echo "No open PR targeting main is associated with this CI commit; preview publishing is skipped."
+            exit 0
+          fi
+          pr=$(curl -fsSL -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github+json" \
+            "https://api.github.com/repos/$REPOSITORY/pulls/$pr_number")
+          state=$(jq -r '.state' <<< "$pr")
+          base=$(jq -r '.base.ref' <<< "$pr")
+          head_repo=$(jq -r '.head.repo.full_name // empty' <<< "$pr")
+          head_sha=$(jq -r '.head.sha' <<< "$pr")
+          if [[ "$state" != "open" || "$base" != "main" || "$head_repo" != "$REPOSITORY" || "$head_sha" != "$expected_sha" ]]; then
+            echo "eligible=false" >> "$GITHUB_OUTPUT"
+            echo "PR is closed, targets another branch, comes from another repository, or has moved since CI started."
+            exit 0
+          fi
+          echo "eligible=true" >> "$GITHUB_OUTPUT"
+          echo "pr_number=$pr_number" >> "$GITHUB_OUTPUT"
+          echo "pr_sha=$head_sha" >> "$GITHUB_OUTPUT"
+
+  build-main:
+    needs: resolve-preview
+    if: needs.resolve-preview.outputs.eligible == 'true'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    outputs:
+      main_sha: ${{ steps.build-info.outputs.main_sha }}
+    steps:
+      - name: Checkout current production source
+        uses: actions/checkout@8e8c483db84b4bee98b60c0593521ed34d9990e8
+        with:
+          ref: main
+          persist-credentials: false
+      - name: Record production source SHA
+        id: build-info
+        run: echo "main_sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+      - name: Run production tests
+        run: npm test
+      - name: Assemble unchanged production site
+        run: |
+          mkdir -p dist-main/test dist-main/assets
+          cp index.html game.js game-core.js styles.css dist-main/
+          cp test/index.html dist-main/test/
+          cp assets/gate.js dist-main/assets/
+      - name: Upload production site artifact
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: main-site-${{ github.run_id }}-${{ github.run_attempt }}
+          path: dist-main
+          if-no-files-found: error
+          retention-days: 1
+
+  build-preview:
+    needs: resolve-preview
+    if: needs.resolve-preview.outputs.eligible == 'true'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout exact PR commit
+        uses: actions/checkout@8e8c483db84b4bee98b60c0593521ed34d9990e8
+        with:
+          repository: ${{ github.repository }}
+          ref: ${{ needs.resolve-preview.outputs.pr_sha }}
+          persist-credentials: false
+      - name: Set up Node.js
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
+        with:
+          node-version: 22
+      - name: Install locked dependencies and build test site
+        env:
+          VITE_TEST_BUILD_LABEL: "PR #${{ needs.resolve-preview.outputs.pr_number }} · ${{ needs.resolve-preview.outputs.pr_sha }}"
+        run: |
+          npm ci
+          npm run build
+          npm run build:test
+          npm run verify:build
+      - name: Upload isolated test artifact
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: preview-site-${{ github.run_id }}-${{ github.run_attempt }}
+          path: dist-test
+          if-no-files-found: error
+          retention-days: 1
+
+  assemble-pages:
+    needs: [resolve-preview, build-main, build-preview]
+    if: needs.resolve-preview.outputs.eligible == 'true' && needs.build-main.result == 'success' && needs.build-preview.result == 'success'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      actions: read
+      pages: read
+    steps:
+      - name: Download unchanged production artifact
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          name: main-site-${{ github.run_id }}-${{ github.run_attempt }}
+          path: main-site
+      - name: Download PR test artifact
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          name: preview-site-${{ github.run_id }}-${{ github.run_attempt }}
+          path: preview-site
+      - name: Assemble production plus isolated test site
+        run: |
+          test -f main-site/index.html
+          test -f preview-site/test/index.html
+          if find preview-site -type l -print -quit | grep -q .; then
+            echo "::error::PR test artifact contains a symbolic link"
+            exit 1
+          fi
+          mkdir -p _site/test/assets
+          cp -R main-site/. _site/
+          cp -R preview-site/test/. _site/test/
+          if [[ -d preview-site/assets ]]; then cp -R preview-site/assets/. _site/test/assets/; fi
+          touch _site/.nojekyll
+      - name: Upload GitHub Pages artifact
+        uses: actions/upload-pages-artifact@56afc609e74202658d3ffba0e8f6dda462b719fa
+        with:
+          name: github-pages-${{ github.run_attempt }}
+          path: _site
+
+  deploy-preview:
+    needs: [resolve-preview, build-main, assemble-pages]
+    if: needs.resolve-preview.outputs.eligible == 'true' && needs.assemble-pages.result == 'success'
+    environment:
+      name: github-pages
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: read
+      pages: write
+      id-token: write
+    steps:
+      - name: Revalidate PR and production source before publishing
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPOSITORY: ${{ github.repository }}
+          PR_NUMBER: ${{ needs.resolve-preview.outputs.pr_number }}
+          PR_SHA: ${{ needs.resolve-preview.outputs.pr_sha }}
+          MAIN_SHA: ${{ needs.build-main.outputs.main_sha }}
+        run: |
+          current_main=$(curl -fsSL -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github+json" \
+            "https://api.github.com/repos/$REPOSITORY/commits/main" | jq -r '.sha')
+          pr=$(curl -fsSL -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github+json" \
+            "https://api.github.com/repos/$REPOSITORY/pulls/$PR_NUMBER")
+          if [[ "$current_main" != "$MAIN_SHA" ||
+                "$(jq -r '.state' <<< "$pr")" != "open" ||
+                "$(jq -r '.base.ref' <<< "$pr")" != "main" ||
+                "$(jq -r '.head.repo.full_name // empty' <<< "$pr")" != "$REPOSITORY" ||
+                "$(jq -r '.head.sha' <<< "$pr")" != "$PR_SHA" ]]; then
+            echo "::error::PR or production source changed during the build; refusing to publish a stale preview."
+            exit 1
+          fi
+      - name: Deploy production-preserving test preview
+        uses: actions/deploy-pages@d6db90164ac5ed86f2b6aed7e0febac5b3c0c03e
+        with:
+          artifact_name: github-pages-${{ github.run_attempt }}
+
