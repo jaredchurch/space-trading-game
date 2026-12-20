@@ -105,22 +105,26 @@ try {
     assert.equal(await page.locator("#market-list button").first().isDisabled(), true);
     assert.equal(await canvas.getAttribute("aria-label"), "First-person space flight view");
     assert.equal(await page.locator(".flight-fullscreen-button").count(), 1);
-    await page.waitForFunction(() => document.fullscreenElement === document.getElementById("app-root"), undefined, { timeout: 1200 }).catch(() => {});
-    const flightFullscreenActive = await page.evaluate(() => document.fullscreenElement?.id === "app-root");
+    assert.equal(await page.locator(".flight-view .flight-controls").count(), 1, "All flight controls must be inside the flight viewport");
+    await page.locator(".flight-fullscreen-button").click();
+    await page.waitForFunction(() => document.fullscreenElement?.id === "flight-view", undefined, { timeout: 1200 }).catch(() => {});
+    const flightFullscreenActive = await page.evaluate(() => document.fullscreenElement?.id === "flight-view");
     if (flightFullscreenActive) {
+      const viewport = await page.evaluate(() => {
+        const view = document.getElementById("flight-view").getBoundingClientRect();
+        const controls = document.querySelector("#flight-view .flight-controls").getBoundingClientRect();
+        return { width: view.width, height: view.height, innerWidth: window.innerWidth, innerHeight: window.innerHeight, controlsBottom: controls.bottom, controlsHeight: controls.height };
+      });
+      assert.ok(Math.abs(viewport.width - viewport.innerWidth) <= 2, "Flight viewport must fill the display width");
+      assert.ok(Math.abs(viewport.height - viewport.innerHeight) <= 2, "Flight viewport must fill the display height");
+      assert.ok(viewport.controlsBottom >= viewport.innerHeight - 2, "Flight controls must be anchored to the bottom edge");
+      assert.ok(viewport.controlsHeight > 0, "Bottom control bar must remain visible in fullscreen");
       await page.locator(".flight-fullscreen-button").click();
       await page.waitForFunction(() => document.fullscreenElement === null);
       await page.locator(".flight-fullscreen-button").click();
-      await page.waitForFunction(() => document.fullscreenElement?.id === "app-root");
+      await page.waitForFunction(() => document.fullscreenElement?.id === "flight-view");
       await page.locator(".flight-fullscreen-button").click();
       await page.waitForFunction(() => document.fullscreenElement === null);
-    } else {
-      await page.locator(".flight-fullscreen-button").click();
-      await page.waitForFunction(() => document.fullscreenElement?.id === "app-root", undefined, { timeout: 1200 }).catch(() => {});
-      if (await page.evaluate(() => Boolean(document.fullscreenElement))) {
-        await page.locator(".flight-fullscreen-button").click();
-        await page.waitForFunction(() => document.fullscreenElement === null);
-      }
     }
     assert.equal(await page.locator("#game-grid").isHidden(), true, "Full-screen changes must not alter flight mode");
     assert.equal(await page.locator(".docking-panel").count(), 1);
