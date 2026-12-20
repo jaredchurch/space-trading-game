@@ -88,27 +88,30 @@ function createNavigationOverlay(host, systemId = "Greenhaven", plannedDestinati
   docking.append(alignment);
   const reticle = makeElement("div", "flight-hud-reticle", "＋");
   reticle.setAttribute("aria-hidden", "true");
-  const controls = makeElement("div", "flight-hud-controls",
-    "W/S THRUST · SHIFT BOOST · ↑/↓ PITCH · ←/→ ROLL · A/D YAW · X ASSIST · F FIRE · J HYPERSPACE JUMP · C DOCKING COMPUTER · SPACE UNDOCK");
+  const controls = document.querySelector(".flight-controls");
+  const controlActions = controls?.querySelector(":scope > div");
   const fullscreen = makeElement("button", "flight-fullscreen-button", "⛶ FULL SCREEN");
   fullscreen.type = "button";
   fullscreen.setAttribute("aria-label", "Enter full-screen flight view");
+  fullscreen.setAttribute("aria-pressed", "false");
+  fullscreen.disabled = !host.requestFullscreen || !document.exitFullscreen;
   fullscreen.addEventListener("click", async () => {
     try {
-      const root = document.querySelector("#app-root");
-      if (document.fullscreenElement === root) await document.exitFullscreen();
-      else if (!document.fullscreenElement && root?.requestFullscreen) await root.requestFullscreen();
+      if (document.fullscreenElement === host) await document.exitFullscreen();
+      else if (!document.fullscreenElement && host.requestFullscreen) await host.requestFullscreen();
     } catch {
       fullscreen.title = "Full-screen mode is unavailable in this browser";
     }
   });
   const updateFullscreenLabel = () => {
-    const active = document.fullscreenElement === document.querySelector("#app-root");
+    const active = document.fullscreenElement === host;
     fullscreen.textContent = active ? "× EXIT FULL SCREEN" : "⛶ FULL SCREEN";
     fullscreen.setAttribute("aria-label", active ? "Exit full-screen flight view" : "Enter full-screen flight view");
+    fullscreen.setAttribute("aria-pressed", String(active));
   };
   document.addEventListener("fullscreenchange", updateFullscreenLabel);
-  overlay.append(scanner, direction, planned, docking, reticle, controls, fullscreen);
+  controlActions?.append(fullscreen);
+  overlay.append(scanner, direction, planned, docking, reticle, controls);
   host.append(overlay);
 
   const distance = details.querySelector("small");
@@ -123,6 +126,7 @@ function createNavigationOverlay(host, systemId = "Greenhaven", plannedDestinati
       distance.textContent = `${navigation.distance.toLocaleString()} u`;
       arrow.style.transform = `rotate(${navigation.bearingDegrees}deg)`;
       direction.dataset.bearing = String(navigation.bearingDegrees);
+      docking.hidden = guidance.distance > 600;
       overlay.querySelector("#dock-distance").textContent = `PORT RANGE ${guidance.distance.toLocaleString()} u`;
       overlay.querySelector("#dock-roll").textContent = `ROLL ${guidance.roll.toFixed(1)}°`;
       overlay.querySelector("#dock-pitch").textContent = `PITCH ${guidance.pitch.toFixed(1)}°`;
@@ -155,6 +159,7 @@ function createNavigationOverlay(host, systemId = "Greenhaven", plannedDestinati
       overlay.querySelector("#dock-status").textContent = dockingState.message;
       overlay.dataset.docked = String(dockingState.status === "docked");
     },
+    addControl(control) { controlActions?.append(control); },
     setPlannedDestination(name) {
       planned.textContent = `PLANNED JUMP: ${name ? name.toUpperCase() : "NONE"}`;
     },
@@ -334,7 +339,7 @@ export function startFlight({ systemId = "Greenhaven", plannedDestinationId = nu
     if (dockingComputer.engaged) disengageDockingComputer(dockingComputer);
     else { const result = engageDockingComputer(dockingComputer, state, view.station, dockingState); if (!result.ok) computerButton.title = result.error; }
   });
-  (document.querySelector(".flight-controls > div") ?? host).append(computerButton);
+  navigationHud.addControl(computerButton);
   const loop = createFixedStepLoop({ update, render });
 
   const toggleAssist = () => {
