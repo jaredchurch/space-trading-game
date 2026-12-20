@@ -72,3 +72,20 @@
   .flight-view .flight-controls button{padding:7px 8px;font-size:8px}
   .flight-view .scanner-panel{bottom:105px}
 }
+
+/* Camera selection and explicit hold-to-fire controls. */
+.flight-view .flight-camera-controls{display:flex;align-items:center;gap:4px;flex-wrap:wrap}
+.flight-view .flight-camera-select{padding:7px 8px;font-size:8px}
+.flight-view .flight-camera-select[aria-pressed=true]{background:#9bd7c0;color:#13242a;border-color:#9bd7c0}
+.flight-view .flight-fire-button{background:#9f382f!important;border:1px solid #ff8b73!important;color:#fff!important;font-weight:700!important;letter-spacing:.08em;box-shadow:0 0 10px rgba(255,91,67,.25)}
+.flight-view .flight-fire-button[aria-pressed=true]{background:#ff684f!important;color:#fff!important;box-shadow:0 0 18px rgba(255,91,67,.75);animation:weapon-fire-pulse .28s ease-in-out infinite alternate}
+.combat-hud[data-firing=true]{border-color:#ff8068;box-shadow:0 0 18px rgba(255,104,79,.28)}
+.combat-hud[data-firing=true] .combat-hud-hint{color:#ff9b83;font-weight:700}
+@keyframes weapon-fire-pulse{from{filter:brightness(1)}to{filter:brightness(1.45)}}
+@media(max-width:720px){
+  .flight-view .flight-camera-controls{gap:3px}
+  .flight-view .flight-camera-select{padding:6px 6px;font-size:7px}
+  .flight-view .flight-fire-button{padding:7px 8px!important}
+  .flight-view .scanner-panel{bottom:145px}
+}
+@media(prefers-reduced-motion:reduce){.flight-view .flight-fire-button[aria-pressed=true]{animation:none}}
