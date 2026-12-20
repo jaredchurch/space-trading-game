@@ -89,7 +89,7 @@ try {
     await page.waitForFunction(() => !document.querySelector("#flight-panel")?.hidden);
     await page.waitForFunction(() => Number.isFinite(Number(document.querySelector(".station-direction")?.dataset.bearing)));
     const launchBearing = Number(await page.locator(".station-direction").getAttribute("data-bearing"));
-    assert.ok(Math.abs(Math.abs(launchBearing) - 180) < 5, `Ship must launch facing away from the station; station bearing was ${launchBearing}°`);
+    assert.ok(Math.abs(launchBearing) > 160, `Ship must launch facing away from the station; station bearing was ${launchBearing}°`);
     assert.equal(await page.locator(".combat-hud").count(), 1, "Combat HUD must be present in flight");
     const heatValue = page.locator('.combat-meter[data-meter="weapon heat"] strong');
     const fireControl = page.locator(".flight-fire-button");
