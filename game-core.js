@@ -62,6 +62,23 @@ function checkpointSnapshot(state) {
   };
 }
 
+function validCheckpoint(item) {
+  return item && typeof item === "object" && !Array.isArray(item) &&
+    Object.hasOwn(SYSTEMS, item.location) &&
+    Number.isSafeInteger(item.credits) && item.credits >= 0 &&
+    item.cargo && typeof item.cargo === "object" && !Array.isArray(item.cargo) &&
+    Number.isSafeInteger(item.cargo.food) && item.cargo.food >= 0 &&
+    Number.isSafeInteger(item.cargo.machinery) && item.cargo.machinery >= 0 &&
+    item.cargo.food + item.cargo.machinery <= CAPACITY &&
+    Number.isSafeInteger(item.trips) && item.trips >= 0 &&
+    (item.criminality === undefined || (Number.isFinite(item.criminality) && item.criminality >= 0 && item.criminality <= 100)) &&
+    (item.shipShields === undefined || (Number.isFinite(item.shipShields) && item.shipShields >= 0 && item.shipShields <= 100)) &&
+    (item.shipHull === undefined || (Number.isFinite(item.shipHull) && item.shipHull >= 0 && item.shipHull <= 100)) &&
+    (item.plannedDestinationSystemId === undefined || item.plannedDestinationSystemId === null || Object.hasOwn(SYSTEMS, item.plannedDestinationSystemId)) &&
+    Array.isArray(item.log) && item.log.length <= 30 &&
+    item.log.every(entry => entry && typeof entry.time === "string" && typeof entry.message === "string");
+}
+
 export function addStationCheckpoint(state, location = state?.location) {
   if (!state || typeof state !== "object" || Array.isArray(state) || !Object.hasOwn(SYSTEMS, location)) return state;
   const base = { ...state, location };
@@ -227,20 +244,6 @@ export function loadGame(storage, saveKey = "starfarer-save-v1") {
       capacity: CAPACITY,
       savedAt: parsed.savedAt ?? null
     };
-    const validCheckpoint = item => item && typeof item === "object" && !Array.isArray(item) &&
-      Object.hasOwn(SYSTEMS, item.location) &&
-      Number.isSafeInteger(item.credits) && item.credits >= 0 &&
-      item.cargo && typeof item.cargo === "object" && !Array.isArray(item.cargo) &&
-      Number.isSafeInteger(item.cargo.food) && item.cargo.food >= 0 &&
-      Number.isSafeInteger(item.cargo.machinery) && item.cargo.machinery >= 0 &&
-      item.cargo.food + item.cargo.machinery <= CAPACITY &&
-      Number.isSafeInteger(item.trips) && item.trips >= 0 &&
-      (item.criminality === undefined || (Number.isFinite(item.criminality) && item.criminality >= 0 && item.criminality <= 100)) &&
-      (item.shipShields === undefined || (Number.isFinite(item.shipShields) && item.shipShields >= 0 && item.shipShields <= 100)) &&
-      (item.shipHull === undefined || (Number.isFinite(item.shipHull) && item.shipHull >= 0 && item.shipHull <= 100)) &&
-      (item.plannedDestinationSystemId === undefined || item.plannedDestinationSystemId === null || Object.hasOwn(SYSTEMS, item.plannedDestinationSystemId)) &&
-      Array.isArray(item.log) && item.log.length <= 30 &&
-      item.log.every(entry => entry && typeof entry.time === "string" && typeof entry.message === "string");
     const checkpoints = Array.isArray(parsed.stationCheckpoints) && parsed.stationCheckpoints.length <= 3
       ? parsed.stationCheckpoints.filter(validCheckpoint).slice(-3).map(item => ({
         location: item.location,
