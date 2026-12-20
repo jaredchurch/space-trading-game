@@ -76,7 +76,7 @@ export function addStationCheckpoint(state, location = state?.location) {
 export function restoreLastStationCheckpoint(state) {
   if (!state || typeof state !== "object" || Array.isArray(state)) return state;
   const checkpoints = Array.isArray(state.stationCheckpoints)
-    ? state.stationCheckpoints.filter(validCheckpoint).slice(-3) : [];
+    ? state.stationCheckpoints.filter(validCheckpoint).slice(-3).map(checkpointSnapshot) : [];
   const checkpoint = checkpoints[checkpoints.length - 1];
   if (!checkpoint) return state;
   return {
