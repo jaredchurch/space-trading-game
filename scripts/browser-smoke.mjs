@@ -87,6 +87,23 @@ try {
     const canvas = page.locator("#flight-view canvas");
     await canvas.waitFor({ state: "visible" });
     await page.waitForFunction(() => !document.querySelector("#flight-panel")?.hidden);
+    const launchFullscreen = await page.evaluate(() => document.fullscreenElement?.id === "app-root");
+    if (fullscreenSupported) {
+      assert.equal(launchFullscreen, true, "Launching must retain application fullscreen mode");
+      const launchViewport = await page.evaluate(() => {
+        const view = document.getElementById("flight-view").getBoundingClientRect();
+        return { width: view.width, height: view.height, innerWidth: window.innerWidth, innerHeight: window.innerHeight };
+      });
+      assert.ok(Math.abs(launchViewport.width - launchViewport.innerWidth) <= 2, "Launching must expand the flight viewport to the full display width");
+      assert.ok(Math.abs(launchViewport.height - launchViewport.innerHeight) <= 2, "Launching must expand the flight viewport to the full display height");
+    }
+    assert.equal(await page.locator(".flight-speed-readout").isVisible(), true, "Speed must be visible in the flight HUD");
+    assert.match(await page.locator(".flight-speed-readout").textContent(), /^SPEED [0-9.]+ u\\/s$/);
+    assert.equal(await page.locator(".flight-bottom-hud .scanner-panel").count(), 1, "Scanner must sit in the bottom HUD");
+    assert.equal(await page.locator(".flight-bottom-hud .combat-hud").count(), 1, "Ship systems must sit in the bottom HUD");
+    const bottomHud = await page.locator(".flight-bottom-hud").boundingBox();
+    const controlBar = await page.locator("#flight-view .flight-controls").boundingBox();
+    assert.ok(bottomHud.y + bottomHud.height <= controlBar.y + 2, "Scanner and ship systems must sit immediately above the bottom controls");
     await page.waitForFunction(() => Number.isFinite(Number(document.querySelector(".station-direction")?.dataset.bearing)));
     const launchBearing = Number(await page.locator(".station-direction").getAttribute("data-bearing"));
     assert.ok(Math.abs(launchBearing) > 160, `Ship must launch facing away from the station; station bearing was ${launchBearing}°`);
@@ -121,6 +138,9 @@ try {
     assert.equal(await cameraButtons.count(), 4, "All four camera directions must be available in flight");
     await page.getByRole("button", { name: "Backward view" }).click();
     assert.equal(await page.locator('.flight-camera-select[data-view="backward"]').getAttribute("aria-pressed"), "true");
+    await page.keyboard.down("f");
+    await page.waitForFunction(() => /LASER (HIT|MISS)/.test(document.querySelector(".combat-shot-result")?.textContent ?? ""), undefined, { timeout: 1200 });
+    await page.keyboard.up("f");
     await page.keyboard.press("3");
     assert.equal(await page.locator('.flight-camera-select[data-view="left"]').getAttribute("aria-pressed"), "true");
     assert.equal(await page.locator(".flight-view .flight-controls").count(), 1, "All flight controls must be inside the flight viewport");
