@@ -149,8 +149,11 @@ $("travel-button").addEventListener("click", event => {
   const next = launch(session);
   if (!next.ok) return notify(next.error);
   session = next.session;
+  // Request fullscreen immediately within the launch gesture, before rendering work.
+  try {
+    if (appRoot?.requestFullscreen && !document.fullscreenElement) appRoot.requestFullscreen().catch(() => {});
+  } catch {}
   render();
-  try { if (appRoot?.requestFullscreen && !document.fullscreenElement) appRoot.requestFullscreen().catch(() => {}); } catch {}
   if (typeof window.startStarfarerFlight !== "function") {
     session = completeDocking(session).session;
     render();
