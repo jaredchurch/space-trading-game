@@ -94,6 +94,14 @@ try {
     await page.keyboard.up("f");
     await page.waitForFunction(() => document.querySelector('.combat-meter[data-meter="weapon heat"] strong')?.textContent !== "0%");
     assert.notEqual(await heatValue.textContent(), "0%", "Holding F must fire the laser and generate weapon heat");
+    const fireBox = await fireControl.boundingBox();
+    await page.mouse.move(fireBox.x + fireBox.width / 2, fireBox.y + fireBox.height / 2);
+    await page.mouse.down();
+    await page.waitForTimeout(350);
+    assert.equal(await fireControl.getAttribute("aria-pressed"), "true", "Holding the fire control must engage weapons");
+    assert.equal(await page.locator(".combat-hud").getAttribute("data-firing"), "true", "Combat HUD must clearly indicate active firing");
+    await page.mouse.up();
+    await page.waitForFunction(() => document.querySelector(".flight-fire-button")?.getAttribute("aria-pressed") === "false");
     if (isTest) {
       await page.waitForFunction(() => {
         const text = document.querySelector(".combat-contact-list")?.textContent ?? "";
@@ -105,6 +113,14 @@ try {
     assert.equal(await page.locator("#market-list button").first().isDisabled(), true);
     assert.equal(await canvas.getAttribute("aria-label"), "First-person space flight view");
     assert.equal(await page.locator(".flight-fullscreen-button").count(), 1);
+    const cameraButtons = page.locator(".flight-camera-select");
+    assert.equal(await cameraButtons.count(), 4, "All four camera directions must be available in flight");
+    await page.getByRole("button", { name: "Backward view" }).click();
+    assert.equal(await page.locator('.flight-camera-select[data-view="backward"]').getAttribute("aria-pressed"), "true");
+    await page.keyboard.press("3");
+    assert.equal(await page.locator('.flight-camera-select[data-view="left"]').getAttribute("aria-pressed"), "true");
+    const fireControl = page.locator(".flight-fire-button");
+    assert.equal(await fireControl.isVisible(), true, "A prominent on-screen fire control must be visible");
     assert.equal(await page.locator(".flight-view .flight-controls").count(), 1, "All flight controls must be inside the flight viewport");
     await page.locator(".flight-fullscreen-button").click();
     await page.waitForFunction(() => document.fullscreenElement?.id === "flight-view", undefined, { timeout: 1200 }).catch(() => {});
