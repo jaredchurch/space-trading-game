@@ -17,9 +17,12 @@ export function createCombatWorldView(scene) {
   };
   const geometries = {
     asteroid: new THREE.IcosahedronGeometry(1, 0),
-    npc: new THREE.ConeGeometry(1, 2.8, 6)
+    npc: new THREE.ConeGeometry(1, 2.8, 6),
+    npcEngine: new THREE.CylinderGeometry(0.08, 0.24, 1.5, 6)
   };
   geometries.npc.rotateX(-Math.PI / 2);
+  geometries.npcEngine.rotateX(Math.PI / 2);
+  const npcEngineMaterial = new THREE.MeshBasicMaterial({ color: 0x65dcff, transparent: true, opacity: 0.9 });
 
   function makeActorMesh(actor) {
     if (actor.kind === "asteroid") {
@@ -37,6 +40,11 @@ export function createCombatWorldView(scene) {
       roughness: 0.48, metalness: 0.5
     });
     const mesh = new THREE.Mesh(geometries.npc, material);
+    for (const x of [-0.38, 0.38]) {
+      const engineTrail = new THREE.Mesh(geometries.npcEngine, npcEngineMaterial);
+      engineTrail.position.set(x, 0, 2.15);
+      mesh.add(engineTrail);
+    }
     mesh.scale.set(12, 18, 12);
     mesh.userData.actorId = actor.id;
     mesh.userData.kind = actor.kind;
