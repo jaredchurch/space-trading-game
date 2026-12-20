@@ -87,7 +87,7 @@ export function createCombatWorldView(scene) {
         if (actor.kind === "npc" && actor.velocity) {
           const velocity = new THREE.Vector3(actor.velocity.x, actor.velocity.y, actor.velocity.z);
           if (velocity.lengthSq() > 0.01) mesh.lookAt(mesh.position.clone().sub(velocity));
-          mesh.visible = actor.visualContact === true; // Ships render only inside visual range; scanner contacts remain independent.
+          mesh.visible = true; // Scanner classification is not a cloak: nearby ships remain physically visible.
           if (mesh.material?.color) {
             const colour = actor.mining ? 0xd2aa68 : ROLE_COLOURS[actor.role] ?? 0xffffff;
             mesh.material.color.setHex(colour);

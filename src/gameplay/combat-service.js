@@ -7,9 +7,7 @@ export function resolvePlayerShot({ player, weapon, actors, forward, criminality
     range: tuning.weapon.targetRange,
     toleranceDegrees: tuning.weapon.orientationTolerance
   });
-  // A valid forward-cone lock is a firm convergence point for the tracer; collision is still
-  // resolved independently by the ray test below, so aiming assistance cannot manufacture hits.
-  const direction = assistedDirection(player.position, forward, candidate, candidate ? 1 : tuning.weapon.autoAimStrength);
+  const direction = assistedDirection(player.position, forward, candidate, tuning.weapon.autoAimStrength);
   const target = findRayHit(player.position, direction, actors, { range: weapon.range });
   if (!target) return { target: null, direction, hit: null };
   const damage = applyShipDamage(target.actor.defence, weapon.damage, now);

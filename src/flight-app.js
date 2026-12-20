@@ -25,37 +25,6 @@ function distanceToSegment(point, start, end) {
   return point.distanceTo(start.clone().addScaledVector(segment, t));
 }
 
-function createHitSound() {
-  let context = null;
-  return {
-    activate() {
-      try {
-        const AudioContextClass = window.AudioContext || window.webkitAudioContext;
-        if (!AudioContextClass) return;
-        if (!context) context = new AudioContextClass();
-        if (context.state === "suspended") context.resume().catch(() => {});
-      } catch { /* Sound is optional; gameplay must never depend on audio support. */ }
-    },
-    hit() {
-      if (!context || context.state !== "running") return;
-      try {
-        const oscillator = context.createOscillator();
-        const gain = context.createGain();
-        const now = context.currentTime;
-        oscillator.type = "triangle";
-        oscillator.frequency.setValueAtTime(760, now);
-        oscillator.frequency.exponentialRampToValueAtTime(430, now + 0.11);
-        gain.gain.setValueAtTime(0.12, now);
-        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.13);
-        oscillator.connect(gain);
-        gain.connect(context.destination);
-        oscillator.start(now);
-        oscillator.stop(now + 0.14);
-      } catch { /* Ignore transient audio-device failures. */ }
-    }
-  };
-}
-
 function makeElement(tag, className, text) {
   const node = document.createElement(tag);
   node.className = className;
@@ -312,7 +281,6 @@ export function startFlight({ systemId = "Greenhaven", plannedDestinationId = nu
     coolingPerSecond: combatTuning.weapon.coolingPerSecond
   });
   const criminality = createCriminality(criminalityValue);
-  const hitSound = createHitSound();
   const world = createLocalWorld(testMode ? (systemId === "Ironfall" ? 1338 : 1337) : null);
   const combatView = createCombatWorldView(view.scene);
   const combatHud = createCombatHud(host);
@@ -328,7 +296,7 @@ export function startFlight({ systemId = "Greenhaven", plannedDestinationId = nu
   const navigationHud = createNavigationOverlay(
     host, systemId, plannedDestinationId,
     mode => { cameraView = mode; },
-    active => { input.setFire(active); if (active) hitSound.activate(); }
+    active => input.setFire(active)
   );
   const dockingState = createDockingState({ tolerancePercent: dockingTolerancePercent });
   const dockingComputer = createDockingComputerState({ equipped: dockingComputerEquipped, failureProbability: dockingComputerFailureProbability });
@@ -399,14 +367,11 @@ export function startFlight({ systemId = "Greenhaven", plannedDestinationId = nu
         criminality, tuning: combatTuning, now
       });
       const direction = outcome.direction;
-      const hit = Boolean(outcome.target && outcome.hit?.applied > 0);
-      const end = hit
+      const end = outcome.target
         ? outcome.target.position
         : { x: origin.x + direction.x * weapon.range, y: origin.y + direction.y * weapon.range, z: origin.z + direction.z * weapon.range };
-      combatView.beam(origin, end, hit ? (outcome.target?.role === "pirate" ? 0xff8874 : 0x8ce8ff) : 0x8796a5);
-      combatHud.tracer(hit ? (outcome.target?.role === "pirate" ? "#ff8874" : "#8ce8ff") : "#8796a5");
-      combatHud.shotResult(hit);
-      if (hit) hitSound.hit();
+      combatView.beam(origin, end, outcome.target?.role === "pirate" ? 0xff8874 : 0x8ce8ff);
+      combatHud.tracer(outcome.target?.role === "pirate" ? "#ff8874" : "#8ce8ff");
       if (outcome.hit?.destroyed) combatView.explosion(outcome.target.position, outcome.target.kind === "asteroid" ? 0xffc978 : 0xff9c72);
     }
 

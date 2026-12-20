@@ -8,7 +8,7 @@ import { createAsteroid, asteroidImpactDamage } from "../src/simulation/asteroid
 import { createNpc, stepNpc } from "../src/simulation/npc-model.js";
 import { findForwardTarget, assistedDirection, findRayHit } from "../src/simulation/combat-targeting.js";
 import { createInitialState, addStationCheckpoint, restoreLastStationCheckpoint, loadGame } from "../game-core.js";
-import { createLocalWorld, stepLocalWorld } from "../src/simulation/local-world.js";
+import { createLocalWorld, stepLocalWorld, NPC_VISUAL_RANGE, NPC_SCANNER_RANGE, NPC_DESPAWN_RANGE } from "../src/simulation/local-world.js";
 import { resolvePlayerShot } from "../src/gameplay/combat-service.js";
 
 test("combat tuning clamps values and keeps role toggles explicit", () => {
@@ -215,6 +215,10 @@ test("NPC starting defence tuning applies to newly spawned ships", () => {
   assert.equal(world.npcs[0].role, "cargo");
   assert.equal(world.npcs[0].defence.shield, 45);
   assert.equal(world.npcs[0].defence.hull, 25);
+  const spawnedDistance = Math.hypot(world.npcs[0].position.x, world.npcs[0].position.y, world.npcs[0].position.z);
+  assert.ok(spawnedDistance > NPC_VISUAL_RANGE && spawnedDistance < NPC_SCANNER_RANGE);
+  assert.equal(world.npcs[0].visualContact, false);
+  assert.notEqual(world.npcs[0].playerDetection, "unknown");
 });
 
 test("NPC shields recharge after damage without restoring hull", () => {
@@ -275,4 +279,39 @@ test("checkpoint helpers retain only validated allowlisted snapshot fields", () 
   assert.equal(state.stationCheckpoints[0].unexpectedCheckpointField, undefined);
   const restored = restoreLastStationCheckpoint(state);
   assert.equal(restored.stationCheckpoints[0].unexpectedCheckpointField, undefined);
+});
+
+
+test("NPCs remain scanner contacts outside visual range and are removed beyond scanner range", () => {
+  assert.equal(NPC_SCANNER_RANGE, 4200);
+  assert.ok(NPC_DESPAWN_RANGE > NPC_SCANNER_RANGE);
+  const world = createLocalWorld(77);
+  const player = { position: { x: 0, y: 0, z: 0 }, criminality: 0 };
+  const npc = createNpc({ id: "scanner-contact", role: "cargo", position: { x: 0, y: 0, z: -3000 } });
+  world.npcs.push(npc);
+  world.spawnTimer = 10;
+  stepLocalWorld(world, player, 0.1, { npcDensity: 0, asteroidDensity: 0 }, 1);
+  assert.equal(npc.visualContact, false);
+  assert.equal(npc.playerDetection, "detected");
+  npc.position.z = -1000;
+  stepLocalWorld(world, player, 0.1, { npcDensity: 0, asteroidDensity: 0 }, 1.1);
+  assert.equal(npc.visualContact, true);
+  npc.position.z = -(NPC_DESPAWN_RANGE + 10);
+  stepLocalWorld(world, player, 0.1, { npcDensity: 0, asteroidDensity: 0 }, 1.2);
+  assert.equal(world.npcs.includes(npc), false);
+});
+
+test("player laser aim converges on a valid forward target without broadening collision", () => {
+  const player = { position: { x: 0, y: 0, z: 0 } };
+  const target = createNpc({ id: "converging-target", role: "pirate", position: { x: 8, y: 0, z: -200 } });
+  const weapon = createWeaponState({ damage: 18, range: 1800 });
+  const criminality = createCriminality();
+  const tuning = createCombatTuning({ weapon: { targetRange: 1200, orientationTolerance: 3, autoAimStrength: 0 } });
+  const result = resolvePlayerShot({
+    player, weapon, actors: [target], forward: { x: 0, y: 0, z: -1 },
+    criminality, tuning, now: 15
+  });
+  assert.equal(result.target.id, "converging-target");
+  assert.ok(Math.abs(result.direction.x) > 0.03);
+  assert.ok(result.hit.applied > 0);
 });

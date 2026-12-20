@@ -33,12 +33,9 @@ export function createCombatHud(host) {
   status.dataset.band = "lawful";
   const target = element("div", "combat-target-readout", "NO TARGET");
   const contacts = element("div", "combat-contact-list", "SCANNER: NO CONTACTS");
-  const shotResult = element("div", "combat-shot-result", "WEAPON STATUS · READY");
-  shotResult.dataset.result = "ready";
-  shotResult.setAttribute("aria-live", "polite");
   const hint = element("div", "combat-hud-hint", "F OR FIRE BUTTON · HOLD TO SHOOT");
   panel.prepend(title);
-  panel.append(status, target, contacts, shotResult, hint);
+  panel.append(status, target, contacts, hint);
   const tracerLayer = element("div", "combat-tracer-layer");
   tracerLayer.setAttribute("aria-hidden", "true");
   host.append(panel, tracerLayer);
@@ -51,10 +48,6 @@ export function createCombatHud(host) {
       shot.append(element("i", "combat-hud-tracer-left"), element("i", "combat-hud-tracer-right"));
       shot.addEventListener("animationend", () => shot.remove(), { once: true });
       tracerLayer.append(shot);
-    },
-    shotResult(hit) {
-      shotResult.dataset.result = hit ? "hit" : "miss";
-      shotResult.textContent = hit ? "LASER HIT" : "LASER MISS";
     },
     update(defence, weapon, criminality, actors, acquiredTarget, firing = false) {
       panel.dataset.firing = String(firing);
