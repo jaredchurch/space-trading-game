@@ -33,7 +33,8 @@ export function createNpc(options = {}) {
 
 export function stepNpc(npc, dt, options = {}) {
   const source = options && typeof options === "object" ? options : {};
-  const { playerPosition, playerCriminality = 0, nearby = [] } = source;
+  const { playerPosition, nearby = [] } = source;
+  let playerCriminality = source.playerCriminality;
   if (!npc || !npc.defence || npc.defence.destroyed || !npc.weapon ||
       !finiteVector(npc.position) || !finiteVector(npc.velocity) || !finiteVector(playerPosition) ||
       !Array.isArray(nearby) || !Number.isFinite(dt) || dt <= 0 || dt > 0.1 ||
