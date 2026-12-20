@@ -187,11 +187,13 @@ function createNavigationOverlay(host, systemId = "Greenhaven", plannedDestinati
   const onFirePointerDown = event => {
     if (event.button !== 0) return;
     event.preventDefault();
-    fireButton.setPointerCapture?.(event.pointerId);
     setFiring(true);
+    try { fireButton.setPointerCapture?.(event.pointerId); } catch { /* Pointer capture is optional; firing has already started. */ }
   };
   const onFirePointerEnd = () => setFiring(false);
   fireButton.addEventListener("pointerdown", onFirePointerDown);
+  window.addEventListener("pointerup", onFirePointerEnd);
+  window.addEventListener("pointercancel", onFirePointerEnd);
   fireButton.addEventListener("pointerup", onFirePointerEnd);
   fireButton.addEventListener("pointercancel", onFirePointerEnd);
   fireButton.addEventListener("lostpointercapture", onFirePointerEnd);
@@ -284,6 +286,8 @@ function createNavigationOverlay(host, systemId = "Greenhaven", plannedDestinati
       for (const marker of npcMarkers.values()) marker.remove();
       npcMarkers.clear();
       fireButton.removeEventListener("pointerdown", onFirePointerDown);
+      window.removeEventListener("pointerup", onFirePointerEnd);
+      window.removeEventListener("pointercancel", onFirePointerEnd);
       fireButton.removeEventListener("pointerup", onFirePointerEnd);
       fireButton.removeEventListener("pointercancel", onFirePointerEnd);
       fireButton.removeEventListener("lostpointercapture", onFirePointerEnd);
