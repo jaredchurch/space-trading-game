@@ -33,13 +33,15 @@ export function createCombatHud(host) {
   status.dataset.band = "lawful";
   const target = element("div", "combat-target-readout", "NO TARGET");
   const contacts = element("div", "combat-contact-list", "SCANNER: NO CONTACTS");
-  const hint = element("div", "combat-hud-hint", "F FIRE · HOLD TO SHOOT");
+  const hint = element("div", "combat-hud-hint", "F OR FIRE BUTTON · HOLD TO SHOOT");
   panel.prepend(title);
   panel.append(status, target, contacts, hint);
   host.append(panel);
 
   return {
-    update(defence, weapon, criminality, actors, acquiredTarget) {
+    update(defence, weapon, criminality, actors, acquiredTarget, firing = false) {
+      panel.dataset.firing = String(firing);
+      hint.textContent = firing ? "WEAPONS FIRING · RELEASE TO STOP" : "F OR FIRE BUTTON · HOLD TO SHOOT";
       const setMeter = (meterState, value, maximum) => {
         const percent = maximum > 0 ? Math.max(0, Math.min(100, value / maximum * 100)) : 0;
         meterState.value.textContent = `${Math.round(percent)}%`;
