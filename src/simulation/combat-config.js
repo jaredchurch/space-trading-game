@@ -4,7 +4,7 @@ export const COMBAT_DEFAULTS = Object.freeze({
   shieldRechargeDelay: 8,
   shieldRechargeRate: 5,
   weapon: Object.freeze({ shotsPerSecond: 4, heatPerShot: 13, coolingPerSecond: 18, maxHeat: 100, rearmHeat: 55, damage: 18, range: 1800 }),
-  scanner: Object.freeze({ playerRange: 4200, civilianRange: 1800, policeRange: 3200, miningRange: 2600 }),
+  scanner: Object.freeze({ playerRange: 4200, civilianRange: 1800, policeRange: 3200, miningRange: 5200 }),
   world: Object.freeze({ maxNpcs: 20, maxAsteroids: 28, activeRange: 4800, spawnInterval: 2.5 })
 });
 
