@@ -239,6 +239,8 @@ function createNavigationOverlay(host, systemId = "Greenhaven", plannedDestinati
       }
       document.removeEventListener("fullscreenchange", updateFullscreenLabel);
       setFiring(false);
+      for (const marker of npcMarkers.values()) marker.remove();
+      npcMarkers.clear();
       fireButton.removeEventListener("pointerdown", onFirePointerDown);
       fireButton.removeEventListener("pointerup", onFirePointerEnd);
       fireButton.removeEventListener("pointercancel", onFirePointerEnd);

@@ -136,6 +136,8 @@ export function createCombatWorldView(scene) {
       effects.length = 0;
       geometries.asteroid.dispose();
       geometries.npc.dispose();
+      geometries.npcEngine.dispose();
+      npcEngineMaterial.dispose();
     }
   };
 }
