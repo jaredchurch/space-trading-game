@@ -68,3 +68,25 @@ test("mouse look is ignored until pointer capture and can be cleared", () => {
     globalThis.document = previousDocument;
   }
 });
+
+
+test("on-screen fire input is held while pressed and clears on release or blur", () => {
+  const previousDocument = globalThis.document;
+  const documentTarget = new EventTarget();
+  documentTarget.pointerLockElement = null;
+  globalThis.document = documentTarget;
+  const target = new EventTarget();
+  const input = createFlightInput(target);
+  try {
+    input.setFire(true);
+    assert.equal(input.read().fire, true);
+    input.setFire(false);
+    assert.equal(input.read().fire, false);
+    input.setFire(true);
+    target.dispatchEvent(new Event("blur"));
+    assert.equal(input.read().fire, false);
+  } finally {
+    input.dispose();
+    globalThis.document = previousDocument;
+  }
+});
