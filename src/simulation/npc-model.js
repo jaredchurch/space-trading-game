@@ -7,6 +7,91 @@ const finiteVector = vector => vector && Number.isFinite(vector.x) && Number.isF
 const length = vector => Math.hypot(vector.x, vector.y, vector.z);
 const normalise = vector => { const size = length(vector) || 1; return { x: vector.x / size, y: vector.y / size, z: vector.z / size }; };
 const separation = (a, b) => length({ x: a.x - b.x, y: a.y - b.y, z: a.z - b.z });
+const clamp = (value, min, max) => Math.max(min, Math.min(max, value));
+
+const PLAYER_AVOIDANCE = Object.freeze({
+  predictionHorizon: 8,
+  separationMargin: 36,
+  recoveryMultiplier: 1.45,
+  lateralBias: 1.2
+});
+
+function stableAvoidanceSide(id) {
+  let hash = 0;
+  for (const character of String(id)) hash = (hash * 31 + character.charCodeAt(0)) | 0;
+  return hash & 1 ? 1 : -1;
+}
+
+/**
+ * Predicts whether an NPC and the player are on a collision course.
+ * Returns a stable evasive direction when avoidance is required.
+ */
+export function calculatePlayerAvoidance(npc, playerPosition, playerVelocity, playerRadius = 28) {
+  if (!npc || !finiteVector(npc.position) || !finiteVector(npc.velocity) ||
+      !finiteVector(playerPosition) || !finiteVector(playerVelocity)) {
+    return { active: false, direction: null, timeToClosestApproach: 0, closestDistance: Infinity, safeDistance: 0 };
+  }
+
+  const relativePosition = {
+    x: playerPosition.x - npc.position.x,
+    y: playerPosition.y - npc.position.y,
+    z: playerPosition.z - npc.position.z
+  };
+  const relativeVelocity = {
+    x: playerVelocity.x - npc.velocity.x,
+    y: playerVelocity.y - npc.velocity.y,
+    z: playerVelocity.z - npc.velocity.z
+  };
+  const speedSquared = relativeVelocity.x ** 2 + relativeVelocity.y ** 2 + relativeVelocity.z ** 2;
+  const timeToClosestApproach = speedSquared > 1e-6
+    ? clamp(-(relativePosition.x * relativeVelocity.x + relativePosition.y * relativeVelocity.y + relativePosition.z * relativeVelocity.z) / speedSquared, 0, PLAYER_AVOIDANCE.predictionHorizon)
+    : 0;
+  const closestOffset = {
+    x: relativePosition.x + relativeVelocity.x * timeToClosestApproach,
+    y: relativePosition.y + relativeVelocity.y * timeToClosestApproach,
+    z: relativePosition.z + relativeVelocity.z * timeToClosestApproach
+  };
+  const closestDistance = length(closestOffset);
+  const currentDistance = length(relativePosition);
+  const safeDistance = Math.max(0, Number.isFinite(npc.collisionRadius) ? npc.collisionRadius : 24) +
+    (Number.isFinite(playerRadius) ? Math.max(0, playerRadius) : 28) + PLAYER_AVOIDANCE.separationMargin;
+  const previous = npc.playerAvoidance;
+
+  if (previous?.active && currentDistance > safeDistance * PLAYER_AVOIDANCE.recoveryMultiplier &&
+      (timeToClosestApproach <= 0.02 || closestDistance > safeDistance * PLAYER_AVOIDANCE.recoveryMultiplier)) {
+    return { active: false, direction: null, timeToClosestApproach, closestDistance, safeDistance };
+  }
+
+  const predictedThreat = timeToClosestApproach > 0.02 &&
+    timeToClosestApproach <= PLAYER_AVOIDANCE.predictionHorizon && closestDistance < safeDistance;
+  if (!previous?.active && currentDistance >= safeDistance && !predictedThreat) {
+    return { active: false, direction: null, timeToClosestApproach, closestDistance, safeDistance };
+  }
+
+  if (previous?.active && finiteVector(previous.direction)) {
+    return { active: true, direction: previous.direction, timeToClosestApproach, closestDistance, safeDistance };
+  }
+
+  // Move away from the predicted player position, with a deterministic lateral
+  // component so head-on encounters do not merely turn into reverse-flight.
+  let lateral = {
+    x: relativeVelocity.y,
+    y: -relativeVelocity.x,
+    z: 0
+  };
+  if (length(lateral) < 1e-5) {
+    lateral = { x: 0, y: relativeVelocity.z, z: -relativeVelocity.y };
+  }
+  if (length(lateral) < 1e-5) lateral = { x: 0, y: 1, z: 0 };
+  lateral = normalise(lateral);
+  const side = stableAvoidanceSide(npc.id);
+  const away = {
+    x: -closestOffset.x + lateral.x * safeDistance * PLAYER_AVOIDANCE.lateralBias * side,
+    y: -closestOffset.y + lateral.y * safeDistance * PLAYER_AVOIDANCE.lateralBias * side,
+    z: -closestOffset.z + lateral.z * safeDistance * PLAYER_AVOIDANCE.lateralBias * side
+  };
+  return { active: true, direction: normalise(away), timeToClosestApproach, closestDistance, safeDistance };
+}
 
 export function createNpc(options = {}) {
   const source = options && typeof options === "object" ? options : {};
@@ -18,6 +103,7 @@ export function createNpc(options = {}) {
   return {
     id, kind: "npc", role, mining: Boolean(mining),
     position: vector(position), velocity: vector(velocity),
+    collisionRadius: Number.isFinite(source.collisionRadius) ? clamp(source.collisionRadius, 8, 80) : 24,
     defence: createShipDefence({ shield, hull }),
     weapon: createWeaponState({
       damage: role === "police" ? 6 : role === "pirate" ? 8 : 0,
@@ -26,7 +112,7 @@ export function createNpc(options = {}) {
     }),
     maxSpeed: Number.isFinite(maxSpeed) ? Math.max(25, Math.min(160, maxSpeed)) : (role === "pirate" ? 85 : role === "police" ? 78 : mining ? 55 : 62),
     turnRate: Number.isFinite(turnRate) ? Math.max(0.1, Math.min(3, turnRate)) : (role === "pirate" ? 1.1 : role === "police" ? 0.95 : 0.8),
-    state: "CRUISE", targetId: null, fleeTimer: 0,
+    state: "CRUISE", targetId: null, fleeTimer: 0, playerAvoidance: { active: false, direction: null },
     detection: "unknown", playerDetection: "unknown", asteroidScannerRange: mining ? 5200 : 0, asteroidContacts: [], criminality: 0
   };
 }
@@ -34,6 +120,8 @@ export function createNpc(options = {}) {
 export function stepNpc(npc, dt, options = {}) {
   const source = options && typeof options === "object" ? options : {};
   const { playerPosition, nearby = [] } = source;
+  const playerVelocity = finiteVector(source.playerVelocity) ? source.playerVelocity : { x: 0, y: 0, z: 0 };
+  const playerRadius = Number.isFinite(source.playerRadius) ? Math.max(0, source.playerRadius) : 28;
   let playerCriminality = source.playerCriminality;
   if (!npc || !npc.defence || npc.defence.destroyed || !npc.weapon ||
       !finiteVector(npc.position) || !finiteVector(npc.velocity) || !finiteVector(playerPosition) ||
@@ -92,6 +180,11 @@ export function stepNpc(npc, dt, options = {}) {
   } else if (length(desired) < 0.01) {
     desired = normalise({ x: 0.25, y: 0.03, z: -1 });
   }
+
+  const avoidance = calculatePlayerAvoidance(npc, playerPosition, playerVelocity, playerRadius);
+  npc.playerAvoidance = { active: avoidance.active, direction: avoidance.active ? avoidance.direction : null };
+  if (avoidance.active) desired = avoidance.direction;
+
   const speed = npc.maxSpeed;
   const turn = Math.min(1, dt * npc.turnRate);
   npc.velocity.x += (desired.x * speed - npc.velocity.x) * turn;

@@ -154,7 +154,7 @@ export function stepLocalWorld(world, player, dt, tuningInput = {}, now = null, 
   for (const asteroid of world.asteroids) stepAsteroid(asteroid, dt);
   for (const npc of world.npcs) {
     rechargeShields(npc.defence, dt, safeNow);
-    events.push(...stepNpc(npc, dt, { playerPosition: player.position, playerCriminality: Number.isFinite(player.criminality) ? Math.max(0, Math.min(100, player.criminality)) : 0, nearby: allActors }));
+    events.push(...stepNpc(npc, dt, { playerPosition: player.position, playerVelocity: finiteVector(player.velocity) ? player.velocity : { x: 0, y: 0, z: 0 }, playerRadius: Number.isFinite(player.collisionRadius) ? player.collisionRadius : 28, playerCriminality: Number.isFinite(player.criminality) ? Math.max(0, Math.min(100, player.criminality)) : 0, nearby: allActors }));
     const playerRange = COMBAT_DEFAULTS.scanner.playerRange;
     const playerDistance = distance(npc.position, player.position);
     npc.playerDetection = playerDistance < playerRange * 0.35 ? "identified"
