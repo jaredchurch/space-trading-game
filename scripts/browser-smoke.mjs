@@ -87,6 +87,7 @@ try {
     const canvas = page.locator("#flight-view canvas");
     await canvas.waitFor({ state: "visible" });
     await page.waitForFunction(() => !document.querySelector("#flight-panel")?.hidden);
+    await page.waitForFunction(() => document.fullscreenElement?.id === "app-root", undefined, { timeout: 1200 }).catch(() => {});
     const launchFullscreen = await page.evaluate(() => document.fullscreenElement?.id === "app-root");
     if (fullscreenSupported) {
       assert.equal(launchFullscreen, true, "Launching must retain application fullscreen mode");
