@@ -2,6 +2,8 @@ import { createShipDefence } from "./ship-defence.js";
 import { createWeaponState, stepWeapon } from "./weapon-model.js";
 
 export const NPC_ROLES = Object.freeze(["cargo", "police", "pirate"]);
+// Collision-envelope radius in simulation units; the flight state has no hull-radius field yet.
+export const PLAYER_COLLISION_RADIUS = 28;
 
 const finiteVector = vector => vector && Number.isFinite(vector.x) && Number.isFinite(vector.y) && Number.isFinite(vector.z);
 const length = vector => Math.hypot(vector.x, vector.y, vector.z);
@@ -26,7 +28,7 @@ function stableAvoidanceSide(id) {
  * Predicts whether an NPC and the player are on a collision course.
  * Returns a stable evasive direction when avoidance is required.
  */
-export function calculatePlayerAvoidance(npc, playerPosition, playerVelocity, playerRadius = 28) {
+export function calculatePlayerAvoidance(npc, playerPosition, playerVelocity, playerRadius = PLAYER_COLLISION_RADIUS) {
   if (!npc || !finiteVector(npc.position) || !finiteVector(npc.velocity) ||
       !finiteVector(playerPosition) || !finiteVector(playerVelocity)) {
     return { active: false, direction: null, timeToClosestApproach: 0, closestDistance: Infinity, safeDistance: 0 };
@@ -121,7 +123,7 @@ export function stepNpc(npc, dt, options = {}) {
   const source = options && typeof options === "object" ? options : {};
   const { playerPosition, nearby = [] } = source;
   const playerVelocity = finiteVector(source.playerVelocity) ? source.playerVelocity : { x: 0, y: 0, z: 0 };
-  const playerRadius = Number.isFinite(source.playerRadius) ? Math.max(0, source.playerRadius) : 28;
+  const playerRadius = Number.isFinite(source.playerRadius) ? Math.max(0, source.playerRadius) : PLAYER_COLLISION_RADIUS;
   let playerCriminality = source.playerCriminality;
   if (!npc || !npc.defence || npc.defence.destroyed || !npc.weapon ||
       !finiteVector(npc.position) || !finiteVector(npc.velocity) || !finiteVector(playerPosition) ||
