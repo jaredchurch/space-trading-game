@@ -96,7 +96,7 @@ try {
     assert.notEqual(await heatValue.textContent(), "0%", "Holding F must fire the laser and generate weapon heat");
     if (isTest) {
       await page.waitForFunction(() => {
-        const text = document.querySelector(".combat-contacts")?.textContent ?? "";
+        const text = document.querySelector(".combat-contact-list")?.textContent ?? "";
         return text && !text.includes("NO CONTACTS");
       }, undefined, { timeout: 3000 });
     }
