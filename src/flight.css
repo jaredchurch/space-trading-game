@@ -213,3 +213,8 @@
 #app-root:fullscreen:has(#flight-panel:not([hidden])) .shell > main{height:100vh;flex:0 0 100vh}
 #app-root:fullscreen:has(#flight-panel:not([hidden])) #flight-panel{height:100vh;flex:0 0 100vh}
 #app-root:fullscreen:has(#flight-panel:not([hidden])) #flight-view{height:100vh;flex:1 1 100vh}
+
+/* Keep the control cluster inside the viewport on narrower desktop layouts. */
+.flight-view .flight-controls{box-sizing:border-box;width:100%}
+.flight-view .flight-controls>div{flex:0 1 auto;min-width:0;max-width:100%}
+.flight-view .flight-controls button{pointer-events:auto}
