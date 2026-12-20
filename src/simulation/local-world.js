@@ -35,7 +35,7 @@ function randomForwardOffset(random, forward) {
   };
   const angle = 0.18 + random() * 0.48;
   const azimuth = random() * Math.PI * 2;
-  const distanceFromPlayer = NPC_VISUAL_RANGE + 400 + random() * (NPC_SCANNER_RANGE - NPC_VISUAL_RANGE - 500);
+  const distanceFromPlayer = NPC_VISUAL_RANGE + 400 + random() * (NPC_SCANNER_RANGE - NPC_VISUAL_RANGE - 700);
   const forwardScale = Math.cos(angle) * distanceFromPlayer;
   const sideScale = Math.sin(angle) * distanceFromPlayer;
   return {
