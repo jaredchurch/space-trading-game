@@ -3,6 +3,10 @@ import { createAsteroid, stepAsteroid } from "./asteroid-model.js";
 import { createNpc, stepNpc, PLAYER_COLLISION_RADIUS } from "./npc-model.js";
 import { rechargeShields } from "./ship-defence.js";
 
+export const NPC_VISUAL_RANGE = 1800;
+export const NPC_SCANNER_RANGE = COMBAT_DEFAULTS.scanner.playerRange;
+export const NPC_DESPAWN_RANGE = NPC_SCANNER_RANGE + 300;
+
 const finiteVector = value => value && Number.isFinite(value.x) && Number.isFinite(value.y) && Number.isFinite(value.z);
 const distance = (a, b) => finiteVector(a) && finiteVector(b) ? Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z) : Infinity;
 const randomVector = (random, radius) => {
@@ -31,7 +35,7 @@ function randomForwardOffset(random, forward) {
   };
   const angle = 0.18 + random() * 0.48;
   const azimuth = random() * Math.PI * 2;
-  const distanceFromPlayer = 650 + random() * 1000;
+  const distanceFromPlayer = NPC_VISUAL_RANGE + 400 + random() * (NPC_SCANNER_RANGE - NPC_VISUAL_RANGE - 500);
   const forwardScale = Math.cos(angle) * distanceFromPlayer;
   const sideScale = Math.sin(angle) * distanceFromPlayer;
   return {
@@ -80,7 +84,7 @@ export function stepLocalWorld(world, player, dt, tuningInput = {}, now = null, 
   world.elapsed += dt;
   world.spawnTimer -= dt;
   const activeRange = COMBAT_DEFAULTS.world.activeRange;
-  world.npcs = world.npcs.slice(-COMBAT_DEFAULTS.world.maxNpcs).filter(actor => actor && actor.defence && !actor.defence.destroyed && finiteVector(actor.position) && distance(actor.position, player.position) < activeRange * 1.25);
+  world.npcs = world.npcs.slice(-COMBAT_DEFAULTS.world.maxNpcs).filter(actor => actor && actor.defence && !actor.defence.destroyed && finiteVector(actor.position) && distance(actor.position, player.position) < NPC_DESPAWN_RANGE);
   world.asteroids = world.asteroids.slice(-COMBAT_DEFAULTS.world.maxAsteroids).filter(actor => actor && actor.defence && !actor.defence.destroyed && finiteVector(actor.position) && distance(actor.position, player.position) < activeRange * 1.25);
 
   if (world.spawnTimer <= 0) {
@@ -155,11 +159,11 @@ export function stepLocalWorld(world, player, dt, tuningInput = {}, now = null, 
   for (const npc of world.npcs) {
     rechargeShields(npc.defence, dt, safeNow);
     events.push(...stepNpc(npc, dt, { playerPosition: player.position, playerVelocity: finiteVector(player.velocity) ? player.velocity : { x: 0, y: 0, z: 0 }, playerRadius: Number.isFinite(player.collisionRadius) ? player.collisionRadius : PLAYER_COLLISION_RADIUS, playerCriminality: Number.isFinite(player.criminality) ? Math.max(0, Math.min(100, player.criminality)) : 0, nearby: allActors }));
-    const playerRange = COMBAT_DEFAULTS.scanner.playerRange;
     const playerDistance = distance(npc.position, player.position);
-    npc.playerDetection = playerDistance < playerRange * 0.35 ? "identified"
-      : playerDistance < playerRange * 0.65 ? "classified"
-      : playerDistance < playerRange ? "detected" : "unknown";
+    npc.visualContact = playerDistance <= NPC_VISUAL_RANGE;
+    npc.playerDetection = playerDistance < NPC_SCANNER_RANGE * 0.35 ? "identified"
+      : playerDistance < NPC_SCANNER_RANGE * 0.65 ? "classified"
+      : playerDistance < NPC_SCANNER_RANGE ? "detected" : "unknown";
     const range = npc.role === "police" ? COMBAT_DEFAULTS.scanner.policeRange
       : npc.mining ? COMBAT_DEFAULTS.scanner.miningRange : COMBAT_DEFAULTS.scanner.civilianRange;
     const separation = distance(npc.position, player.position);
