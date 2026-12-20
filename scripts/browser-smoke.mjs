@@ -98,7 +98,7 @@ try {
       assert.ok(Math.abs(launchViewport.height - launchViewport.innerHeight) <= 2, "Launching must expand the flight viewport to the full display height");
     }
     assert.equal(await page.locator(".flight-speed-readout").isVisible(), true, "Speed must be visible in the flight HUD");
-    assert.match(await page.locator(".flight-speed-readout").textContent(), /^SPEED [0-9.]+ u\\/s$/);
+    assert.match(await page.locator(".flight-speed-readout").textContent(), /^SPEED [0-9.]+ u\/s$/);
     assert.equal(await page.locator(".flight-bottom-hud .scanner-panel").count(), 1, "Scanner must sit in the bottom HUD");
     assert.equal(await page.locator(".flight-bottom-hud .combat-hud").count(), 1, "Ship systems must sit in the bottom HUD");
     const bottomHud = await page.locator(".flight-bottom-hud").boundingBox();
