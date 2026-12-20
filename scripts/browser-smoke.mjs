@@ -152,9 +152,9 @@ try {
     assert.equal(await page.locator("#scanner-contact-name").textContent(), "GREENHAVEN STATION");
     if (isTest) {
       await page.keyboard.down("Shift");
-      await page.keyboard.down("s");
+      await page.keyboard.down("w");
       await page.waitForTimeout(7000);
-      await page.keyboard.up("s");
+      await page.keyboard.up("w");
       await page.keyboard.up("Shift");
       await page.waitForFunction(() => document.querySelector(".docking-panel")?.hidden === true, undefined, { timeout: 2500 });
       assert.equal(await page.locator(".station-direction").isVisible(), true, "Station direction remains available beyond docking-guidance range");
