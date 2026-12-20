@@ -87,6 +87,8 @@ try {
     const canvas = page.locator("#flight-view canvas");
     await canvas.waitFor({ state: "visible" });
     await page.waitForFunction(() => !document.querySelector("#flight-panel")?.hidden);
+    const launchBearing = Number(await page.locator(".station-direction").getAttribute("data-bearing"));
+    assert.ok(Math.abs(Math.abs(launchBearing) - 180) < 5, `Ship must launch facing away from the station; station bearing was ${launchBearing}°`);
     assert.equal(await page.locator(".combat-hud").count(), 1, "Combat HUD must be present in flight");
     const heatValue = page.locator('.combat-meter[data-meter="weapon heat"] strong');
     const fireControl = page.locator(".flight-fire-button");
@@ -113,7 +115,7 @@ try {
     assert.equal(await page.locator("#game-grid").isHidden(), true, "Station services must be hidden in flight");
     assert.equal(await page.locator("#travel-button").isDisabled(), true);
     assert.equal(await page.locator("#market-list button").first().isDisabled(), true);
-    assert.equal(await canvas.getAttribute("aria-label"), "First-person space flight view");
+    assert.equal(await canvas.getAttribute("aria-label"), "Space flight camera view");
     assert.equal(await page.locator(".flight-fullscreen-button").count(), 1);
     const cameraButtons = page.locator(".flight-camera-select");
     assert.equal(await cameraButtons.count(), 4, "All four camera directions must be available in flight");
