@@ -124,8 +124,10 @@ function createNavigationOverlay(host, systemId = "Greenhaven", plannedDestinati
   alignment.append(scope, corrections);
   docking.append(alignment);
   const bottomHud = makeElement("div", "flight-bottom-hud");
-  bottomHud.setAttribute("aria-label", "Flight status and docking guidance");
-  bottomHud.append(docking);
+  bottomHud.setAttribute("aria-label", "Flight status and ship systems");
+  const speedReadout = makeElement("div", "flight-speed-readout", "SPEED 0.0 u/s");
+  speedReadout.setAttribute("aria-label", "Current ship speed");
+  bottomHud.append(scanner, speedReadout);
   const reticle = makeElement("div", "flight-hud-reticle", "＋");
   reticle.setAttribute("aria-hidden", "true");
   const controls = document.querySelector(".flight-controls");
@@ -195,13 +197,13 @@ function createNavigationOverlay(host, systemId = "Greenhaven", plannedDestinati
   fireButton.addEventListener("lostpointercapture", onFirePointerEnd);
   fireButton.addEventListener("contextmenu", event => event.preventDefault());
   controlActions?.append(cameraControls, fireButton, fullscreen);
-  overlay.append(scanner, direction, planned, bottomHud, reticle, controls);
+  overlay.append(direction, planned, docking, bottomHud, reticle, controls);
   host.append(overlay);
 
   const distance = details.querySelector("small");
   distance.id = "station-distance";
   return {
-    update(navigation, guidance, dockingState, dockingComputer, npcs = [], playerPosition = null, playerOrientation = null) {
+    update(navigation, guidance, dockingState, dockingComputer, npcs = [], playerPosition = null, playerOrientation = null, speed = 0) {
       contact.style.left = `${50 + navigation.radarX * 37}%`;
       // Radar top is forward (-Z); a target ahead belongs at the top.
       contact.style.top = `${50 - navigation.radarY * 37}%`;
@@ -223,6 +225,7 @@ function createNavigationOverlay(host, systemId = "Greenhaven", plannedDestinati
       for (const [id, marker] of npcMarkers) if (!activeNpcIds.has(id)) { marker.remove(); npcMarkers.delete(id); }
       bearing.textContent =
         `BEARING ${navigation.bearingDegrees}° · RANGE ${navigation.distance.toLocaleString()} u`;
+      speedReadout.textContent = `SPEED ${Number.isFinite(speed) ? speed.toFixed(1) : "0.0"} u/s`;
       distance.textContent = `${navigation.distance.toLocaleString()} u`;
       arrow.style.transform = `rotate(${navigation.bearingDegrees}deg)`;
       direction.dataset.bearing = String(navigation.bearingDegrees);
@@ -399,12 +402,18 @@ export function startFlight({ systemId = "Greenhaven", plannedDestinationId = nu
     }
 
     const forward = new THREE.Vector3(0, 0, -1).applyQuaternion(state.orientation).normalize();
+    // Weapons follow the selected camera, so a backward/side view fires in that direction
+    // without changing the freighter's actual orientation or flight controls.
+    const aimForward = new THREE.Vector3(0, 0, -1)
+      .applyQuaternion(cameraViewRotations[cameraView])
+      .applyQuaternion(state.orientation)
+      .normalize();
     const shot = stepWeapon(weapon, dt, Boolean(controls.fire));
     if (shot.fired) {
       const origin = { x: state.position.x, y: state.position.y, z: state.position.z };
       const actors = [...world.npcs, ...world.asteroids];
       const outcome = resolvePlayerShot({
-        player: playerActor, weapon, actors, forward,
+        player: playerActor, weapon, actors, forward: aimForward,
         criminality, tuning: combatTuning, now
       });
       const direction = outcome.direction;
@@ -420,7 +429,7 @@ export function startFlight({ systemId = "Greenhaven", plannedDestinationId = nu
     }
 
     const visibleActors = [...world.npcs, ...world.asteroids];
-    const acquiredTarget = findForwardTarget(state.position, forward, visibleActors, {
+    const acquiredTarget = findForwardTarget(state.position, aimForward, visibleActors, {
       range: combatTuning.weapon.targetRange,
       toleranceDegrees: combatTuning.weapon.orientationTolerance
     });
@@ -460,7 +469,7 @@ export function startFlight({ systemId = "Greenhaven", plannedDestinationId = nu
     view.camera.quaternion.copy(state.orientation).multiply(cameraViewRotations[cameraView]);
     const navigation = getStationNavigation(state.position, state.orientation, view.station.position);
     const guidance = getDockingGuidance(state, view.station);
-    navigationHud.update(navigation, guidance, dockingState, dockingComputer, world.npcs, state.position, state.orientation);
+    navigationHud.update(navigation, guidance, dockingState, dockingComputer, world.npcs, state.position, state.orientation, state.velocity.length());
     computerButton.hidden = !dockingComputer.equipped;
     computerButton.textContent = dockingComputer.engaged ? "DISENGAGE DOCKING COMPUTER" : "ENGAGE DOCKING COMPUTER";
     computerButton.disabled = !dockingComputer.engaged && (guidance.distance > 600 || guidance.planeDistance <= 0 || dockingState.status === "docked");
