@@ -414,18 +414,11 @@ export function startFlight({ systemId = "Greenhaven", plannedDestinationId = nu
     setDockingTolerance(value) { return setDockingTolerance(dockingState, value); },
     setCombatTuning(value) {
       if (!testMode) return combatTuning;
-      const previous = combatTuning;
       combatTuning = createCombatTuning(value);
+      // Starting defence values are applied only when a new flight session is created.
+      // Changing them mid-flight must not refill shields, repair hull or destroy the active ship.
       weapon.shotsPerSecond = combatTuning.weapon.shotsPerSecond;
       weapon.coolingPerSecond = combatTuning.weapon.coolingPerSecond;
-      if (combatTuning.playerStartShield !== previous.playerStartShield) {
-        playerDefence.shield = playerDefence.maxShield * combatTuning.playerStartShield / 100;
-        playerDefence.lastDamageAt = playerDefence.shield < playerDefence.maxShield ? world.elapsed : null;
-      }
-      if (combatTuning.playerStartHull !== previous.playerStartHull) {
-        playerDefence.hull = playerDefence.maxHull * combatTuning.playerStartHull / 100;
-        playerDefence.destroyed = playerDefence.hull <= 0;
-      }
       return combatTuning;
     },
     combat: { defence: playerDefence, weapon, criminality, world },
