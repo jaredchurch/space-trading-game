@@ -52,6 +52,10 @@ function createHitSound() {
         oscillator.start(now);
         oscillator.stop(now + 0.14);
       } catch { /* Ignore transient audio-device failures. */ }
+    },
+    dispose() {
+      if (context && context.state !== "closed") context.close().catch(() => {});
+      context = null;
     }
   };
 }
@@ -497,6 +501,7 @@ export function startFlight({ systemId = "Greenhaven", plannedDestinationId = nu
   };
   const notifyDockingError = message => { computerButton.title = message; computerButton.dataset.error = "true"; };
   const onKeyDown = event => {
+    if (event.code === "KeyF" && !event.repeat) hitSound.activate();
     if (event.code === "Space" && !event.repeat && dockingState.status === "docked") {
       event.preventDefault();
       const frame = getDockingGuidance(state, view.station);
@@ -573,6 +578,7 @@ export function startFlight({ systemId = "Greenhaven", plannedDestinationId = nu
       input.dispose();
       assistButton.removeEventListener("click", toggleAssist);
       navigationHud.dispose();
+      hitSound.dispose();
       combatHud.dispose();
       combatView.dispose();
       computerButton.removeEventListener("click", () => {});
