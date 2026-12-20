@@ -203,6 +203,21 @@ test("player laser damages a civilian target and records criminality", () => {
   assert.equal(criminality.lastOffenceAt, 12);
 });
 
+test("player laser resolves a confirmed hit when aiming in the reverse camera direction", () => {
+  const player = { position: { x: 0, y: 0, z: 0 } };
+  const target = createNpc({ id: "reverse-camera-hit", role: "pirate", position: { x: 0, y: 0, z: 200 } });
+  const weapon = createWeaponState({ damage: 18, range: 1800 });
+  const criminality = createCriminality();
+  const tuning = createCombatTuning({ weapon: { targetRange: 1200, orientationTolerance: 3, autoAimStrength: 0 } });
+  const result = resolvePlayerShot({
+    player, weapon, actors: [target], forward: { x: 0, y: 0, z: 1 },
+    criminality, tuning, now: 16
+  });
+  assert.equal(result.target.id, "reverse-camera-hit");
+  assert.ok(result.hit.applied > 0);
+  assert.equal(target.defence.shield, 82);
+});
+
 test("NPC starting defence tuning applies to newly spawned ships", () => {
   const world = createLocalWorld(99);
   const player = { position: { x: 0, y: 0, z: 0 }, criminality: 0 };
