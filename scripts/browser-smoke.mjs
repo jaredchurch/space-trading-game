@@ -41,18 +41,88 @@ try {
     page.on("response", response => { if (response.status() >= 400) errors.push(`HTTP ${response.status()}: ${response.url()}`); });
     await page.goto(origin + path, { waitUntil: "networkidle" });
     assert.equal(await page.locator("#flight-view canvas").count(), 0, "Flight renderer must not start on station load");
+    assert.equal(await page.locator("#app-root").count(), 1, "Application root must contain the whole interface");
+    assert.equal(await page.locator("#app-root #game-grid").count(), 1, "Station controls must be inside the full-screen root");
+    assert.equal(await page.locator("#app-root #fullscreen-toggle").count(), 1, "Full-screen control must be available while docked");
+    if (isTest) assert.equal(await page.locator("#app-root .test-tuning-menu").count(), 1, "Test tuning must be inside the full-screen root");
+    else assert.equal(await page.locator(".test-tuning-menu").count(), 0, "Production must not contain test tuning");
     assert.equal(await page.locator("#flight-panel").isHidden(), true, "Flight view must be hidden while docked");
     assert.equal(await page.locator("#game-grid").isVisible(), true, "Station services must be visible while docked");
     assert.equal(await page.locator("#travel-button").textContent(), "LAUNCH");
+    await page.locator("#fullscreen-toggle").click();
+    await page.waitForFunction(() => document.fullscreenElement === document.getElementById("app-root"), undefined, { timeout: 1200 }).catch(() => {});
+    const fullscreenSupported = await page.evaluate(() => Boolean(document.fullscreenElement));
+    if (fullscreenSupported) {
+      assert.equal(await page.evaluate(() => document.fullscreenElement?.id), "app-root", "The application root, not just flight canvas, must enter full-screen");
+      if (isTest) {
+        assert.equal(await page.locator(".test-tuning-toggle").isVisible(), true, "Test tuning must remain visible in full-screen");
+        await page.locator(".test-tuning-toggle").click();
+        assert.equal(await page.locator(".test-tuning-controls").isVisible(), true, "Test tuning controls must remain interactive in full-screen");
+        await page.locator(".test-tuning-toggle").click();
+        assert.equal(await page.locator(".test-tuning-controls").isHidden(), true, "Test tuning panel must remain collapsible in full-screen");
+      }
+    }
+    const creditsBefore = await page.locator("#credits").textContent();
+    await page.locator("#market-list button").first().click();
+    assert.notEqual(await page.locator("#credits").textContent(), creditsBefore, "Station trading action must work in full-screen or windowed mode");
+    if (fullscreenSupported) {
+      await page.keyboard.press("Escape");
+      const escapeExited = await page.waitForFunction(() => document.fullscreenElement === null, undefined, { timeout: 1200 }).then(() => true).catch(() => false);
+      if (!escapeExited) await page.locator("#fullscreen-toggle").click();
+      await page.waitForFunction(() => document.fullscreenElement === null);
+    }
+    if (isTest) {
+      const density = page.locator(".test-tuning-controls label").filter({ hasText: "NPC traffic density" }).locator("input[type=range]");
+      await density.evaluate(input => {
+        input.value = "100";
+        input.dispatchEvent(new Event("input", { bubbles: true }));
+      });
+      const equipment = page.locator(".test-tuning-controls label").filter({ hasText: "Docking computer installed" }).locator("input[type=checkbox]");
+      await equipment.evaluate(input => {
+        input.checked = true;
+        input.dispatchEvent(new Event("change", { bubbles: true }));
+      });
+    }
     await page.locator("#travel-button").click();
     const canvas = page.locator("#flight-view canvas");
     await canvas.waitFor({ state: "visible" });
     await page.waitForFunction(() => !document.querySelector("#flight-panel")?.hidden);
+    assert.equal(await page.locator(".combat-hud").count(), 1, "Combat HUD must be present in flight");
+    const heatValue = page.locator('.combat-meter[data-meter="weapon heat"] strong');
+    await page.keyboard.down("f");
+    await page.waitForTimeout(350);
+    await page.keyboard.up("f");
+    await page.waitForFunction(() => document.querySelector('.combat-meter[data-meter="weapon heat"] strong')?.textContent !== "0%");
+    assert.notEqual(await heatValue.textContent(), "0%", "Holding F must fire the laser and generate weapon heat");
+    if (isTest) {
+      await page.waitForFunction(() => {
+        const text = document.querySelector(".combat-contacts")?.textContent ?? "";
+        return text && !text.includes("NO CONTACTS");
+      }, undefined, { timeout: 3000 });
+    }
     assert.equal(await page.locator("#game-grid").isHidden(), true, "Station services must be hidden in flight");
     assert.equal(await page.locator("#travel-button").isDisabled(), true);
     assert.equal(await page.locator("#market-list button").first().isDisabled(), true);
     assert.equal(await canvas.getAttribute("aria-label"), "First-person space flight view");
     assert.equal(await page.locator(".flight-fullscreen-button").count(), 1);
+    await page.waitForFunction(() => document.fullscreenElement === document.getElementById("app-root"), undefined, { timeout: 1200 }).catch(() => {});
+    const flightFullscreenActive = await page.evaluate(() => document.fullscreenElement?.id === "app-root");
+    if (flightFullscreenActive) {
+      await page.locator(".flight-fullscreen-button").click();
+      await page.waitForFunction(() => document.fullscreenElement === null);
+      await page.locator(".flight-fullscreen-button").click();
+      await page.waitForFunction(() => document.fullscreenElement?.id === "app-root");
+      await page.locator(".flight-fullscreen-button").click();
+      await page.waitForFunction(() => document.fullscreenElement === null);
+    } else {
+      await page.locator(".flight-fullscreen-button").click();
+      await page.waitForFunction(() => document.fullscreenElement?.id === "app-root", undefined, { timeout: 1200 }).catch(() => {});
+      if (await page.evaluate(() => Boolean(document.fullscreenElement))) {
+        await page.locator(".flight-fullscreen-button").click();
+        await page.waitForFunction(() => document.fullscreenElement === null);
+      }
+    }
+    assert.equal(await page.locator("#game-grid").isHidden(), true, "Full-screen changes must not alter flight mode");
     assert.equal(await page.locator(".docking-panel").count(), 1);
     assert.match(await page.locator("#dock-status").textContent(), /PORT/);
     assert.equal(await page.locator("#scanner-contact-name").textContent(), "GREENHAVEN STATION");

@@ -5,6 +5,25 @@ import { createFlightScene } from "./rendering/flight-scene.js";
 import { getStationNavigation } from "./navigation/system-world.js";
 import { DOCKING_PORT, createDockingState, getDockingGuidance, getDockingLimits, setDockingTolerance, updateDocking, validateFlightState } from "./simulation/docking-model.js";
 import { createDockingComputerState, engageDockingComputer, disengageDockingComputer, setDockingComputerEquipment, setDockingComputerFailureProbability, updateDockingComputer } from "./simulation/docking-computer.js";
+import * as THREE from "three";
+import { COMBAT_DEFAULTS, createCombatTuning } from "./simulation/combat-config.js";
+import { createShipDefence, applyShipDamage, rechargeShields } from "./simulation/ship-defence.js";
+import { createWeaponState, stepWeapon } from "./simulation/weapon-model.js";
+import { createCriminality, decayCriminality } from "./simulation/criminality-model.js";
+import { createLocalWorld, stepLocalWorld } from "./simulation/local-world.js";
+import { asteroidImpactDamage } from "./simulation/asteroid-model.js";
+import { findForwardTarget } from "./simulation/combat-targeting.js";
+import { resolvePlayerShot, applyNpcAttack } from "./gameplay/combat-service.js";
+import { createCombatWorldView } from "./rendering/combat-world-view.js";
+import { createCombatHud } from "./rendering/combat-hud.js";
+
+function distanceToSegment(point, start, end) {
+  const segment = end.clone().sub(start);
+  const lengthSq = segment.lengthSq();
+  if (lengthSq <= 0) return point.distanceTo(start);
+  const t = THREE.MathUtils.clamp(point.clone().sub(start).dot(segment) / lengthSq, 0, 1);
+  return point.distanceTo(start.clone().addScaledVector(segment, t));
+}
 
 function makeElement(tag, className, text) {
   const node = document.createElement(tag);
@@ -70,20 +89,21 @@ function createNavigationOverlay(host, systemId = "Greenhaven", plannedDestinati
   const reticle = makeElement("div", "flight-hud-reticle", "＋");
   reticle.setAttribute("aria-hidden", "true");
   const controls = makeElement("div", "flight-hud-controls",
-    "W/S THRUST · SHIFT BOOST · ↑/↓ PITCH · ←/→ ROLL · A/D YAW · X ASSIST · J HYPERSPACE JUMP · C DOCKING COMPUTER · SPACE UNDOCK");
+    "W/S THRUST · SHIFT BOOST · ↑/↓ PITCH · ←/→ ROLL · A/D YAW · X ASSIST · F FIRE · J HYPERSPACE JUMP · C DOCKING COMPUTER · SPACE UNDOCK");
   const fullscreen = makeElement("button", "flight-fullscreen-button", "⛶ FULL SCREEN");
   fullscreen.type = "button";
   fullscreen.setAttribute("aria-label", "Enter full-screen flight view");
   fullscreen.addEventListener("click", async () => {
     try {
-      if (document.fullscreenElement === host) await document.exitFullscreen();
-      else if (!document.fullscreenElement && host.requestFullscreen) await host.requestFullscreen();
+      const root = document.querySelector("#app-root");
+      if (document.fullscreenElement === root) await document.exitFullscreen();
+      else if (!document.fullscreenElement && root?.requestFullscreen) await root.requestFullscreen();
     } catch {
       fullscreen.title = "Full-screen mode is unavailable in this browser";
     }
   });
   const updateFullscreenLabel = () => {
-    const active = document.fullscreenElement === host;
+    const active = document.fullscreenElement === document.querySelector("#app-root");
     fullscreen.textContent = active ? "× EXIT FULL SCREEN" : "⛶ FULL SCREEN";
     fullscreen.setAttribute("aria-label", active ? "Exit full-screen flight view" : "Enter full-screen flight view");
   };
@@ -146,7 +166,7 @@ function createNavigationOverlay(host, systemId = "Greenhaven", plannedDestinati
   };
 }
 
-export function startFlight({ systemId = "Greenhaven", plannedDestinationId = null, dockingComputerEquipped = false, dockingComputerFailureProbability = 2, dockingTolerancePercent = 125, onFlightReady = () => {}, onDocked = () => {}, onJump = () => null } = {}) {
+export function startFlight({ systemId = "Greenhaven", plannedDestinationId = null, dockingComputerEquipped = false, dockingComputerFailureProbability = 2, dockingTolerancePercent = 125, testMode = false, combatTuning: tuningInput = {}, criminalityValue = 0, shipShields = 100, shipHull = 100, onFlightReady = () => {}, onDocked = () => {}, onJump = () => null, onDestroyed = () => {} } = {}) {
   const host = document.querySelector("#flight-view");
   if (!host) return null;
   const status = document.querySelector("#flight-speed");
@@ -155,6 +175,24 @@ export function startFlight({ systemId = "Greenhaven", plannedDestinationId = nu
   const input = createFlightInput(window);
   const view = createFlightScene(host, systemId);
   view.ship.visible = false;
+  let combatTuning = createCombatTuning(testMode ? tuningInput : {});
+  const playerDefence = createShipDefence({
+    shield: testMode ? COMBAT_DEFAULTS.maxShield * combatTuning.playerStartShield / 100 : shipShields,
+    hull: testMode ? COMBAT_DEFAULTS.maxHull * combatTuning.playerStartHull / 100 : shipHull
+  });
+  if (playerDefence.shield < playerDefence.maxShield) playerDefence.lastDamageAt = 0;
+  const weapon = createWeaponState({
+    ...COMBAT_DEFAULTS.weapon,
+    shotsPerSecond: combatTuning.weapon.shotsPerSecond,
+    coolingPerSecond: combatTuning.weapon.coolingPerSecond
+  });
+  const criminality = createCriminality(criminalityValue);
+  const world = createLocalWorld(testMode ? (systemId === "Ironfall" ? 1338 : 1337) : null);
+  const combatView = createCombatWorldView(view.scene);
+  const combatHud = createCombatHud(host);
+  const playerActor = { id: "player", kind: "player", position: state.position, defence: playerDefence, criminality: criminality.value };
+  const collisionCooldowns = new Map();
+  let destructionNotified = false;
   const launchFrame = getDockingGuidance(state, view.station);
   state.position.copy(launchFrame.portPosition).addScaledVector(launchFrame.outward, DOCKING_PORT.safeRecoveryDistance);
   state.orientation.copy(launchFrame.portOrientation);
@@ -173,8 +211,84 @@ export function startFlight({ systemId = "Greenhaven", plannedDestinationId = nu
   const update = dt => {
     let computerInput = null;
     if (dockingComputer.engaged) computerInput = updateDockingComputer(dockingComputer, state, view.station, dockingState);
-    if (dockingState.status !== "docked" && !computerInput?.fault) stepFlight(state, computerInput || input.read(), dt);
+    const controls = computerInput || input.read();
+    const previousPosition = state.position.clone();
+    if (dockingState.status !== "docked" && !computerInput?.fault) stepFlight(state, controls, dt);
     if (computerInput?.fault) dockingState.message = dockingComputer.faultMessage;
+
+    const now = world.elapsed + dt;
+    decayCriminality(criminality, dt, undefined, now);
+    playerActor.criminality = criminality.value;
+    rechargeShields(playerDefence, dt, now);
+    const stationPosition = view.station.position;
+    const tradeRouteEnd = new THREE.Vector3(2200, -650, -7600);
+    const asteroidFieldCentre = new THREE.Vector3(4400, 0, -5200);
+    const npcEvents = stepLocalWorld(world, playerActor, dt, combatTuning, now, {
+      stationPosition,
+      tradeRouteEnd,
+      nearTradeRoute: distanceToSegment(state.position, stationPosition, tradeRouteEnd) < 1400,
+      nearAsteroidField: state.position.distanceTo(asteroidFieldCentre) < 3200
+    });
+    for (const event of npcEvents) {
+      const target = event.targetId === "player" ? playerActor : world.npcs.find(actor => actor.id === event.targetId);
+      const attacker = world.npcs.find(actor => actor.id === event.attackerId);
+      if (!target || !attacker) continue;
+      combatView.beam(attacker.position, target.position, attacker.role === "police" ? 0x7db7ff : 0xff8874);
+      const outcome = applyNpcAttack(target, event.damage, now);
+      if (outcome.destroyed) combatView.explosion(target.position, target.kind === "player" ? 0xff5d55 : 0xffa16b);
+    }
+
+    const activeAsteroidIds = new Set(world.asteroids.map(asteroid => asteroid.id));
+    for (const id of collisionCooldowns.keys()) if (!activeAsteroidIds.has(id)) collisionCooldowns.delete(id);
+    for (const asteroid of world.asteroids) {
+      const asteroidPosition = new THREE.Vector3(asteroid.position.x, asteroid.position.y, asteroid.position.z);
+      const separation = distanceToSegment(asteroidPosition, previousPosition, state.position);
+      if (separation < asteroid.radius + 12) {
+        const lastImpact = collisionCooldowns.get(asteroid.id) ?? -Infinity;
+        if (now - lastImpact >= 1.5) {
+          const relativeSpeed = state.velocity.clone().sub(new THREE.Vector3(asteroid.velocity.x, asteroid.velocity.y, asteroid.velocity.z)).length();
+          const damage = asteroidImpactDamage(relativeSpeed);
+          if (damage > 0) {
+            applyShipDamage(playerDefence, damage, now);
+            combatView.explosion(state.position, 0xffc978);
+          }
+          collisionCooldowns.set(asteroid.id, now);
+        }
+      }
+    }
+
+    const forward = new THREE.Vector3(0, 0, -1).applyQuaternion(state.orientation).normalize();
+    const shot = stepWeapon(weapon, dt, Boolean(controls.fire));
+    if (shot.fired) {
+      const origin = { x: state.position.x, y: state.position.y, z: state.position.z };
+      const actors = [...world.npcs, ...world.asteroids];
+      const outcome = resolvePlayerShot({
+        player: playerActor, weapon, actors, forward,
+        criminality, tuning: combatTuning, now
+      });
+      const direction = outcome.direction;
+      const end = outcome.target
+        ? outcome.target.position
+        : { x: origin.x + direction.x * weapon.range, y: origin.y + direction.y * weapon.range, z: origin.z + direction.z * weapon.range };
+      combatView.beam(origin, end, outcome.target?.role === "pirate" ? 0xff8874 : 0x8ce8ff);
+      if (outcome.hit?.destroyed) combatView.explosion(outcome.target.position, outcome.target.kind === "asteroid" ? 0xffc978 : 0xff9c72);
+    }
+
+    const visibleActors = [...world.npcs, ...world.asteroids];
+    const acquiredTarget = findForwardTarget(state.position, forward, visibleActors, {
+      range: combatTuning.weapon.targetRange,
+      toleranceDegrees: combatTuning.weapon.orientationTolerance
+    });
+    combatView.sync(world);
+    combatView.stepEffects(dt);
+    combatHud.update(playerDefence, weapon, criminality, visibleActors, acquiredTarget);
+    if (playerDefence.destroyed && !destructionNotified) {
+      destructionNotified = true;
+      loop.stop();
+      onDestroyed({ systemId, criminality: criminality.value });
+      return;
+    }
+
     view.station.rotation.z += dt * DOCKING_PORT.stationAngularSpeed;
     if (!validateFlightState(state)) {
       state.position.set(0, 0, 0);
@@ -220,7 +334,7 @@ export function startFlight({ systemId = "Greenhaven", plannedDestinationId = nu
     if (dockingComputer.engaged) disengageDockingComputer(dockingComputer);
     else { const result = engageDockingComputer(dockingComputer, state, view.station, dockingState); if (!result.ok) computerButton.title = result.error; }
   });
-  host.append(computerButton);
+  (document.querySelector(".flight-controls > div") ?? host).append(computerButton);
   const loop = createFixedStepLoop({ update, render });
 
   const toggleAssist = () => {
@@ -230,6 +344,10 @@ export function startFlight({ systemId = "Greenhaven", plannedDestinationId = nu
   };
   assistButton.addEventListener("click", toggleAssist);
   const resetForArrival = arrivalPosition => {
+    world.npcs.length = 0;
+    world.asteroids.length = 0;
+    collisionCooldowns.clear();
+    combatView.sync(world);
     state.position.set(arrivalPosition.x, arrivalPosition.y, arrivalPosition.z);
     state.velocity.set(0, 0, 0);
     state.orientation.identity();
@@ -294,6 +412,23 @@ export function startFlight({ systemId = "Greenhaven", plannedDestinationId = nu
     setDockingComputerEquipment(value) { setDockingComputerEquipment(dockingComputer, value); },
     setDockingComputerFailureProbability(value) { setDockingComputerFailureProbability(dockingComputer, value); },
     setDockingTolerance(value) { return setDockingTolerance(dockingState, value); },
+    setCombatTuning(value) {
+      if (!testMode) return combatTuning;
+      const previous = combatTuning;
+      combatTuning = createCombatTuning(value);
+      weapon.shotsPerSecond = combatTuning.weapon.shotsPerSecond;
+      weapon.coolingPerSecond = combatTuning.weapon.coolingPerSecond;
+      if (combatTuning.playerStartShield !== previous.playerStartShield) {
+        playerDefence.shield = playerDefence.maxShield * combatTuning.playerStartShield / 100;
+        playerDefence.lastDamageAt = playerDefence.shield < playerDefence.maxShield ? world.elapsed : null;
+      }
+      if (combatTuning.playerStartHull !== previous.playerStartHull) {
+        playerDefence.hull = playerDefence.maxHull * combatTuning.playerStartHull / 100;
+        playerDefence.destroyed = playerDefence.hull <= 0;
+      }
+      return combatTuning;
+    },
+    combat: { defence: playerDefence, weapon, criminality, world },
     view,
     setCamera(camera) { view.setActiveCamera(camera); },
     setFrameHook(callback) { frameHook = callback; },
@@ -303,6 +438,8 @@ export function startFlight({ systemId = "Greenhaven", plannedDestinationId = nu
       input.dispose();
       assistButton.removeEventListener("click", toggleAssist);
       navigationHud.dispose();
+      combatHud.dispose();
+      combatView.dispose();
       computerButton.removeEventListener("click", () => {});
       computerButton.remove();
       computerButton.onclick = null;

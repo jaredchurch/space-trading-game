@@ -34,17 +34,63 @@ const entry = message => ({ time: nowLabel(), message });
 const totalCargo = cargo => Object.values(cargo).reduce((sum, amount) => sum + amount, 0);
 const validCommodity = commodity => Object.hasOwn(COMMODITIES, commodity);
 
-export function createInitialState() {
+function checkpointSnapshot(state) {
   return {
+    location: state.location,
+    credits: state.credits,
+    cargo: { food: state.cargo?.food ?? 0, machinery: state.cargo?.machinery ?? 0 },
+    shipShields: Number.isFinite(state.shipShields) ? Math.max(0, Math.min(100, state.shipShields)) : 100,
+    shipHull: Number.isFinite(state.shipHull) ? Math.max(0, Math.min(100, state.shipHull)) : 100,
+    capacity: CAPACITY,
+    plannedDestinationSystemId: Object.hasOwn(SYSTEMS, state.plannedDestinationSystemId) ? state.plannedDestinationSystemId : null,
+    trips: state.trips,
+    log: Array.isArray(state.log) ? state.log.slice(0, 30).map(item => ({ time: item.time, message: item.message })) : [],
+    dockingComputerInstalled: state.dockingComputerInstalled === true,
+    criminality: Number.isFinite(state.criminality) ? Math.max(0, Math.min(100, state.criminality)) : 0
+  };
+}
+
+export function addStationCheckpoint(state, location = state?.location) {
+  if (!state || !Object.hasOwn(SYSTEMS, location)) return state;
+  const base = { ...state, location };
+  const history = Array.isArray(state.stationCheckpoints) ? state.stationCheckpoints.slice(-3) : [];
+  const snapshot = checkpointSnapshot(base);
+  if (history.length && history[history.length - 1]?.location === location) history[history.length - 1] = snapshot;
+  else history.push(snapshot);
+  return { ...base, stationCheckpoints: history.slice(-3) };
+}
+
+export function restoreLastStationCheckpoint(state) {
+  const checkpoints = Array.isArray(state?.stationCheckpoints) ? state.stationCheckpoints : [];
+  const checkpoint = checkpoints[checkpoints.length - 1];
+  if (!checkpoint || !Object.hasOwn(SYSTEMS, checkpoint.location)) return state;
+  return {
+    ...state,
+    ...checkpoint,
+    cargo: { ...checkpoint.cargo },
+    log: checkpoint.log.map(item => ({ ...item })),
+    stationCheckpoints: checkpoints
+  };
+}
+
+export function createInitialState() {
+  const initial = {
     credits: 500,
     location: "Greenhaven",
+    plannedDestinationSystemId: null,
     cargo: { food: 0, machinery: 0 },
+    shipShields: 100,
+    shipHull: 100,
     capacity: CAPACITY,
     trips: 0,
     log: [entry("Welcome aboard. Your freighter is docked at Greenhaven. Find a trade route and make your first credits.")],
     dockingComputerInstalled: false,
+    criminality: 0,
+    stationCheckpoints: [],
     savedAt: null
   };
+  initial.stationCheckpoints = [checkpointSnapshot(initial)];
+  return initial;
 }
 
 function result(state, error = null) {
@@ -140,15 +186,64 @@ export function loadGame(storage, saveKey = "starfarer-save-v1") {
       parsed.cargo.food >= 0 && parsed.cargo.machinery >= 0 &&
       parsed.cargo.food + parsed.cargo.machinery <= CAPACITY &&
       Number.isSafeInteger(parsed.trips) && parsed.trips >= 0 &&
-      (parsed.savedAt === undefined || parsed.savedAt === null || (typeof parsed.savedAt === "string" && Number.isFinite(Date.parse(parsed.savedAt))));
+      (parsed.savedAt === undefined || parsed.savedAt === null || (typeof parsed.savedAt === "string" && Number.isFinite(Date.parse(parsed.savedAt)))) &&
+      (parsed.criminality === undefined || (Number.isFinite(parsed.criminality) && parsed.criminality >= 0 && parsed.criminality <= 100)) &&
+      (parsed.shipShields === undefined || (Number.isFinite(parsed.shipShields) && parsed.shipShields >= 0 && parsed.shipShields <= 100)) &&
+      (parsed.shipHull === undefined || (Number.isFinite(parsed.shipHull) && parsed.shipHull >= 0 && parsed.shipHull <= 100)) &&
+      (parsed.plannedDestinationSystemId === undefined || parsed.plannedDestinationSystemId === null || Object.hasOwn(SYSTEMS, parsed.plannedDestinationSystemId));
     if (!validSave) return createInitialState();
 
     const safeLog = Array.isArray(parsed.log)
-      ? parsed.log.filter(item => item && typeof item.time === "string" && typeof item.message === "string")
-        .slice(0, 30)
+      ? parsed.log.slice(0, 30).filter(item => item && typeof item.time === "string" && typeof item.message === "string")
         .map(item => ({ time: item.time.slice(0, 32), message: item.message.slice(0, 300) }))
       : createInitialState().log;
-    return { ...createInitialState(), ...parsed, dockingComputerInstalled: parsed.dockingComputerInstalled === true, log: safeLog, capacity: CAPACITY };
+    const migrated = {
+      ...createInitialState(),
+      location: parsed.location,
+      plannedDestinationSystemId: parsed.plannedDestinationSystemId ?? null,
+      credits: parsed.credits,
+      cargo: { food: parsed.cargo.food, machinery: parsed.cargo.machinery },
+      shipShields: Number.isFinite(parsed.shipShields) ? parsed.shipShields : 100,
+      shipHull: Number.isFinite(parsed.shipHull) ? parsed.shipHull : 100,
+      trips: parsed.trips,
+      dockingComputerInstalled: parsed.dockingComputerInstalled === true,
+      criminality: Number.isFinite(parsed.criminality) ? parsed.criminality : 0,
+      log: safeLog,
+      capacity: CAPACITY,
+      savedAt: parsed.savedAt ?? null
+    };
+    const validCheckpoint = item => item && typeof item === "object" && !Array.isArray(item) &&
+      Object.hasOwn(SYSTEMS, item.location) &&
+      Number.isSafeInteger(item.credits) && item.credits >= 0 &&
+      item.cargo && typeof item.cargo === "object" && !Array.isArray(item.cargo) &&
+      Number.isSafeInteger(item.cargo.food) && item.cargo.food >= 0 &&
+      Number.isSafeInteger(item.cargo.machinery) && item.cargo.machinery >= 0 &&
+      item.cargo.food + item.cargo.machinery <= CAPACITY &&
+      Number.isSafeInteger(item.trips) && item.trips >= 0 &&
+      (item.criminality === undefined || (Number.isFinite(item.criminality) && item.criminality >= 0 && item.criminality <= 100)) &&
+      (item.shipShields === undefined || (Number.isFinite(item.shipShields) && item.shipShields >= 0 && item.shipShields <= 100)) &&
+      (item.shipHull === undefined || (Number.isFinite(item.shipHull) && item.shipHull >= 0 && item.shipHull <= 100)) &&
+      (item.plannedDestinationSystemId === undefined || item.plannedDestinationSystemId === null || Object.hasOwn(SYSTEMS, item.plannedDestinationSystemId)) &&
+      Array.isArray(item.log) && item.log.length <= 30 &&
+      item.log.every(entry => entry && typeof entry.time === "string" && typeof entry.message === "string");
+    const checkpoints = Array.isArray(parsed.stationCheckpoints) && parsed.stationCheckpoints.length <= 3
+      ? parsed.stationCheckpoints.filter(validCheckpoint).slice(-3).map(item => ({
+        location: item.location,
+        credits: item.credits,
+        cargo: { food: item.cargo.food, machinery: item.cargo.machinery },
+        shipShields: Number.isFinite(item.shipShields) ? item.shipShields : 100,
+        shipHull: Number.isFinite(item.shipHull) ? item.shipHull : 100,
+        capacity: CAPACITY,
+        trips: item.trips,
+        log: item.log.map(entry => ({ time: entry.time.slice(0, 32), message: entry.message.slice(0, 300) })),
+        dockingComputerInstalled: item.dockingComputerInstalled === true,
+        criminality: Number.isFinite(item.criminality) ? item.criminality : 0,
+        plannedDestinationSystemId: item.plannedDestinationSystemId ?? null
+      }))
+      : [];
+    migrated.criminality = Number.isFinite(parsed.criminality) ? parsed.criminality : 0;
+    migrated.stationCheckpoints = checkpoints.length ? checkpoints : [checkpointSnapshot(migrated)];
+    return migrated;
   } catch {
     return createInitialState();
   }

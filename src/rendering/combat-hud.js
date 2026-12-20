@@ -1,0 +1,65 @@
+import { criminalityBand } from "../simulation/criminality-model.js";
+
+function element(tag, className, text) {
+  const node = document.createElement(tag);
+  node.className = className;
+  if (text !== undefined) node.textContent = text;
+  return node;
+}
+
+function meter(parent, label) {
+  const row = element("div", "combat-meter");
+  row.dataset.meter = label.toLowerCase();
+  const heading = element("div", "combat-meter-heading");
+  const name = element("span", "", label);
+  const value = element("strong", "", "100%");
+  const track = element("div", "combat-meter-track");
+  const fill = element("i", "combat-meter-fill");
+  track.append(fill);
+  heading.append(name, value);
+  row.append(heading, track);
+  parent.append(row);
+  return { value, fill };
+}
+
+export function createCombatHud(host) {
+  const panel = element("section", "combat-hud");
+  panel.setAttribute("aria-label", "Combat status");
+  const title = element("div", "combat-hud-title", "SHIP SYSTEMS");
+  const shield = meter(panel, "SHIELDS");
+  const hull = meter(panel, "HULL");
+  const heat = meter(panel, "WEAPON HEAT");
+  const status = element("div", "combat-legal-status", "LAW ABIDING");
+  status.dataset.band = "lawful";
+  const target = element("div", "combat-target-readout", "NO TARGET");
+  const contacts = element("div", "combat-contact-list", "SCANNER: NO CONTACTS");
+  const hint = element("div", "combat-hud-hint", "F FIRE · HOLD TO SHOOT");
+  panel.prepend(title);
+  panel.append(status, target, contacts, hint);
+  host.append(panel);
+
+  return {
+    update(defence, weapon, criminality, actors, acquiredTarget) {
+      const setMeter = (meterState, value, maximum) => {
+        const percent = maximum > 0 ? Math.max(0, Math.min(100, value / maximum * 100)) : 0;
+        meterState.value.textContent = `${Math.round(percent)}%`;
+        meterState.fill.style.width = `${percent}%`;
+      };
+      setMeter(shield, defence.shield, defence.maxShield);
+      setMeter(hull, defence.hull, defence.maxHull);
+      setMeter(heat, weapon.heat, weapon.maxHeat);
+      heat.fill.dataset.overheated = String(weapon.overheated);
+      const band = criminalityBand(criminality.value);
+      status.dataset.band = band;
+      status.textContent = band.replaceAll("-", " ").toUpperCase();
+      target.textContent = acquiredTarget
+        ? `TARGET · ${acquiredTarget.actor.kind === "asteroid" ? "ASTEROID" : acquiredTarget.actor.playerDetection === "identified" || acquiredTarget.actor.playerDetection === "classified" ? acquiredTarget.actor.mining ? "MINING CARGO" : acquiredTarget.actor.role.toUpperCase() : "UNKNOWN CONTACT"} · ${Math.round(acquiredTarget.distance)} u`
+        : "NO TARGET";
+      const visible = actors.filter(actor => actor.kind === "npc" && actor.playerDetection !== "unknown");
+      contacts.textContent = visible.length
+        ? `CONTACTS · ${visible.slice(0, 5).map(actor => actor.playerDetection === "detected" ? "UNKNOWN CONTACT" : `${actor.mining ? "MINING CARGO" : actor.role.toUpperCase()} ${actor.playerDetection.toUpperCase()}`).join(" · ")}`
+        : "SCANNER: NO CONTACTS";
+    },
+    dispose() { panel.remove(); }
+  };
+}

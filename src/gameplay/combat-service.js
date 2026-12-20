@@ -1,0 +1,21 @@
+import { applyShipDamage } from "../simulation/ship-defence.js";
+import { addCriminality } from "../simulation/criminality-model.js";
+import { findForwardTarget, assistedDirection, findRayHit } from "../simulation/combat-targeting.js";
+
+export function resolvePlayerShot({ player, weapon, actors, forward, criminality, tuning, now = 0 }) {
+  const candidate = findForwardTarget(player.position, forward, actors, {
+    range: tuning.weapon.targetRange,
+    toleranceDegrees: tuning.weapon.orientationTolerance
+  });
+  const direction = assistedDirection(player.position, forward, candidate, tuning.weapon.autoAimStrength);
+  const target = findRayHit(player.position, direction, actors, { range: weapon.range });
+  if (!target) return { target: null, direction, hit: null };
+  const damage = applyShipDamage(target.actor.defence, weapon.damage, now);
+  if (target.actor.kind === "npc" && target.actor.role === "cargo") addCriminality(criminality, 8, now);
+  return { target: target.actor, direction, hit: damage, distance: target.distance };
+}
+
+export function applyNpcAttack(target, damage, now = 0) {
+  if (!target?.defence) return { applied: 0, destroyed: false };
+  return applyShipDamage(target.defence, damage, now);
+}

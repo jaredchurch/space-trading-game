@@ -1,0 +1,72 @@
+# First-pass space combat implementation defaults
+
+These are initial balancing values for the first playable combat increment. They are deliberately centralised in `src/simulation/combat-config.js` and should be tuned from test-build feedback rather than treated as permanent design constants.
+
+## Player ship and weapon
+
+| Setting | Initial value |
+|---|---:|
+| Maximum shields | 100 |
+| Maximum hull | 100 |
+| Shield recharge delay | 8 seconds after damage |
+| Shield recharge rate | 5 points/second |
+| Hull regeneration | None |
+| Laser damage | 18 per hit |
+| Laser cadence | 4 shots/second |
+| Heat per shot | 13 |
+| Maximum weapon heat | 100 |
+| Cooling rate | 18 heat/second |
+| Re-arm threshold | 55 heat |
+| Laser hit range | 1,800 units |
+| Target acquisition range | 1,200 units |
+| Orientation tolerance | 3 degrees |
+| Auto-aim strength | 0.18 |
+
+Shield and hull condition persist across station visits. If shields are below maximum at launch, automatic recharge begins after the normal eight-second damage-free delay. Hull never regenerates. The weapon fires immediately when triggered, repeats while F is held, and stops when overheated until it cools below the re-arm threshold. Hits are resolved with ray-volume intersection; there is no projectile travel time or ammunition.
+
+## Detection and local simulation
+
+| Setting | Initial value |
+|---|---:|
+| Player scanner range | 4,200 units |
+| Civilian scanner range | 1,800 units |
+| Police scanner range | 3,200 units |
+| Mining-ship asteroid scanner range | 5,200 units |
+| Local active-region radius | 4,800 units |
+| Maximum active NPCs | 20 |
+| Maximum active asteroids | 28 |
+| Population spawn interval | 2.5 seconds |
+
+The local world retains a small boundary margin for actors leaving scanner range, but active actor counts remain hard-capped. Production encounter randomness is non-deterministic. Test mode uses repeatable seeds to make tuning reproducible; seeded randomness is not a security control.
+
+Cargo and police traffic are weighted towards stations and the trade corridor. Pirates are weighted towards trade routes and asteroid fields. Mining ships are cargo-role variants (base speed 55 u/s) and are more common near asteroid fields. Role speeds vary by ±25% per ship.
+
+## NPC behaviour
+
+| Setting | Cargo | Police | Pirate |
+|---|---:|---:|---:|
+| Base cruise speed | 62 u/s | 78 u/s | 85 u/s |
+| Attack damage | — | 6 | 8 |
+| Attack cadence | — | 1.25 s | 1.0 s |
+| Attack range | — | 900 u | 900 u |
+
+- Cargo ships flee from nearby pirates. Individual ships vary around their role speed, so a faster cargo ship can escape while a slower one may be caught.
+- Pirates pursue cargo ships and may attack the player when no cargo target is nearby.
+- Police pursue a locally detected player once criminality reaches 30, otherwise they may engage nearby pirates.
+- Non-police NPCs attempt to flee when hull falls below 30%, or when shields fall below 15% while hull is below 50%.
+- NPC shields recharge using the same delay and rate as the player. NPC lasers use the shared weapon heat, cadence and overheat model.
+- NPC communications and shared sightings are not implemented.
+
+## Criminality, collisions and recovery
+
+- Hitting a cargo-role civilian adds 8 criminality points.
+- Criminality decays by 0.08 points/second after one second without a new offence.
+- The scale runs from lawful through suspicious, criminal and wanted to most wanted.
+- Asteroid impact damage begins above 12 units/second relative impact speed, scales by 0.65 and is capped at 45.
+- Asteroids have 35–70 hull points and radii of 10–36 units.
+- Hull damage persists between flights; no automatic hull repair is included. Player destruction restores the most recent saved station checkpoint, including its hull/shield state. The save retains up to three station-visit snapshots.
+- Surrender, salvage, wreckage, fines, bounty contracts, subsystem damage, hull repair and upgrades remain deferred.
+
+## Test-mode controls
+
+The test build exposes independent 0–100 NPC and asteroid density settings; per-role spawn toggles; player and newly spawned NPC shield/hull percentages; weapon fire rate and cooling; target range; orientation tolerance; and auto-aim strength. These values are session-only and are not exposed in production.
