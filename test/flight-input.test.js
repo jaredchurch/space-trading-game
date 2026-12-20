@@ -18,13 +18,13 @@ test("arrow keys roll left/right and pitch up/down; Q/E remain roll aliases", ()
   const target = new EventTarget();
   const input = createFlightInput(target);
   try {
-    for (const code of ["ArrowLeft", "ArrowUp", "KeyD", "KeyQ", "ShiftLeft"]) {
+    for (const code of ["ArrowLeft", "ArrowUp", "KeyD", "KeyQ", "ShiftLeft", "KeyF"]) {
       target.dispatchEvent(makeEvent("keydown", { code }));
     }
     assert.deepEqual(input.read(), {
-      pitch: 1, yaw: -1, roll: -1, thrust: 0, boost: true, fire: false
+      pitch: 1, yaw: -1, roll: -1, thrust: 0, boost: true, fire: true
     });
-    for (const code of ["ArrowLeft", "ArrowUp", "KeyD", "KeyQ", "ShiftLeft"]) {
+    for (const code of ["ArrowLeft", "ArrowUp", "KeyD", "KeyQ", "ShiftLeft", "KeyF"]) {
       target.dispatchEvent(makeEvent("keyup", { code }));
     }
     for (const code of ["ArrowRight", "ArrowDown", "KeyE"]) {
