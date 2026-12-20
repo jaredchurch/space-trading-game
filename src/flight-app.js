@@ -167,7 +167,13 @@ function createNavigationOverlay(host, systemId = "Greenhaven", plannedDestinati
       contactName.textContent = `${name.toUpperCase()} STATION`;
       direction.querySelector("strong").textContent = `${name.toUpperCase()} STATION`;
     },
-    dispose() { document.removeEventListener("fullscreenchange", updateFullscreenLabel); overlay.remove(); }
+    dispose() {
+      if (document.fullscreenElement === host) document.exitFullscreen?.().catch?.(() => {});
+      document.removeEventListener("fullscreenchange", updateFullscreenLabel);
+      fullscreen.remove();
+      overlay.remove();
+      if (controls) document.querySelector("#flight-panel")?.append(controls);
+    }
   };
 }
 
