@@ -122,7 +122,7 @@ addSlider("Target acquisition range", 100, 3000, 50, testTuning.combat.weapon.ta
 addSlider("Target orientation tolerance", 0.1, 12, 0.1, testTuning.combat.weapon.orientationTolerance, value => updateCombat({ weapon: { ...testTuning.combat.weapon, orientationTolerance: value } }), value => `${value.toFixed(1)}°`);
 addSlider("Auto-aim strength", 0, 1, 0.05, testTuning.combat.weapon.autoAimStrength, value => updateCombat({ weapon: { ...testTuning.combat.weapon, autoAimStrength: value } }), value => `${Math.round(value * 100)}%`);
 const note = document.createElement("small");
-note.textContent = "Session only. Player shield/hull changes apply immediately; NPC starting strength applies to new ships. Other weapon settings apply immediately.";
+note.textContent = "Session only. Player starting shield/hull apply to the next flight session; NPC starting strength applies to new ships. Weapon and targeting settings apply immediately.";
 controls.append(note);
 tuning.append(toggle, controls);
 appRoot?.append(tuning);
