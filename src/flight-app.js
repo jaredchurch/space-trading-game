@@ -245,8 +245,8 @@ export function startFlight({ systemId = "Greenhaven", plannedDestinationId = nu
   const cameraViewRotations = Object.freeze({
     forward: new THREE.Quaternion(),
     backward: new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), Math.PI),
-    left: new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), -Math.PI / 2),
-    right: new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), Math.PI / 2)
+    left: new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), Math.PI / 2),
+    right: new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), -Math.PI / 2)
   });
   const cameraKeys = Object.freeze({ Digit1: "forward", Digit2: "backward", Digit3: "left", Digit4: "right" });
   let cameraView = "forward";
