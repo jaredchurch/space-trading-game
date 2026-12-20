@@ -141,7 +141,7 @@ export function createFlightScene(container, systemId = "Greenhaven") {
   const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: false });
   renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
   renderer.outputColorSpace = THREE.SRGBColorSpace;
-  renderer.domElement.setAttribute("aria-label", "First-person space flight view");
+  renderer.domElement.setAttribute("aria-label", "Space flight camera view");
   renderer.domElement.tabIndex = 0;
   container.replaceChildren(renderer.domElement);
 
