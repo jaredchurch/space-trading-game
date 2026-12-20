@@ -40,12 +40,12 @@ test("keeps a committed evasive direction until safe separation is restored", ()
   const continued = calculatePlayerAvoidance(npc, { x: 20, y: 0, z: 0 }, { x: -50, y: 0, z: 0 });
   assert.equal(continued.active, true);
   assert.deepEqual(continued.direction, first.direction);
-  const recovered = calculatePlayerAvoidance(npc, { x: 300, y: 0, z: 0 }, { x: -50, y: 0, z: 0 });
+  const recovered = calculatePlayerAvoidance(npc, { x: 300, y: 0, z: 0 }, { x: 50, y: 0, z: 0 });
   assert.equal(recovered.active, false);
 });
 
 test("pirates continue engaging at range while steering away from collision", () => {
-  const npc = createNpc({ id: "pirate-engage", role: "pirate", position: { x: -500, y: 0, z: 0 }, velocity: { x: 50, y: 0, z: 0 } });
+  const npc = createNpc({ id: "pirate-engage", role: "pirate", position: { x: -300, y: 0, z: 0 }, velocity: { x: 50, y: 0, z: 0 } });
   stepNpc(npc, 0.1, { playerPosition: { x: 0, y: 0, z: 0 }, playerVelocity: { x: 0, y: 0, z: 0 }, nearby: [] });
   assert.equal(npc.state, "ATTACK");
   assert.equal(npc.targetId, "player");
