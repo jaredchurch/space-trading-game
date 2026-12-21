@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { createFlightState, getSignedForwardSpeed, stepFlight, toggleFlightAssist } from "../src/simulation/flight-model.js";
+import { createSolarHeatState, updateSolarHeat } from "../src/simulation/solar-heat.js";
 
 const neutral = { pitch: 0, yaw: 0, roll: 0, thrust: 0 };
 
@@ -81,4 +82,40 @@ test("signed forward speed excludes lateral drift", () => {
   const state = createFlightState();
   state.velocity.set(8, 0, -12);
   assert.equal(getSignedForwardSpeed(state), 12);
+});
+
+
+test("solar heat rises progressively as the ship approaches the sun", () => {
+  const state = createSolarHeatState();
+  updateSolarHeat(state, 4 * 1000, 1000, 1);
+  const outerHeat = state.temperature;
+  updateSolarHeat(state, 1.2 * 1000, 1000, 1);
+  assert.ok(state.temperature > outerHeat);
+  assert.ok(state.temperature > 10);
+});
+
+test("solar heat cools after retreating beyond the danger radius", () => {
+  const state = createSolarHeatState();
+  updateSolarHeat(state, 1.2 * 1000, 1000, 1);
+  const heated = state.temperature;
+  updateSolarHeat(state, 5 * 1000, 1000, 1);
+  assert.ok(state.temperature < heated);
+  updateSolarHeat(state, 5 * 1000, 1000, 20);
+  assert.equal(state.temperature, 0);
+});
+
+test("sustained proximity to the photosphere overheats and destroys the ship", () => {
+  const state = createSolarHeatState();
+  let result = { destroyed: false };
+  for (let frame = 0; frame < 600 && !result.destroyed; frame += 1) {
+    result = updateSolarHeat(state, 1.08 * 1000, 1000, 1 / 60);
+  }
+  assert.equal(result.destroyed, true);
+  assert.equal(state.temperature, 100);
+});
+
+test("solar heat ignores invalid frame inputs", () => {
+  const state = createSolarHeatState();
+  assert.equal(updateSolarHeat(state, 1000, 1000, 0).temperature, 0);
+  assert.equal(updateSolarHeat(state, Number.NaN, 1000, 1).temperature, 0);
 });
