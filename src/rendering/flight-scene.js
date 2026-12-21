@@ -1,5 +1,5 @@
 import * as THREE from "three";
-import { SYSTEM_OBJECTS } from "../navigation/system-world.js";
+import { SYSTEM_OBJECTS, SYSTEM_ENVIRONMENTS } from "../navigation/system-world.js";
 
 function createFreighter() {
   const ship = new THREE.Group();
@@ -146,9 +146,26 @@ export function createFlightScene(container, systemId = "Greenhaven") {
   container.replaceChildren(renderer.domElement);
 
   scene.add(new THREE.HemisphereLight(0x9eb9d8, 0x101521, 2.0));
-  const sunLight = new THREE.PointLight(0xffe0b0, 2400, 0, 2);
-  sunLight.position.set(1200, 600, -4000);
+  const environment = SYSTEM_ENVIRONMENTS[systemId] ?? SYSTEM_ENVIRONMENTS.Greenhaven;
+  const sunLight = new THREE.PointLight(environment.sun.colour, environment.sun.lightIntensity, 0, 2);
+  sunLight.position.set(environment.sun.position.x, environment.sun.position.y, environment.sun.position.z);
   scene.add(sunLight);
+
+  const sun = new THREE.Group();
+  sun.name = "System primary star";
+  const sunCoreMaterial = new THREE.MeshBasicMaterial({ color: environment.sun.colour });
+  const sunCore = new THREE.Mesh(new THREE.SphereGeometry(environment.sun.radius, 48, 32), sunCoreMaterial);
+  sun.add(sunCore);
+  const coronaMaterial = new THREE.MeshBasicMaterial({
+    color: environment.sun.colour, transparent: true, opacity: 0.16,
+    blending: THREE.AdditiveBlending, depthWrite: false
+  });
+  const corona = new THREE.Mesh(new THREE.SphereGeometry(environment.sun.radius * 1.28, 32, 24), coronaMaterial);
+  sun.add(corona);
+  sun.position.set(environment.sun.position.x, environment.sun.position.y, environment.sun.position.z);
+  sun.userData.systemId = systemId;
+  scene.add(sun);
+  renderer.domElement.dataset.systemSun = systemId;
 
   const stars = new THREE.BufferGeometry();
   const positions = new Float32Array(1800 * 3);
@@ -167,6 +184,70 @@ export function createFlightScene(container, systemId = "Greenhaven") {
   }
   stars.setAttribute("position", new THREE.BufferAttribute(positions, 3));
   scene.add(new THREE.Points(stars, new THREE.PointsMaterial({ color: 0xd5e7ff, size: 9, sizeAttenuation: true })));
+
+  // A closer, camera-relative star layer creates readable parallax and travel
+  // streaks. Stars drift opposite the ship velocity and recycle ahead of it.
+  const travelStarCount = 360;
+  const travelStarRadius = 10500;
+  const travelStarPositions = new Float32Array(travelStarCount * 2 * 3);
+  const travelStarGeometry = new THREE.BufferGeometry();
+  const travelStarAttribute = new THREE.BufferAttribute(travelStarPositions, 3);
+  travelStarAttribute.setUsage(THREE.DynamicDrawUsage);
+  travelStarGeometry.setAttribute("position", travelStarAttribute);
+  const travelStarMaterial = new THREE.LineBasicMaterial({
+    color: environment.starfieldColour, transparent: true, opacity: 0.82,
+    blending: THREE.AdditiveBlending
+  });
+  const travelStars = new THREE.LineSegments(travelStarGeometry, travelStarMaterial);
+  travelStars.frustumCulled = false;
+  scene.add(travelStars);
+  let travelRandomState = systemId === "Ironfall" ? 0x1f0fa11 : 0x6a11e5;
+  const travelRandom = () => {
+    travelRandomState = (travelRandomState * 1664525 + 1013904223) >>> 0;
+    return travelRandomState / 4294967296;
+  };
+  const randomStarPosition = (forward = null) => {
+    if (forward && forward.lengthSq() > 0.0001) {
+      const direction = forward.clone().normalize();
+      const reference = Math.abs(direction.y) > 0.92 ? new THREE.Vector3(0, 0, 1) : new THREE.Vector3(0, 1, 0);
+      const right = new THREE.Vector3().crossVectors(direction, reference).normalize();
+      const up = new THREE.Vector3().crossVectors(right, direction).normalize();
+      const angle = travelRandom() * Math.PI * 2;
+      const spread = (travelRandom() * 0.8 + 0.2) * 4600;
+      return direction.clone().multiplyScalar(6500 + travelRandom() * 3500)
+        .addScaledVector(right, Math.cos(angle) * spread)
+        .addScaledVector(up, Math.sin(angle) * spread);
+    }
+    const direction = new THREE.Vector3(travelRandom() * 2 - 1, travelRandom() * 2 - 1, travelRandom() * 2 - 1).normalize();
+    return direction.multiplyScalar(1800 + travelRandom() * (travelStarRadius - 1800));
+  };
+  const travelStarVectors = Array.from({ length: travelStarCount }, () => randomStarPosition());
+  const updateTravelStars = (position, velocity, dt) => {
+    travelStars.position.copy(position);
+    const speed = velocity.length();
+    const direction = speed > 0.05 ? velocity.clone().normalize() : new THREE.Vector3(0, 0, -1);
+    const drift = velocity.clone().multiplyScalar(Math.max(0, Math.min(0.1, dt)));
+    const streakLength = Math.min(150, 3 + speed * 0.065);
+    for (let index = 0; index < travelStarCount; index += 1) {
+      const star = travelStarVectors[index];
+      star.sub(drift);
+      if (star.lengthSq() > travelStarRadius * travelStarRadius || star.lengthSq() < 900 * 900) {
+        travelStarVectors[index] = randomStarPosition(direction);
+      }
+      const current = travelStarVectors[index];
+      const offset = index * 6;
+      travelStarPositions[offset] = current.x;
+      travelStarPositions[offset + 1] = current.y;
+      travelStarPositions[offset + 2] = current.z;
+      travelStarPositions[offset + 3] = current.x - direction.x * streakLength;
+      travelStarPositions[offset + 4] = current.y - direction.y * streakLength;
+      travelStarPositions[offset + 5] = current.z - direction.z * streakLength;
+    }
+    travelStarAttribute.needsUpdate = true;
+    travelStars.computeBoundingSphere();
+    renderer.domElement.dataset.travelSpeed = speed.toFixed(1);
+  };
+  updateTravelStars(new THREE.Vector3(), new THREE.Vector3(), 0);
 
   const planet = new THREE.Mesh(
     new THREE.SphereGeometry(720, 48, 32),
@@ -214,8 +295,30 @@ export function createFlightScene(container, systemId = "Greenhaven") {
       station.position.set(stationDefinition.position.x, stationDefinition.position.y, stationDefinition.position.z);
       station.name = stationDefinition.name;
       station.userData = { id: stationDefinition.id, type: stationDefinition.type, dockingPort: station.userData.dockingPort };
+      const nextEnvironment = SYSTEM_ENVIRONMENTS[nextSystemId] ?? SYSTEM_ENVIRONMENTS.Greenhaven;
+      sun.position.set(nextEnvironment.sun.position.x, nextEnvironment.sun.position.y, nextEnvironment.sun.position.z);
+      sun.userData.systemId = nextSystemId;
+      sunCoreMaterial.color.setHex(nextEnvironment.sun.colour);
+      coronaMaterial.color.setHex(nextEnvironment.sun.colour);
+      sunLight.position.copy(sun.position);
+      sunLight.color.setHex(nextEnvironment.sun.colour);
+      sunLight.intensity = nextEnvironment.sun.lightIntensity;
+      travelStarMaterial.color.setHex(nextEnvironment.starfieldColour);
+      travelRandomState = nextSystemId === "Ironfall" ? 0x1f0fa11 : 0x6a11e5;
+      for (let index = 0; index < travelStarCount; index += 1) travelStarVectors[index] = randomStarPosition();
+      renderer.domElement.dataset.systemSun = nextSystemId;
+      updateTravelStars(new THREE.Vector3(), new THREE.Vector3(), 0);
     },
+    updateTravel(position, velocity, dt) { updateTravelStars(position, velocity, dt); },
     render() { renderer.render(scene, activeCamera); },
-    dispose() { observer.disconnect(); renderer.dispose(); container.replaceChildren(); }
+    dispose() {
+      observer.disconnect();
+      travelStarGeometry.dispose();
+      travelStarMaterial.dispose();
+      sunCoreMaterial.dispose();
+      coronaMaterial.dispose();
+      renderer.dispose();
+      container.replaceChildren();
+    }
   };
 }
