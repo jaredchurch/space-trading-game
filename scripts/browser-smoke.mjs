@@ -84,13 +84,23 @@ try {
       });
     }
     await page.locator("#travel-button").click();
-    // The renderer inserts its canvas before the launch transition's final
-    // render exposes the flight panel. Wait for the mode transition first so
-    // Playwright does not mistake the briefly hidden canvas for a failed launch.
-    await page.waitForFunction(() => {
+    // Wait for either a completed launch or the app's explicit launch-failure
+    // notification. If startup fails, include captured browser errors so CI
+    // reports the actual renderer exception instead of a generic timeout.
+    const launchState = await page.waitForFunction(() => {
       const panel = document.querySelector("#flight-panel");
-      return panel && !panel.hidden;
-    }, undefined, { timeout: 5000 });
+      const toast = document.querySelector("#toast");
+      if (panel && !panel.hidden) return { launched: true, message: toast?.textContent ?? "" };
+      if (toast?.classList.contains("show") && /Flight could not start|renderer is unavailable/i.test(toast.textContent)) {
+        return { launched: false, message: toast.textContent };
+      }
+      return false;
+    }, undefined, { timeout: 8000 }).then(handle => handle.jsonValue()).catch(async error => ({
+      launched: false,
+      message: `Launch state timed out: ${error.message}`
+    }));
+    assert.equal(launchState.launched, true,
+      `Flight launch failed: ${launchState.message}; browser errors: ${errors.join(" | ") || "none"}`);
     const canvas = page.locator("#flight-view canvas");
     await canvas.waitFor({ state: "visible", timeout: 5000 });
     await page.waitForFunction(() => document.fullscreenElement?.id === "app-root", undefined, { timeout: 1200 }).catch(() => {});
