@@ -74,9 +74,17 @@
           <ol id="activity-log" class="activity-log" aria-live="polite"></ol>
         </section>
       </div>
-      <div class="bottom-bar" id="bottom-bar"><span>STARFARER <span class="muted">· EARLY FLIGHT TEST</span></span><div><span id="save-status">AUTO-SAVE ON</span><button class="text-button reset-button" id="new-game" type="button">NEW GAME</button></div></div>
+      <div class="bottom-bar" id="bottom-bar"><span>STARFARER <span class="muted">· EARLY FLIGHT TEST</span></span><div><span id="save-status">AUTO-SAVE ON</span><button class="text-button" id="save-points" type="button">SAVE POINTS</button><button class="text-button reset-button" id="new-game" type="button">NEW GAME</button></div></div>
     </main>
   </div>
+  <dialog class="save-points-dialog" id="save-points-dialog" aria-labelledby="save-points-title">
+    <div class="save-points-heading">
+      <div><p class="eyebrow">FLIGHT RECORD</p><h2 id="save-points-title">Recent save points</h2></div>
+      <button class="text-button" id="save-points-close" type="button" aria-label="Close save points">CLOSE ✕</button>
+    </div>
+    <p class="save-points-intro">Your latest automatic station checkpoints. Restoring one replaces progress made after that checkpoint.</p>
+    <ol id="save-points-list" class="save-points-list"></ol>
+  </dialog>
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
   <button id="fullscreen-toggle" class="app-fullscreen-toggle" type="button" aria-label="Enter full-screen mode">⛶ FULL SCREEN</button>
   </div>
