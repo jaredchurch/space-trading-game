@@ -1,4 +1,5 @@
-import { SYSTEMS, COMMODITIES, createInitialState, buyCommodity, sellCommodity, cargoUsed, saveGame, loadGame, installDockingComputer, DOCKING_COMPUTER_PRICE, addStationCheckpoint, restoreLastStationCheckpoint } from "./game-core.js";
+import { SYSTEMS, COMMODITIES, createInitialState, buyCommodity, sellCommodity, cargoUsed, saveGame, loadGame, installDockingComputer, DOCKING_COMPUTER_PRICE, addStationCheckpoint, restoreLastStationCheckpoint,
+  listStationSavePoints, restoreStationSavePoint } from "./game-core.js";
 import { createGameSession, planDestination, launch, completeDocking, attachShipState, canUseStationServices, restoreStationCheckpoint } from "./src/app/game-session.js";
 import { prepareHyperspaceJump } from "./src/navigation/hyperspace-jump.js";
 
@@ -52,6 +53,29 @@ function persist() {
   } catch {
     $("save-status").textContent = "SAVE UNAVAILABLE";
   }
+}
+
+function renderSavePoints() {
+  const list = $("save-points-list");
+  const points = listStationSavePoints(state);
+  if (!points.length) {
+    list.innerHTML = "<li class=\\"save-point-empty\\">No station save points are available yet.</li>";
+    return;
+  }
+  list.innerHTML = points.map((point, index) => {
+    const timestamp = point.checkpointedAt && Number.isFinite(Date.parse(point.checkpointedAt))
+      ? new Date(point.checkpointedAt).toLocaleString() : "Date unavailable";
+    const cargo = Object.entries(point.cargo).filter(([, amount]) => amount > 0)
+      .map(([name, amount]) => `${name} ${amount}`).join(" · ") || "Empty cargo hold";
+    return `<li class="save-point-item">
+      <div class="save-point-details">
+        <strong>${escapeHTML(point.location)}</strong>
+        <span>${escapeHTML(timestamp)}</span>
+        <small>₡${point.credits.toLocaleString()} · ${point.trips} trips · ${escapeHTML(cargo)}</small>
+      </div>
+      <button class="button button-secondary" type="button" data-restore-save-point="${index}">RESTORE</button>
+    </li>`;
+  }).join("");
 }
 
 function tradeCard(commodity) {
@@ -116,6 +140,7 @@ function render() {
     `<li><span class="log-time">${escapeHTML(item.time)}</span>${escapeHTML(item.message)}</li>`
   ).join("");
   persist();
+  renderSavePoints();
 }
 
 function applyTrade(operation, commodity, quantity) {
@@ -215,6 +240,34 @@ $("travel-button").addEventListener("click", event => {
   }
   render();
   notify("Launch successful. Fly to the station and dock manually.");
+});
+
+$("save-points").addEventListener("click", () => {
+  if (!canUseStationServices(session)) return;
+  renderSavePoints();
+  $("save-points-dialog").showModal();
+});
+$("save-points-close").addEventListener("click", () => $("save-points-dialog").close());
+$("save-points-dialog").addEventListener("click", event => {
+  if (event.target === $("save-points-dialog")) $("save-points-dialog").close();
+});
+$("save-points-list").addEventListener("click", event => {
+  const button = event.target.closest("button[data-restore-save-point]");
+  if (!button || !canUseStationServices(session)) return;
+  const index = Number(button.dataset.restoreSavePoint);
+  const point = listStationSavePoints(state)[index];
+  if (!point || !window.confirm(`Restore the save point at ${point.location}? Progress since that checkpoint will be lost.`)) return;
+  state = restoreStationSavePoint(state, index);
+  session = restoreStationCheckpoint(state);
+  try {
+    saveGame(state, storage, saveKey);
+    $("save-status").textContent = "SAVE POINT RESTORED";
+  } catch {
+    $("save-status").textContent = "SAVE UNAVAILABLE";
+  }
+  $("save-points-dialog").close();
+  render();
+  notify(`Save point restored at ${state.location}.`);
 });
 
 $("docking-computer-upgrade")?.addEventListener("click", () => {
