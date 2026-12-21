@@ -49,6 +49,12 @@ try {
     assert.equal(await page.locator("#flight-panel").isHidden(), true, "Flight view must be hidden while docked");
     assert.equal(await page.locator("#game-grid").isVisible(), true, "Station services must be visible while docked");
     assert.equal(await page.locator("#travel-button").textContent(), "LAUNCH");
+    assert.equal(await page.locator("#save-points").isVisible(), true, "Save-point history must be available while docked");
+    await page.locator("#save-points").click();
+    assert.equal(await page.locator("#save-points-dialog").evaluate(dialog => dialog.open), true, "Save-point history must open");
+    assert.ok(await page.locator("#save-points-list .save-point-item").count() >= 1, "At least the current station checkpoint must be listed");
+    await page.locator("#save-points-close").click();
+    assert.equal(await page.locator("#save-points-dialog").evaluate(dialog => dialog.open), false, "Save-point history must close");
     await page.locator("#fullscreen-toggle").click();
     await page.waitForFunction(() => document.fullscreenElement === document.getElementById("app-root"), undefined, { timeout: 1200 }).catch(() => {});
     const fullscreenSupported = await page.evaluate(() => Boolean(document.fullscreenElement));
@@ -242,6 +248,8 @@ try {
       const travelStarPointSize = Number(await canvas.getAttribute("data-travel-star-point-size"));
       assert.ok(backgroundStarSize >= 8 && backgroundStarSize <= 20 && travelStarPointSize >= 4 && travelStarPointSize <= 12,
         "Background and travel stars must remain small, restrained points");
+      assert.ok(Number(await canvas.getAttribute("data-travel-star-max-streak")) >= 300,
+        "Travel stars must form longer, more visible streaks under thrust");
       const speedBeforeCoast = Number((await page.locator("#flight-speed").textContent()).match(/VELOCITY\s+([0-9.]+)/)?.[1] ?? 0);
       await page.waitForTimeout(1200);
       const speedAfterCoast = Number((await page.locator("#flight-speed").textContent()).match(/VELOCITY\s+([0-9.]+)/)?.[1] ?? 0);
