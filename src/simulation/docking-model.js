@@ -21,7 +21,9 @@ export const DOCKING_PORT = Object.freeze({
   maxLateralSpeed: 4,
   maxApproachSpeed: 20,
   stationAngularSpeed: 0.005,
-  safeRecoveryDistance: 140
+  safeRecoveryDistance: 140,
+  approachCorridorHalfWidth: 120,
+  approachCorridorHalfHeight: 120
 });
 
 const PORT_LOCAL_ORIENTATION = new THREE.Quaternion()
@@ -142,6 +144,12 @@ export function updateDocking(docking, shipState, station) {
   }
 
   const crossed = docking.previousPlaneDistance > 0 && planeDistance <= 0;
+  // A plane crossing is not, by itself, a docking attempt. Only evaluate the
+  // aperture when the ship is inside the immediate approach corridor; this
+  // prevents ordinary system navigation from being teleported back to port.
+  const insideApproachCorridor =
+    Math.abs(guidance.lateral) <= DOCKING_PORT.approachCorridorHalfWidth &&
+    Math.abs(guidance.vertical) <= DOCKING_PORT.approachCorridorHalfHeight;
   docking.previousPlaneDistance = planeDistance;
   if (!crossed && sweptStationCollision(previousPosition, shipState.position, station)) {
     docking.message = "STATION HULL COLLISION · SAFE RECOVERY";
@@ -151,7 +159,7 @@ export function updateDocking(docking, shipState, station) {
     docking.previousPlaneDistance = DOCKING_PORT.safeRecoveryDistance;
     return docking;
   }
-  if (!crossed) {
+  if (!crossed || !insideApproachCorridor) {
     docking.message = guidance.distance < 180
       ? "ALIGN WITH PORT · REDUCE SPEED"
       : "APPROACH GREENHAVEN STATION · LOCATE RECTANGULAR PORT";
