@@ -58,3 +58,12 @@ test("flight assist damps lateral and vertical drift but retains forward inertia
   assert.ok(Math.abs(assisted.velocity.y) < Math.abs(unassisted.velocity.y));
   assert.ok(Math.abs(assisted.velocity.z) > 15);
 });
+
+test("forward speed remains exactly constant when thrust keys are released", () => {
+  const state = createFlightState();
+  for (let i = 0; i < 30; i += 1) stepFlight(state, { ...neutral, thrust: 1 }, 1 / 60);
+  const velocityAfterBurn = state.velocity.clone();
+  for (let i = 0; i < 180; i += 1) stepFlight(state, neutral, 1 / 60);
+  assert.ok(state.velocity.distanceTo(velocityAfterBurn) < 1e-10,
+    "Releasing W/S must preserve the ship's velocity without passive drag");
+});
