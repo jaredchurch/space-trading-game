@@ -2,7 +2,7 @@ import { createFlightState, stepFlight, toggleFlightAssist } from "./simulation/
 import { createFixedStepLoop } from "./simulation/fixed-step-loop.js";
 import { createFlightInput } from "./input/flight-input.js";
 import { createFlightScene } from "./rendering/flight-scene.js";
-import { getStationNavigation } from "./navigation/system-world.js";
+import { getStationNavigation, SYSTEM_ENVIRONMENTS, constrainToSunSurface } from "./navigation/system-world.js";
 import { DOCKING_PORT, createDockingState, getDockingGuidance, getDockingLimits, setDockingTolerance, updateDocking, validateFlightState } from "./simulation/docking-model.js";
 import { createDockingComputerState, engageDockingComputer, disengageDockingComputer, setDockingComputerEquipment, setDockingComputerFailureProbability, updateDockingComputer } from "./simulation/docking-computer.js";
 import * as THREE from "three";
@@ -360,7 +360,12 @@ export function startFlight({ systemId = "Greenhaven", plannedDestinationId = nu
     if (dockingComputer.engaged) computerInput = updateDockingComputer(dockingComputer, state, view.station, dockingState);
     const controls = computerInput || input.read();
     const previousPosition = state.position.clone();
-    if (dockingState.status !== "docked" && !computerInput?.fault) stepFlight(state, controls, dt);
+    if (dockingState.status !== "docked" && !computerInput?.fault) {
+      stepFlight(state, controls, dt);
+      // A star is a reachable physical destination, not a backdrop. Permit
+      // approach to the photosphere, then prevent the freighter entering it.
+      constrainToSunSurface(state.position, state.velocity, SYSTEM_ENVIRONMENTS[systemId].sun);
+    }
     if (computerInput?.fault) dockingState.message = dockingComputer.faultMessage;
 
     const now = world.elapsed + dt;
