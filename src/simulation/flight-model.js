@@ -44,7 +44,8 @@ export function stepFlight(state, input, dt = FLIGHT_STEP, limits = FLIGHT_LIMIT
   const up = new THREE.Vector3(0, 1, 0).applyQuaternion(state.orientation);
   state.velocity.addScaledVector(right, localThrust.x * lateralPower * dt);
   state.velocity.addScaledVector(up, localThrust.y * lateralPower * dt);
-  state.velocity.multiplyScalar(Math.exp(-limits.linearDamping * dt));
+  // Inertial flight: forward speed remains constant when W/S are released.
+  // No passive linear drag is applied; only flight-assist lateral stabilisation remains.
   if (state.assist) {
     const localVelocity = state.velocity.clone().applyQuaternion(state.orientation.clone().invert());
     const stabilisation = Math.exp(-limits.assistStrength * dt);
