@@ -240,8 +240,8 @@ try {
       assert.ok(Number(await canvas.getAttribute("data-travel-speed")) > 0, "Starfield must respond to non-zero ship velocity");
       const backgroundStarSize = Number(await canvas.getAttribute("data-background-star-size"));
       const travelStarPointSize = Number(await canvas.getAttribute("data-travel-star-point-size"));
-      assert.ok(backgroundStarSize >= 50 && travelStarPointSize >= 25,
-        "Background and travel stars must use clearly visible point sizes");
+      assert.ok(backgroundStarSize >= 8 && backgroundStarSize <= 20 && travelStarPointSize >= 4 && travelStarPointSize <= 12,
+        "Background and travel stars must remain small, restrained points");
       const speedBeforeCoast = Number((await page.locator("#flight-speed").textContent()).match(/VELOCITY\s+([0-9.]+)/)?.[1] ?? 0);
       await page.waitForTimeout(1200);
       const speedAfterCoast = Number((await page.locator("#flight-speed").textContent()).match(/VELOCITY\s+([0-9.]+)/)?.[1] ?? 0);
