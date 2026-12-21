@@ -193,7 +193,7 @@ export function createFlightScene(container, systemId = "Greenhaven") {
   stars.setAttribute("position", new THREE.BufferAttribute(positions, 3));
   stars.setAttribute("color", new THREE.BufferAttribute(starColours, 3));
   const backgroundStarMaterial = new THREE.PointsMaterial({
-    color: 0xffffff, vertexColors: true, size: 16, sizeAttenuation: true,
+    color: 0xffffff, vertexColors: true, size: 18, sizeAttenuation: true,
     transparent: false, opacity: 1, blending: THREE.AdditiveBlending, depthTest: false, depthWrite: false
   });
   const backgroundStarPoints = new THREE.Points(stars, backgroundStarMaterial);
@@ -207,8 +207,8 @@ export function createFlightScene(container, systemId = "Greenhaven") {
   const travelStarCount = 500;
   renderer.domElement.dataset.visibleStarCount = String(backgroundStarCount + travelStarCount);
   renderer.domElement.dataset.starDepthMode = "background-first";
-  renderer.domElement.dataset.backgroundStarSize = "16";
-  renderer.domElement.dataset.travelStarPointSize = "8";
+  renderer.domElement.dataset.backgroundStarSize = "18";
+  renderer.domElement.dataset.travelStarPointSize = "10";
   const travelStarRadius = 10500;
   const travelStarPositions = new Float32Array(travelStarCount * 2 * 3);
   const travelStarGeometry = new THREE.BufferGeometry();
@@ -224,7 +224,7 @@ export function createFlightScene(container, systemId = "Greenhaven") {
   travelStars.renderOrder = -1000;
   scene.add(travelStars);
   const travelStarPointsMaterial = new THREE.PointsMaterial({
-    color: 0xffffff, size: 8, sizeAttenuation: true,
+    color: 0xffffff, size: 10, sizeAttenuation: true,
     transparent: false, opacity: 1, blending: THREE.AdditiveBlending, depthTest: false, depthWrite: false
   });
   const travelStarPoints = new THREE.Points(travelStarGeometry, travelStarPointsMaterial);
@@ -257,7 +257,7 @@ export function createFlightScene(container, systemId = "Greenhaven") {
     const speed = velocity.length();
     const direction = speed > 0.05 ? velocity.clone().normalize() : new THREE.Vector3(0, 0, -1);
     const drift = velocity.clone().multiplyScalar(Math.max(0, Math.min(0.1, dt)));
-    const streakLength = Math.min(260, 4 + speed * 0.22);
+    const streakLength = Math.min(340, 5 + speed * 0.28);
     for (let index = 0; index < travelStarCount; index += 1) {
       const star = travelStarVectors[index];
       star.sub(drift);
