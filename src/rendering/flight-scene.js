@@ -209,6 +209,7 @@ export function createFlightScene(container, systemId = "Greenhaven") {
   renderer.domElement.dataset.starDepthMode = "background-first";
   renderer.domElement.dataset.backgroundStarSize = "18";
   renderer.domElement.dataset.travelStarPointSize = "10";
+  renderer.domElement.dataset.travelStarMaxStreak = "340";
   const travelStarRadius = 10500;
   const travelStarPositions = new Float32Array(travelStarCount * 2 * 3);
   const travelStarGeometry = new THREE.BufferGeometry();
