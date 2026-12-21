@@ -244,7 +244,7 @@ export function createFlightScene(container, systemId = "Greenhaven") {
       travelStarPositions[offset + 5] = current.z - direction.z * streakLength;
     }
     travelStarAttribute.needsUpdate = true;
-    travelStars.computeBoundingSphere();
+    travelStarGeometry.computeBoundingSphere();
     renderer.domElement.dataset.travelSpeed = speed.toFixed(1);
   };
   updateTravelStars(new THREE.Vector3(), new THREE.Vector3(), 0);
