@@ -1,4 +1,4 @@
-import { createFlightState, stepFlight, toggleFlightAssist } from "./simulation/flight-model.js";
+import { createFlightState, getSignedForwardSpeed, stepFlight, toggleFlightAssist } from "./simulation/flight-model.js";
 import { createFixedStepLoop } from "./simulation/fixed-step-loop.js";
 import { createFlightInput } from "./input/flight-input.js";
 import { createFlightScene } from "./rendering/flight-scene.js";
@@ -490,7 +490,7 @@ export function startFlight({ systemId = "Greenhaven", plannedDestinationId = nu
   };
   const render = () => {
     view.render();
-    status.textContent = `VELOCITY  ${state.velocity.length().toFixed(1)} u/s`;
+    status.textContent = `VELOCITY  ${getSignedForwardSpeed(state).toFixed(1)} u/s`;
   };
   const computerButton = makeElement("button", "flight-computer-button", "ENGAGE DOCKING COMPUTER");
   computerButton.type = "button";
