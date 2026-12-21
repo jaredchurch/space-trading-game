@@ -240,9 +240,9 @@ try {
       const travelStarPointSize = Number(await canvas.getAttribute("data-travel-star-point-size"));
       assert.ok(backgroundStarSize >= 50 && travelStarPointSize >= 25,
         "Background and travel stars must use clearly visible point sizes");
-      const speedBeforeCoast = Number((await page.locator("#flight-speed").textContent()).match(/VELOCITY\\s+([0-9.]+)/)?.[1] ?? 0);
+      const speedBeforeCoast = Number((await page.locator("#flight-speed").textContent()).match(/VELOCITY\s+([0-9.]+)/)?.[1] ?? 0);
       await page.waitForTimeout(1200);
-      const speedAfterCoast = Number((await page.locator("#flight-speed").textContent()).match(/VELOCITY\\s+([0-9.]+)/)?.[1] ?? 0);
+      const speedAfterCoast = Number((await page.locator("#flight-speed").textContent()).match(/VELOCITY\s+([0-9.]+)/)?.[1] ?? 0);
       assert.ok(Math.abs(speedAfterCoast - speedBeforeCoast) <= 0.1,
         `Velocity should remain constant with W/S released: ${speedBeforeCoast} -> ${speedAfterCoast}`);
     }
