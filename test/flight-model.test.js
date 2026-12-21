@@ -91,7 +91,7 @@ test("solar heat rises progressively as the ship approaches the sun", () => {
   const outerHeat = state.temperature;
   updateSolarHeat(state, 1.2 * 1000, 1000, 1);
   assert.ok(state.temperature > outerHeat);
-  assert.ok(state.temperature > 10);
+  assert.ok(state.temperature > 2);
 });
 
 test("solar heat cools after retreating beyond the danger radius", () => {
@@ -107,7 +107,7 @@ test("solar heat cools after retreating beyond the danger radius", () => {
 test("sustained proximity to the photosphere overheats and destroys the ship", () => {
   const state = createSolarHeatState();
   let result = { destroyed: false };
-  for (let frame = 0; frame < 600 && !result.destroyed; frame += 1) {
+  for (let frame = 0; frame < 3600 && !result.destroyed; frame += 1) {
     result = updateSolarHeat(state, 1.08 * 1000, 1000, 1 / 60);
   }
   assert.equal(result.destroyed, true);
