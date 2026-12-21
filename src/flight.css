@@ -224,3 +224,10 @@
 
 /* Hidden station-only sections must not reserve space during flight. */
 #command-strip[hidden],#bottom-bar[hidden]{display:none!important}
+
+/* Solar proximity warning and ship thermal status. */
+.combat-meter[data-meter="ship temperature"] .combat-meter-fill{background:#79c9e8}
+.combat-meter[data-meter="ship temperature"] .combat-meter-fill[data-overheated=true]{background:#e87969}
+.combat-meter[data-meter="ship temperature"] .combat-meter-heading strong[data-overheated=true]{color:#ff8b73}
+.combat-hud[data-solar-warning=true]{border-color:rgba(232,121,105,.9);box-shadow:0 0 14px rgba(232,121,105,.2)}
+.combat-hud[data-solar-warning=true] .combat-meter[data-meter="ship temperature"] .combat-meter-heading{color:#ffad8f}
