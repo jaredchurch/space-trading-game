@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { createFlightState, stepFlight, toggleFlightAssist } from "../src/simulation/flight-model.js";
+import { createFlightState, getSignedForwardSpeed, stepFlight, toggleFlightAssist } from "../src/simulation/flight-model.js";
 
 const neutral = { pitch: 0, yaw: 0, roll: 0, thrust: 0 };
 
@@ -66,4 +66,19 @@ test("forward speed remains exactly constant when thrust keys are released", () 
   for (let i = 0; i < 180; i += 1) stepFlight(state, neutral, 1 / 60);
   assert.ok(state.velocity.distanceTo(velocityAfterBurn) < 1e-10,
     "Releasing W/S must preserve the ship's velocity without passive drag");
+});
+
+
+test("signed forward speed is negative when travelling backwards", () => {
+  const state = createFlightState();
+  state.velocity.set(0, 0, 12);
+  assert.equal(getSignedForwardSpeed(state), -12);
+  state.velocity.set(0, 0, -12);
+  assert.equal(getSignedForwardSpeed(state), 12);
+});
+
+test("signed forward speed excludes lateral drift", () => {
+  const state = createFlightState();
+  state.velocity.set(8, 0, -12);
+  assert.equal(getSignedForwardSpeed(state), 12);
 });
