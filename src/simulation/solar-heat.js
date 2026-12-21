@@ -1,13 +1,23 @@
 export const SOLAR_HEAT_CONFIG = Object.freeze({
   dangerRadiusMultiplier: 4.5,
   surfaceRadiusMultiplier: 1.08,
-  coolingPerSecond: 18,
-  minimumHeatingPerSecond: 2,
-  maximumHeatingPerSecond: 22
+  coolingPerSecond: 24,
+  minimumHeatingPerSecond: 0.6,
+  maximumHeatingPerSecond: 3,
+  warningThreshold: 50,
+  dangerThreshold: 70,
+  criticalThreshold: 85
 });
 
 export function createSolarHeatState() {
   return { temperature: 0 };
+}
+
+export function getSolarHeatWarningLevel(temperature) {
+  if (!Number.isFinite(temperature) || temperature < SOLAR_HEAT_CONFIG.warningThreshold) return "normal";
+  if (temperature >= SOLAR_HEAT_CONFIG.criticalThreshold) return "critical";
+  if (temperature >= SOLAR_HEAT_CONFIG.dangerThreshold) return "danger";
+  return "warning";
 }
 
 /**
@@ -36,5 +46,9 @@ export function updateSolarHeat(state, distance, sunRadius, dt) {
     state.temperature = Math.max(0, state.temperature - SOLAR_HEAT_CONFIG.coolingPerSecond * dt);
   }
 
-  return { temperature: state.temperature, destroyed: state.temperature >= 100 };
+  return {
+    temperature: state.temperature,
+    warningLevel: getSolarHeatWarningLevel(state.temperature),
+    destroyed: state.temperature >= 100
+  };
 }
