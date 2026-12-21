@@ -2,6 +2,19 @@ import * as THREE from "three";
 
 // Static system registry: scanner results are derived from registered world
 // objects, never from renderer visibility or camera draw distance.
+
+// Each star system has its own visible primary star and matching illumination.
+export const SYSTEM_ENVIRONMENTS = Object.freeze({
+  Greenhaven: Object.freeze({
+    sun: Object.freeze({ position: Object.freeze({ x: 9200, y: 4700, z: -13800 }), radius: 1050, colour: 0xffd9a3, lightIntensity: 3600 }),
+    starfieldColour: 0xd8e9ff
+  }),
+  Ironfall: Object.freeze({
+    sun: Object.freeze({ position: Object.freeze({ x: -11200, y: 3600, z: -9800 }), radius: 880, colour: 0xbddcff, lightIntensity: 3300 }),
+    starfieldColour: 0xd5e2ff
+  })
+});
+
 export const SYSTEM_OBJECTS = Object.freeze([
   Object.freeze({
     id: "greenhaven-station",
