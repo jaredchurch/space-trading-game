@@ -3,6 +3,7 @@ import { createFixedStepLoop } from "./simulation/fixed-step-loop.js";
 import { createFlightInput } from "./input/flight-input.js";
 import { createFlightScene } from "./rendering/flight-scene.js";
 import { getStationNavigation, SYSTEM_ENVIRONMENTS, constrainToSunSurface } from "./navigation/system-world.js";
+import { createSolarHeatState, updateSolarHeat } from "./simulation/solar-heat.js";
 import { DOCKING_PORT, createDockingState, getDockingGuidance, getDockingLimits, setDockingTolerance, updateDocking, validateFlightState } from "./simulation/docking-model.js";
 import { createDockingComputerState, engageDockingComputer, disengageDockingComputer, setDockingComputerEquipment, setDockingComputerFailureProbability, updateDockingComputer } from "./simulation/docking-computer.js";
 import * as THREE from "three";
@@ -327,6 +328,7 @@ export function startFlight({ systemId = "Greenhaven", plannedDestinationId = nu
     coolingPerSecond: combatTuning.weapon.coolingPerSecond
   });
   const criminality = createCriminality(criminalityValue);
+  const solarHeat = createSolarHeatState();
   const hitSound = createHitSound();
   const world = createLocalWorld(testMode ? (systemId === "Ironfall" ? 1338 : 1337) : null);
   const combatView = createCombatWorldView(view.scene);
@@ -362,13 +364,20 @@ export function startFlight({ systemId = "Greenhaven", plannedDestinationId = nu
     const previousPosition = state.position.clone();
     if (dockingState.status !== "docked" && !computerInput?.fault) {
       stepFlight(state, controls, dt);
-      // A star is a reachable physical destination, not a backdrop. Permit
-      // approach to the photosphere, then prevent the freighter entering it.
-      constrainToSunSurface(state.position, state.velocity, SYSTEM_ENVIRONMENTS[systemId].sun);
+      // Solar radiation becomes increasingly dangerous as the ship approaches
+      // the primary. Measure before the surface constraint so contact is fatal,
+      // rather than allowing the constraint to erase the dangerous approach.
+      const sun = SYSTEM_ENVIRONMENTS[systemId].sun;
+      const sunCentre = new THREE.Vector3(sun.position.x, sun.position.y, sun.position.z);
+      updateSolarHeat(solarHeat, state.position.distanceTo(sunCentre), sun.radius, dt);
+      constrainToSunSurface(state.position, state.velocity, sun);
     }
     if (computerInput?.fault) dockingState.message = dockingComputer.faultMessage;
 
     const now = world.elapsed + dt;
+    if (solarHeat.temperature >= 100 && !playerDefence.destroyed) {
+      applyShipDamage(playerDefence, playerDefence.maxShield + playerDefence.maxHull, now);
+    }
     decayCriminality(criminality, dt, undefined, now);
     playerActor.criminality = criminality.value;
     rechargeShields(playerDefence, dt, now);
@@ -445,7 +454,7 @@ export function startFlight({ systemId = "Greenhaven", plannedDestinationId = nu
     });
     combatView.sync(world);
     combatView.stepEffects(dt);
-    combatHud.update(playerDefence, weapon, criminality, visibleActors, acquiredTarget, Boolean(controls.fire));
+    combatHud.update(playerDefence, weapon, criminality, visibleActors, acquiredTarget, Boolean(controls.fire), solarHeat.temperature);
     if (playerDefence.destroyed && !destructionNotified) {
       destructionNotified = true;
       loop.stop();
