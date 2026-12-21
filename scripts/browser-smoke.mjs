@@ -99,6 +99,8 @@ try {
       assert.ok(Math.abs(launchViewport.height - launchViewport.innerHeight) <= 2, "Launching must expand the flight viewport to the full display height");
     }
     assert.equal(await page.locator(".flight-speed-readout").isVisible(), true, "Speed must be visible in the flight HUD");
+    assert.equal(await canvas.getAttribute("data-system-sun"), "Greenhaven", "The active system's primary star must be present in the flight scene");
+    assert.ok(Number.isFinite(Number(await canvas.getAttribute("data-travel-speed"))), "Travel starfield must expose its current velocity update");
     assert.match(await page.locator(".flight-speed-readout").textContent(), /^SPEED [0-9.]+ u\/s$/);
     assert.equal(await page.locator(".flight-bottom-hud .scanner-panel").count(), 1, "Scanner must sit in the bottom HUD");
     assert.equal(await page.locator(".flight-bottom-hud .combat-hud").count(), 1, "Ship systems must sit in the bottom HUD");
@@ -200,6 +202,7 @@ try {
     assert.equal(await page.locator(".flight-destination").textContent(), "PLANNED JUMP: NONE");
     assert.equal(await page.locator("#scanner-contact-name").textContent(), "IRONFALL STATION",
       "Hyperspace arrival should register the destination station with the scanner");
+    assert.equal(await canvas.getAttribute("data-system-sun"), "Ironfall", "Hyperspace arrival must switch to the destination system's sun");
     assert.equal(await page.locator("#game-grid").isHidden(), true, "Hyperspace arrival must remain in flight");
     assert.equal(await page.locator("#market-list button").first().isDisabled(), true, "Arrival must not grant station services");
     if (!isTest) {
@@ -214,6 +217,7 @@ try {
       const speedText = await page.locator("#flight-speed").textContent();
       const speed = Number(speedText.match(/VELOCITY\s+([0-9.]+)/)?.[1] ?? 0);
       assert.ok(speed > 0, `Thrust did not increase speed: ${speedText}`);
+      assert.ok(Number(await canvas.getAttribute("data-travel-speed")) > 0, "Starfield must respond to non-zero ship velocity");
     }
     assert.deepEqual(externalRequests, [], `${path}: page made cross-origin requests`);
     assert.deepEqual(errors, [], `${path}: browser errors or CSP violations were reported`);
