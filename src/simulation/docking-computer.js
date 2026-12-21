@@ -1,10 +1,17 @@
+import * as THREE from "three";
 import { getDockingGuidance } from "./docking-model.js";
 
 export const DOCKING_COMPUTER_CONFIG = Object.freeze({
   engagementDistance: 600,
   alignmentToleranceDegrees: 2.5,
+  alignmentReleaseDegrees: 5,
   approachSpeed: 8,
   entryDistance: 35,
+  maximumLateralDrift: 2,
+  attitudeGain: 2,
+  attitudeDamping: 1.5,
+  positionGain: 0.025,
+  velocityDamping: 0.3,
   defaultFailureProbability: 2
 });
 
@@ -76,6 +83,51 @@ function failAttempt(state, phase) {
   return { pitch: 0, yaw: 0, roll: 0, thrust: 0, strafe: 0, lift: 0, boost: false, fault: true };
 }
 
+const clamp = (value, minimum = -1, maximum = 1) => Math.max(minimum, Math.min(maximum, value));
+
+/**
+ * Return attitude correction as a local angular-rate command. The quaternion
+ * is formed in ship-local coordinates, matching stepFlight's local rotation
+ * convention; this avoids Euler-angle coupling and wraparound at large errors.
+ */
+function getAttitudeControls(shipState, portOrientation) {
+  const correction = shipState.orientation.clone().invert().multiply(portOrientation).normalize();
+  // q and -q represent the same rotation. Select the shortest rotation.
+  if (correction.w < 0) correction.set(-correction.x, -correction.y, -correction.z, -correction.w);
+  const vector = new THREE.Vector3(correction.x, correction.y, correction.z);
+  const sinHalfAngle = vector.length();
+  if (sinHalfAngle < 1e-8) return { pitch: 0, yaw: 0, roll: 0 };
+  const angle = 2 * Math.atan2(sinHalfAngle, THREE.MathUtils.clamp(correction.w, -1, 1));
+  const errorRate = vector.multiplyScalar(angle / sinHalfAngle);
+  const angularVelocity = shipState.angularVelocity ?? new THREE.Vector3();
+  const desiredRate = errorRate.multiplyScalar(DOCKING_COMPUTER_CONFIG.attitudeGain)
+    .addScaledVector(angularVelocity, -DOCKING_COMPUTER_CONFIG.attitudeDamping);
+  const maximumRate = 1.35; // FLIGHT_LIMITS.rotation; input is normalised by stepFlight.
+  return {
+    pitch: clamp(desiredRate.x / maximumRate),
+    yaw: clamp(desiredRate.y / maximumRate),
+    roll: clamp(desiredRate.z / maximumRate)
+  };
+}
+
+/**
+ * Guidance offsets and velocities are expressed in the docking-port frame,
+ * whereas stepFlight applies strafe/lift in the ship body frame. Convert the
+ * requested correction before issuing those controls.
+ */
+function getPositionControls(shipState, guidance) {
+  const portCorrection = new THREE.Vector3(
+    -guidance.lateral * DOCKING_COMPUTER_CONFIG.positionGain -
+      guidance.lateralVelocity * DOCKING_COMPUTER_CONFIG.velocityDamping,
+    -guidance.vertical * DOCKING_COMPUTER_CONFIG.positionGain -
+      guidance.verticalVelocity * DOCKING_COMPUTER_CONFIG.velocityDamping,
+    0
+  );
+  const portToShip = shipState.orientation.clone().invert().multiply(guidance.portOrientation);
+  const localCorrection = portCorrection.applyQuaternion(portToShip);
+  return { strafe: clamp(localCorrection.x), lift: clamp(localCorrection.y) };
+}
+
 export function updateDockingComputer(state, shipState, station, dockingState) {
   if (!state.engaged) return null;
   if (dockingState.status === "docked") {
@@ -87,34 +139,54 @@ export function updateDockingComputer(state, shipState, station, dockingState) {
   if (state.phase === "ENGAGING") state.phase = "ALIGNING";
   if (state.attemptFailurePhase === state.phase) return failAttempt(state, state.phase);
 
-  const correction = value => Math.max(-1, Math.min(1, -value / 18));
-  let input = {
-    pitch: correction(guidance.pitch),
-    yaw: correction(guidance.yaw),
-    roll: correction(guidance.roll),
+  const attitude = getAttitudeControls(shipState, guidance.portOrientation);
+  const position = getPositionControls(shipState, guidance);
+  const input = {
+    ...attitude,
+    ...position,
     thrust: 0,
-    strafe: Math.max(-1, Math.min(1, -guidance.lateral * 0.025 - guidance.lateralVelocity * 0.3)),
-    lift: Math.max(-1, Math.min(1, -guidance.vertical * 0.025 - guidance.verticalVelocity * 0.3)),
     boost: false
   };
+
+  // Hysteresis prevents small attitude fluctuations from repeatedly switching
+  // between ALIGNING and APPROACHING.
+  if ((state.phase === "APPROACHING" || state.phase === "ENTERING") &&
+      guidance.angularError > DOCKING_COMPUTER_CONFIG.alignmentReleaseDegrees) {
+    state.phase = "ALIGNING";
+  } else if (state.phase === "ENTERING" &&
+      guidance.lateralSpeed > DOCKING_COMPUTER_CONFIG.maximumLateralDrift) {
+    state.phase = "APPROACHING";
+  }
 
   if (state.phase === "ALIGNING") {
     if (guidance.angularError <= DOCKING_COMPUTER_CONFIG.alignmentToleranceDegrees) {
       state.phase = "APPROACHING";
     }
   }
+
   if (state.phase === "APPROACHING") {
-    const speedError = DOCKING_COMPUTER_CONFIG.approachSpeed - guidance.approachSpeed;
-    input.thrust = Math.max(-1, Math.min(1, speedError / 12));
+    // Do not continue closing while the ship is badly misaligned or drifting
+    // across the aperture. Stabilise first, then resume the approach.
+    if (guidance.angularError <= DOCKING_COMPUTER_CONFIG.alignmentReleaseDegrees &&
+        guidance.lateralSpeed <= DOCKING_COMPUTER_CONFIG.maximumLateralDrift) {
+      const speedError = DOCKING_COMPUTER_CONFIG.approachSpeed - guidance.approachSpeed;
+      input.thrust = clamp(speedError / 12);
+    }
     if (guidance.distance <= DOCKING_COMPUTER_CONFIG.entryDistance &&
         guidance.angularError <= DOCKING_COMPUTER_CONFIG.alignmentToleranceDegrees &&
         guidance.lateralSpeed <= 1.5) {
       state.phase = "ENTERING";
     }
   }
+
   if (state.phase === "ENTERING") {
-    input.thrust = Math.max(-0.35, Math.min(0.35, (DOCKING_COMPUTER_CONFIG.approachSpeed - guidance.approachSpeed) / 20));
+    input.thrust = clamp(
+      (DOCKING_COMPUTER_CONFIG.approachSpeed - guidance.approachSpeed) / 20,
+      -0.35,
+      0.35
+    );
   }
+
   if (state.attemptFailurePhase === state.phase) return failAttempt(state, state.phase);
   return input;
 }
