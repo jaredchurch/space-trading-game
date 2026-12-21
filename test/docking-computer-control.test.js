@@ -47,11 +47,12 @@ test("docking computer corrects lateral and vertical port offsets", () => {
 });
 
 test("docking computer aligns from large attitude errors on all three axes", () => {
-  const scenarios = [
-    { axis: new THREE.Vector3(1, 0, 0), degrees: 15 },
-    { axis: new THREE.Vector3(0, 1, 0), degrees: 45 },
-    { axis: new THREE.Vector3(0, 0, 1), degrees: 90 }
+  const axes = [
+    new THREE.Vector3(1, 0, 0),
+    new THREE.Vector3(0, 1, 0),
+    new THREE.Vector3(0, 0, 1)
   ];
+  const scenarios = axes.flatMap(axis => [15, 45, 90].map(degrees => ({ axis, degrees })));
 
   for (const scenario of scenarios) {
     const station = createStation();
@@ -98,11 +99,16 @@ test("attitude controller damps existing angular velocity while correcting", () 
   ship.orientation.copy(portOrientation).multiply(
     new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), THREE.MathUtils.degToRad(20))
   );
-  ship.angularVelocity.x = 0.4;
   const computer = createDockingComputerState({ equipped: true, failureProbability: 0 });
   computer.engaged = true;
   computer.phase = "ALIGNING";
 
-  const input = updateDockingComputer(computer, ship, station, { status: "approach" });
-  assert.ok(input.pitch < 0, "correction should rotate toward the port frame");
+  const withoutRate = updateDockingComputer(computer, ship, station, { status: "approach" }).pitch;
+  ship.angularVelocity.x = -0.4;
+  const withRate = updateDockingComputer(computer, ship, station, { status: "approach" }).pitch;
+  assert.ok(withoutRate < 0, "correction should rotate toward the port frame");
+  assert.ok(
+    Math.abs(withRate) < Math.abs(withoutRate),
+    "controller should reduce its command when angular velocity is already carrying the ship toward alignment"
+  );
 });
