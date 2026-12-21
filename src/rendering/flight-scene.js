@@ -168,7 +168,7 @@ export function createFlightScene(container, systemId = "Greenhaven") {
   renderer.domElement.dataset.systemSun = systemId;
 
   const stars = new THREE.BufferGeometry();
-  const backgroundStarCount = 5200;
+  const backgroundStarCount = 1800;
   const positions = new Float32Array(backgroundStarCount * 3);
   const starColours = new Float32Array(backgroundStarCount * 3);
   let seed = 8675309;
@@ -193,17 +193,22 @@ export function createFlightScene(container, systemId = "Greenhaven") {
   stars.setAttribute("position", new THREE.BufferAttribute(positions, 3));
   stars.setAttribute("color", new THREE.BufferAttribute(starColours, 3));
   const backgroundStarMaterial = new THREE.PointsMaterial({
-    color: 0xffffff, vertexColors: true, size: 58, sizeAttenuation: true,
-    transparent: true, opacity: 1, blending: THREE.AdditiveBlending, depthWrite: false
+    color: 0xffffff, vertexColors: true, size: 16, sizeAttenuation: true,
+    transparent: false, opacity: 1, blending: THREE.AdditiveBlending, depthTest: false, depthWrite: false
   });
-  scene.add(new THREE.Points(stars, backgroundStarMaterial));
+  const backgroundStarPoints = new THREE.Points(stars, backgroundStarMaterial);
+  // Draw stars first without depth writes. Opaque scene objects then cover
+  // them, so stars can never paint over stations, planets, ships or the sun.
+  backgroundStarPoints.renderOrder = -1000;
+  scene.add(backgroundStarPoints);
 
   // A closer, camera-relative star layer creates visible points at rest and
   // clear streaks under thrust. Stars drift opposite velocity and recycle.
-  const travelStarCount = 2400;
+  const travelStarCount = 500;
   renderer.domElement.dataset.visibleStarCount = String(backgroundStarCount + travelStarCount);
-  renderer.domElement.dataset.backgroundStarSize = "58";
-  renderer.domElement.dataset.travelStarPointSize = "30";
+  renderer.domElement.dataset.starDepthMode = "background-first";
+  renderer.domElement.dataset.backgroundStarSize = "16";
+  renderer.domElement.dataset.travelStarPointSize = "8";
   const travelStarRadius = 10500;
   const travelStarPositions = new Float32Array(travelStarCount * 2 * 3);
   const travelStarGeometry = new THREE.BufferGeometry();
@@ -211,18 +216,20 @@ export function createFlightScene(container, systemId = "Greenhaven") {
   travelStarAttribute.setUsage(THREE.DynamicDrawUsage);
   travelStarGeometry.setAttribute("position", travelStarAttribute);
   const travelStarMaterial = new THREE.LineBasicMaterial({
-    color: environment.starfieldColour, transparent: true, opacity: 0.95,
-    blending: THREE.AdditiveBlending
+    color: environment.starfieldColour, transparent: false, opacity: 0.7,
+    blending: THREE.AdditiveBlending, depthTest: false, depthWrite: false
   });
   const travelStars = new THREE.LineSegments(travelStarGeometry, travelStarMaterial);
   travelStars.frustumCulled = false;
+  travelStars.renderOrder = -1000;
   scene.add(travelStars);
   const travelStarPointsMaterial = new THREE.PointsMaterial({
-    color: 0xffffff, size: 30, sizeAttenuation: true,
-    transparent: true, opacity: 1, blending: THREE.AdditiveBlending, depthWrite: false
+    color: 0xffffff, size: 8, sizeAttenuation: true,
+    transparent: false, opacity: 1, blending: THREE.AdditiveBlending, depthTest: false, depthWrite: false
   });
   const travelStarPoints = new THREE.Points(travelStarGeometry, travelStarPointsMaterial);
   travelStarPoints.frustumCulled = false;
+  travelStarPoints.renderOrder = -1000;
   scene.add(travelStarPoints);
   let travelRandomState = systemId === "Ironfall" ? 0x1f0fa11 : 0x6a11e5;
   const travelRandom = () => {
