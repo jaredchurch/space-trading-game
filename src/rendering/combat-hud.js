@@ -29,6 +29,7 @@ export function createCombatHud(host) {
   const shield = meter(panel, "SHIELDS");
   const hull = meter(panel, "HULL");
   const heat = meter(panel, "WEAPON HEAT");
+  const temperature = meter(panel, "SHIP TEMPERATURE");
   const status = element("div", "combat-legal-status", "LAW ABIDING");
   status.dataset.band = "lawful";
   const target = element("div", "combat-target-readout", "NO TARGET");
@@ -58,7 +59,7 @@ export function createCombatHud(host) {
       shotResult.dataset.result = hit ? "hit" : "miss";
       shotResult.textContent = hit ? "LASER HIT" : "LASER MISS";
     },
-    update(defence, weapon, criminality, actors, acquiredTarget, firing = false) {
+    update(defence, weapon, criminality, actors, acquiredTarget, firing = false, shipTemperature = 0) {
       panel.dataset.firing = String(firing);
       hint.textContent = firing ? "WEAPONS FIRING · RELEASE TO STOP" : "F OR FIRE BUTTON · HOLD TO SHOOT";
       const setMeter = (meterState, value, maximum) => {
@@ -70,6 +71,11 @@ export function createCombatHud(host) {
       setMeter(hull, defence.hull, defence.maxHull);
       setMeter(heat, weapon.heat, weapon.maxHeat);
       heat.fill.dataset.overheated = String(weapon.overheated);
+      setMeter(temperature, shipTemperature, 100);
+      temperature.fill.dataset.overheated = String(shipTemperature >= 70);
+      temperature.value.textContent = `${Math.round(shipTemperature)}%`;
+      temperature.value.dataset.overheated = String(shipTemperature >= 70);
+      panel.dataset.solarWarning = String(shipTemperature >= 70);
       const band = criminalityBand(criminality.value);
       status.dataset.band = band;
       status.textContent = band.replaceAll("-", " ").toUpperCase();
