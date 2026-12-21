@@ -472,6 +472,7 @@ export function startFlight({ systemId = "Greenhaven", plannedDestinationId = nu
     view.ship.quaternion.copy(state.orientation);
     view.camera.position.copy(state.position);
     view.camera.quaternion.copy(state.orientation).multiply(cameraViewRotations[cameraView]);
+    view.updateTravel(state.position, state.velocity, dt);
     const navigation = getStationNavigation(state.position, state.orientation, view.station.position);
     const guidance = getDockingGuidance(state, view.station);
     navigationHud.update(navigation, guidance, dockingState, dockingComputer, world.npcs, state.position, state.orientation, state.velocity.length());
