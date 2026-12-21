@@ -166,7 +166,6 @@ export function createFlightScene(container, systemId = "Greenhaven") {
   sun.userData.systemId = systemId;
   scene.add(sun);
   renderer.domElement.dataset.systemSun = systemId;
-  renderer.domElement.dataset.visibleStarCount = String(backgroundStarCount + travelStarCount);
 
   const stars = new THREE.BufferGeometry();
   const backgroundStarCount = 5200;
@@ -190,6 +189,7 @@ export function createFlightScene(container, systemId = "Greenhaven") {
   // A closer, camera-relative star layer creates readable parallax and travel
   // streaks. Stars drift opposite the ship velocity and recycle ahead of it.
   const travelStarCount = 2400;
+  renderer.domElement.dataset.visibleStarCount = String(backgroundStarCount + travelStarCount);
   const travelStarRadius = 10500;
   const travelStarPositions = new Float32Array(travelStarCount * 2 * 3);
   const travelStarGeometry = new THREE.BufferGeometry();
