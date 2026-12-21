@@ -100,3 +100,27 @@ h1 em{font-style:normal;color:var(--mint)}
 
 .upgrade-button{margin-top:9px;font-size:10px;letter-spacing:.06em}
 .upgrade-button:disabled{opacity:.55;cursor:not-allowed}
+
+
+.save-points-dialog{
+  width:min(620px,calc(100% - 32px));max-height:min(78vh,720px);padding:24px;
+  border:1px solid #526b78;border-radius:8px;background:#101d27;color:#e8f0f2;
+  box-shadow:0 24px 80px #000b;
+}
+.save-points-dialog::backdrop{background:rgba(0,7,13,.78);backdrop-filter:blur(4px)}
+.save-points-heading{display:flex;justify-content:space-between;align-items:flex-start;gap:16px}
+.save-points-heading h2{margin:4px 0 0;font-size:22px}
+.save-points-intro{color:var(--muted);font-size:12px;line-height:1.6;margin:16px 0}
+.save-points-list{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:8px}
+.save-point-item{display:flex;justify-content:space-between;align-items:center;gap:12px;
+  padding:12px;border:1px solid #2b414e;border-radius:5px;background:#142632}
+.save-point-details{display:flex;flex-direction:column;gap:4px;min-width:0}
+.save-point-details strong{color:var(--mint);font-size:14px}
+.save-point-details span{color:#b7c7ce;font:10px 'DM Mono',monospace}
+.save-point-details small{color:var(--muted);font-size:10px}
+.save-point-item .button{flex:0 0 auto}
+.save-point-empty{padding:16px;color:var(--muted);font-size:12px}
+@media(max-width:520px){
+  .save-points-dialog{padding:18px}
+  .save-point-item{align-items:flex-start;flex-direction:column}
+}
