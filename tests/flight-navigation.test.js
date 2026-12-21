@@ -26,10 +26,17 @@ test("primary star can be approached but not traversed", () => {
   assert.equal(velocity.y, 12, "Tangential velocity should remain available");
 });
 
-test("flight can travel to the primary star's vicinity", () => {
-  const sun = SYSTEM_ENVIRONMENTS.Ironfall.sun;
+test("the ship can fly from system origin to the primary star's surface boundary", () => {
+  const sun = SYSTEM_ENVIRONMENTS.Greenhaven.sun;
   const centre = new THREE.Vector3(sun.position.x, sun.position.y, sun.position.z);
-  const start = new THREE.Vector3();
-  assert.ok(start.distanceTo(centre) > sun.radius + 80);
-  assert.ok(start.distanceTo(centre) < 40000, "The primary star must remain inside the flight camera's render distance");
+  const state = createFlightState();
+  state.orientation.setFromUnitVectors(new THREE.Vector3(0, 0, -1), centre.clone().normalize());
+
+  for (let frame = 0; frame < 12000; frame += 1) {
+    stepFlight(state, { thrust: 1 }, 1 / 60);
+    constrainToSunSurface(state.position, state.velocity, sun);
+  }
+
+  assert.ok(Math.abs(state.position.distanceTo(centre) - (sun.radius + 80)) < 0.01,
+    "Continuous forward flight should reach and stop at the primary star's surface boundary");
 });
