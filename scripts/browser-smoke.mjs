@@ -116,6 +116,8 @@ try {
     }
     assert.equal(await page.locator(".flight-speed-readout").isVisible(), true, "Speed must be visible in the flight HUD");
     assert.equal(await canvas.getAttribute("data-system-sun"), "Greenhaven", "The active system's primary star must be present in the flight scene");
+    assert.ok(Number(await canvas.getAttribute("data-visible-star-count")) >= 7600, "The flight view must contain a dense starfield");
+    assert.ok(Number.isFinite(Number(await canvas.getAttribute("data-sun-distance"))), "The primary star must expose a measurable flight range");
     assert.ok(Number.isFinite(Number(await canvas.getAttribute("data-travel-speed"))), "Travel starfield must expose its current velocity update");
     assert.match(await page.locator(".flight-speed-readout").textContent(), /^SPEED [0-9.]+ u\/s$/);
     assert.equal(await page.locator(".flight-bottom-hud .scanner-panel").count(), 1, "Scanner must sit in the bottom HUD");
