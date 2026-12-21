@@ -231,3 +231,37 @@
 .combat-meter[data-meter="ship temperature"] .combat-meter-heading strong[data-overheated=true]{color:#ff8b73}
 .combat-hud[data-solar-warning=true]{border-color:rgba(232,121,105,.9);box-shadow:0 0 14px rgba(232,121,105,.2)}
 .combat-hud[data-solar-warning=true] .combat-meter[data-meter="ship temperature"] .combat-meter-heading{color:#ffad8f}
+
+
+/* Solar exposure alerts are deliberately impossible to miss. */
+.solar-heat-alert{
+  position:absolute;z-index:30;top:14%;left:50%;transform:translateX(-50%);
+  display:flex;flex-direction:column;align-items:center;gap:7px;
+  width:min(620px,calc(100% - 32px));box-sizing:border-box;padding:16px 22px;
+  border:2px solid #f0b34f;border-radius:6px;background:rgba(34,18,5,.94);
+  color:#fff2d5;text-align:center;font-family:'DM Mono',monospace;
+  box-shadow:0 0 24px rgba(255,153,42,.42),0 8px 30px #0009;
+  pointer-events:none;
+}
+.solar-heat-alert[hidden]{display:none}
+.solar-heat-alert strong{font-size:clamp(13px,2vw,20px);letter-spacing:.12em}
+.solar-heat-alert span{font-size:clamp(10px,1.25vw,13px);line-height:1.5}
+.solar-heat-alert[data-level="danger"]{
+  border-color:#ff774e;background:rgba(48,12,7,.96);
+  box-shadow:0 0 28px rgba(255,75,45,.62),0 8px 30px #0009;
+}
+.solar-heat-alert[data-level="critical"]{
+  border-color:#ff332b;background:rgba(65,4,8,.97);
+  color:#fff;animation:solar-critical-pulse .65s ease-in-out infinite alternate;
+}
+.combat-hud[data-solar-level="warning"]{border-color:rgba(240,179,79,.9)}
+.combat-hud[data-solar-level="danger"],
+.combat-hud[data-solar-level="critical"]{border-color:#ff604e;box-shadow:0 0 18px rgba(255,70,45,.35)}
+.combat-hud[data-solar-level="critical"] .combat-meter[data-meter="ship temperature"] .combat-meter-fill{
+  background:#ff3028;box-shadow:0 0 10px #ff3028;
+}
+@keyframes solar-critical-pulse{
+  from{opacity:.78;box-shadow:0 0 18px rgba(255,45,35,.45),0 8px 30px #0009}
+  to{opacity:1;box-shadow:0 0 42px rgba(255,45,35,.95),0 8px 30px #0009}
+}
+@media(prefers-reduced-motion:reduce){.solar-heat-alert[data-level="critical"]{animation:none}}
