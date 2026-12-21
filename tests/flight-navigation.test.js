@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { createFlightState, stepFlight } from "../src/simulation/flight-model.js";
+import { constrainToSunSurface, SYSTEM_ENVIRONMENTS } from "../src/navigation/system-world.js";
 import * as THREE from "three";
 
 test("flight can travel beyond the docking-guidance proximity range", () => {
@@ -10,8 +11,6 @@ test("flight can travel beyond the docking-guidance proximity range", () => {
   }
   assert.ok(state.position.length() > 600, "Flight movement must not stop at the docking-guidance threshold");
 });
-
-import { constrainToSunSurface, SYSTEM_ENVIRONMENTS } from "../src/navigation/system-world.js";
 
 test("primary star can be approached but not traversed", () => {
   const sun = SYSTEM_ENVIRONMENTS.Greenhaven.sun;
