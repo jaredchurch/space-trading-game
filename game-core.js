@@ -58,7 +58,9 @@ function checkpointSnapshot(state) {
     trips: Number.isSafeInteger(state?.trips) && state.trips >= 0 ? state.trips : 0,
     log,
     dockingComputerInstalled: state?.dockingComputerInstalled === true,
-    criminality: Number.isFinite(state?.criminality) ? Math.max(0, Math.min(100, state.criminality)) : 0
+    criminality: Number.isFinite(state?.criminality) ? Math.max(0, Math.min(100, state.criminality)) : 0,
+    checkpointedAt: typeof state?.checkpointedAt === "string" && Number.isFinite(Date.parse(state.checkpointedAt))
+      ? state.checkpointedAt : new Date().toISOString()
   };
 }
 
@@ -75,6 +77,8 @@ function validCheckpoint(item) {
     (item.shipShields === undefined || (Number.isFinite(item.shipShields) && item.shipShields >= 0 && item.shipShields <= 100)) &&
     (item.shipHull === undefined || (Number.isFinite(item.shipHull) && item.shipHull >= 0 && item.shipHull <= 100)) &&
     (item.plannedDestinationSystemId === undefined || item.plannedDestinationSystemId === null || Object.hasOwn(SYSTEMS, item.plannedDestinationSystemId)) &&
+    (item.checkpointedAt === undefined || item.checkpointedAt === null ||
+      (typeof item.checkpointedAt === "string" && Number.isFinite(Date.parse(item.checkpointedAt)))) &&
     Array.isArray(item.log) && item.log.length <= 30 &&
     item.log.every(entry => entry && typeof entry.time === "string" && typeof entry.message === "string");
 }
@@ -90,19 +94,28 @@ export function addStationCheckpoint(state, location = state?.location) {
   return { ...base, stationCheckpoints: history.slice(-3) };
 }
 
-export function restoreLastStationCheckpoint(state) {
+export function listStationSavePoints(state) {
+  if (!state || typeof state !== "object" || Array.isArray(state)) return [];
+  return (Array.isArray(state.stationCheckpoints) ? state.stationCheckpoints : [])
+    .filter(validCheckpoint).slice(-3).reverse()
+    .map(item => ({ ...item, cargo: { ...item.cargo }, log: item.log.map(entry => ({ ...entry })) }));
+}
+
+export function restoreStationSavePoint(state, index = 0) {
   if (!state || typeof state !== "object" || Array.isArray(state)) return state;
-  const checkpoints = Array.isArray(state.stationCheckpoints)
-    ? state.stationCheckpoints.filter(validCheckpoint).slice(-3).map(checkpointSnapshot) : [];
-  const checkpoint = checkpoints[checkpoints.length - 1];
-  if (!checkpoint) return state;
+  const points = listStationSavePoints(state);
+  if (!Number.isInteger(index) || index < 0 || index >= points.length) return state;
+  const checkpoint = points[index];
   return {
-    ...state,
-    ...checkpoint,
+    ...state, ...checkpoint,
     cargo: { ...checkpoint.cargo },
     log: checkpoint.log.map(item => ({ time: item.time, message: item.message })),
-    stationCheckpoints: checkpoints
+    stationCheckpoints: [...points].reverse()
   };
+}
+
+export function restoreLastStationCheckpoint(state) {
+  return restoreStationSavePoint(state, 0);
 }
 
 export function createInitialState() {
@@ -256,7 +269,8 @@ export function loadGame(storage, saveKey = "starfarer-save-v1") {
         log: item.log.map(entry => ({ time: entry.time.slice(0, 32), message: entry.message.slice(0, 300) })),
         dockingComputerInstalled: item.dockingComputerInstalled === true,
         criminality: Number.isFinite(item.criminality) ? item.criminality : 0,
-        plannedDestinationSystemId: item.plannedDestinationSystemId ?? null
+        plannedDestinationSystemId: item.plannedDestinationSystemId ?? null,
+        checkpointedAt: item.checkpointedAt ?? null
       }))
       : [];
     migrated.criminality = Number.isFinite(parsed.criminality) ? parsed.criminality : 0;
