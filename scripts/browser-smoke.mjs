@@ -84,9 +84,15 @@ try {
       });
     }
     await page.locator("#travel-button").click();
+    // The renderer inserts its canvas before the launch transition's final
+    // render exposes the flight panel. Wait for the mode transition first so
+    // Playwright does not mistake the briefly hidden canvas for a failed launch.
+    await page.waitForFunction(() => {
+      const panel = document.querySelector("#flight-panel");
+      return panel && !panel.hidden;
+    }, undefined, { timeout: 5000 });
     const canvas = page.locator("#flight-view canvas");
-    await canvas.waitFor({ state: "visible" });
-    await page.waitForFunction(() => !document.querySelector("#flight-panel")?.hidden);
+    await canvas.waitFor({ state: "visible", timeout: 5000 });
     await page.waitForFunction(() => document.fullscreenElement?.id === "app-root", undefined, { timeout: 1200 }).catch(() => {});
     const launchFullscreen = await page.evaluate(() => document.fullscreenElement?.id === "app-root");
     if (fullscreenSupported) {
