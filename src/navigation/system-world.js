@@ -102,3 +102,23 @@ export function selectSafeArrivalPosition(systemId, {
   })).find(point => isSafeArrivalPosition(point, station, exclusions));
   return selected ? Object.freeze({ ...selected }) : null;
 }
+
+/**
+ * Keep the ship outside the primary star's photosphere. The pilot can approach
+ * to a short stand-off distance, but cannot fly through the rendered star.
+ * Any velocity directed into the surface is removed while tangential movement
+ * remains available for manoeuvring around it.
+ */
+export function constrainToSunSurface(position, velocity, sun, clearance = 80) {
+  const centre = new THREE.Vector3(sun.position.x, sun.position.y, sun.position.z);
+  const minimumDistance = sun.radius + clearance;
+  const offset = position.clone().sub(centre);
+  const distance = offset.length();
+  if (distance >= minimumDistance) return false;
+
+  const normal = distance > 0.0001 ? offset.multiplyScalar(1 / distance) : new THREE.Vector3(0, 1, 0);
+  position.copy(centre).addScaledVector(normal, minimumDistance);
+  const inwardVelocity = velocity.dot(normal);
+  if (inwardVelocity < 0) velocity.addScaledVector(normal, -inwardVelocity);
+  return true;
+}
