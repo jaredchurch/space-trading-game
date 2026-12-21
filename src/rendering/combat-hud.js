@@ -1,4 +1,5 @@
 import { criminalityBand } from "../simulation/criminality-model.js";
+import { getSolarHeatWarningLevel } from "../simulation/solar-heat.js";
 
 function element(tag, className, text) {
   const node = document.createElement(tag);
@@ -26,6 +27,14 @@ export function createCombatHud(host) {
   const panel = element("section", "combat-hud");
   panel.setAttribute("aria-label", "Combat status");
   const title = element("div", "combat-hud-title", "SHIP SYSTEMS");
+  const solarAlert = element("div", "solar-heat-alert");
+  solarAlert.hidden = true;
+  solarAlert.setAttribute("role", "alert");
+  solarAlert.setAttribute("aria-live", "assertive");
+  const solarAlertTitle = element("strong", "", "");
+  const solarAlertMessage = element("span", "", "");
+  solarAlert.append(solarAlertTitle, solarAlertMessage);
+  host.append(solarAlert);
   const shield = meter(panel, "SHIELDS");
   const hull = meter(panel, "HULL");
   const heat = meter(panel, "WEAPON HEAT");
@@ -75,7 +84,24 @@ export function createCombatHud(host) {
       temperature.fill.dataset.overheated = String(shipTemperature >= 70);
       temperature.value.textContent = `${Math.round(shipTemperature)}%`;
       temperature.value.dataset.overheated = String(shipTemperature >= 70);
-      panel.dataset.solarWarning = String(shipTemperature >= 70);
+      const solarLevel = getSolarHeatWarningLevel(shipTemperature);
+      panel.dataset.solarWarning = String(solarLevel !== "normal");
+      panel.dataset.solarLevel = solarLevel;
+      solarAlert.hidden = solarLevel === "normal";
+      solarAlert.dataset.level = solarLevel;
+      if (solarLevel === "warning") {
+        solarAlertTitle.textContent = "SOLAR HEAT WARNING";
+        solarAlertMessage.textContent = "Temperature rising — turn away from the star.";
+      } else if (solarLevel === "danger") {
+        solarAlertTitle.textContent = "SOLAR HEAT DANGER";
+        solarAlertMessage.textContent = "PULL AWAY NOW — continued exposure will destroy the ship.";
+      } else if (solarLevel === "critical") {
+        solarAlertTitle.textContent = "CRITICAL OVERHEAT";
+        solarAlertMessage.textContent = "ESCAPE THE STAR'S GRAVITY WELL NOW.";
+      } else {
+        solarAlertTitle.textContent = "";
+        solarAlertMessage.textContent = "";
+      }
       const band = criminalityBand(criminality.value);
       status.dataset.band = band;
       status.textContent = band.replaceAll("-", " ").toUpperCase();
@@ -87,6 +113,6 @@ export function createCombatHud(host) {
         ? `CONTACTS · ${visible.slice(0, 5).map(actor => actor.playerDetection === "detected" ? "UNKNOWN CONTACT" : `${actor.mining ? "MINING CARGO" : actor.role.toUpperCase()} ${actor.playerDetection.toUpperCase()}`).join(" · ")}`
         : "SCANNER: NO CONTACTS";
     },
-    dispose() { panel.remove(); tracerLayer.replaceChildren(); tracerLayer.remove(); }
+    dispose() { panel.remove(); solarAlert.remove(); tracerLayer.replaceChildren(); tracerLayer.remove(); }
   };
 }
