@@ -112,3 +112,19 @@ test("attitude controller damps existing angular velocity while correcting", () 
     "controller should reduce its command when angular velocity is already carrying the ship toward alignment"
   );
 });
+
+
+test("docking computer damps rotation before beginning the approach", () => {
+  const station = createStation();
+  const { ship, portOrientation } = createShipAtPort(station);
+  ship.orientation.copy(portOrientation);
+  ship.angularVelocity.y = 0.5;
+  const computer = createDockingComputerState({ equipped: true, failureProbability: 0 });
+  computer.engaged = true;
+  computer.phase = "ALIGNING";
+
+  const input = updateDockingComputer(computer, ship, station, { status: "approach" });
+  assert.equal(computer.phase, "ALIGNING", "ship should remain in alignment until angular motion settles");
+  assert.equal(input.thrust, 0, "forward thrust should remain disabled while the ship is rotating");
+  assert.ok(input.yaw < 0, "controller should counter residual yaw even when attitude error is zero");
+});
