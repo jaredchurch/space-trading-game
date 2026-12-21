@@ -236,6 +236,15 @@ try {
       const speed = Number(speedText.match(/VELOCITY\s+([0-9.]+)/)?.[1] ?? 0);
       assert.ok(speed > 0, `Thrust did not increase speed: ${speedText}`);
       assert.ok(Number(await canvas.getAttribute("data-travel-speed")) > 0, "Starfield must respond to non-zero ship velocity");
+      const backgroundStarSize = Number(await canvas.getAttribute("data-background-star-size"));
+      const travelStarPointSize = Number(await canvas.getAttribute("data-travel-star-point-size"));
+      assert.ok(backgroundStarSize >= 50 && travelStarPointSize >= 25,
+        "Background and travel stars must use clearly visible point sizes");
+      const speedBeforeCoast = Number((await page.locator("#flight-speed").textContent()).match(/VELOCITY\\s+([0-9.]+)/)?.[1] ?? 0);
+      await page.waitForTimeout(1200);
+      const speedAfterCoast = Number((await page.locator("#flight-speed").textContent()).match(/VELOCITY\\s+([0-9.]+)/)?.[1] ?? 0);
+      assert.ok(Math.abs(speedAfterCoast - speedBeforeCoast) <= 0.1,
+        `Velocity should remain constant with W/S released: ${speedBeforeCoast} -> ${speedAfterCoast}`);
     }
     assert.deepEqual(externalRequests, [], `${path}: page made cross-origin requests`);
     assert.deepEqual(errors, [], `${path}: browser errors or CSP violations were reported`);
