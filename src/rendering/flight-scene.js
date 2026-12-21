@@ -135,7 +135,7 @@ export function createFlightScene(container, systemId = "Greenhaven") {
   scene.background = new THREE.Color(0x030912);
   scene.fog = new THREE.FogExp2(0x030912, 0.000025);
 
-  const camera = new THREE.PerspectiveCamera(72, 1, 0.1, 30000);
+  const camera = new THREE.PerspectiveCamera(72, 1, 0.1, 40000);
   camera.position.set(0, 0.15, 0);
   let activeCamera = camera;
   const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: false });
@@ -166,15 +166,17 @@ export function createFlightScene(container, systemId = "Greenhaven") {
   sun.userData.systemId = systemId;
   scene.add(sun);
   renderer.domElement.dataset.systemSun = systemId;
+  renderer.domElement.dataset.visibleStarCount = String(backgroundStarCount + travelStarCount);
 
   const stars = new THREE.BufferGeometry();
-  const positions = new Float32Array(1800 * 3);
+  const backgroundStarCount = 5200;
+  const positions = new Float32Array(backgroundStarCount * 3);
   let seed = 8675309;
   const random = () => {
     seed = (seed * 1664525 + 1013904223) >>> 0;
     return seed / 4294967296;
   };
-  for (let i = 0; i < 1800; i += 1) {
+  for (let i = 0; i < backgroundStarCount; i += 1) {
     const radius = 9000 + random() * 16000;
     const theta = random() * Math.PI * 2;
     const phi = Math.acos(2 * random() - 1);
@@ -187,7 +189,7 @@ export function createFlightScene(container, systemId = "Greenhaven") {
 
   // A closer, camera-relative star layer creates readable parallax and travel
   // streaks. Stars drift opposite the ship velocity and recycle ahead of it.
-  const travelStarCount = 360;
+  const travelStarCount = 2400;
   const travelStarRadius = 10500;
   const travelStarPositions = new Float32Array(travelStarCount * 2 * 3);
   const travelStarGeometry = new THREE.BufferGeometry();
@@ -246,6 +248,7 @@ export function createFlightScene(container, systemId = "Greenhaven") {
     travelStarAttribute.needsUpdate = true;
     travelStarGeometry.computeBoundingSphere();
     renderer.domElement.dataset.travelSpeed = speed.toFixed(1);
+    renderer.domElement.dataset.sunDistance = position.distanceTo(sun.position).toFixed(1);
   };
   updateTravelStars(new THREE.Vector3(), new THREE.Vector3(), 0);
 
