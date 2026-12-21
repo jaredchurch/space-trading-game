@@ -51,6 +51,18 @@ test("a misaligned crossing is rejected and safely recovered", () => {
   assert.ok(ship.position.z > -2800 + DOCKING_PORT.localPosition.z + 100);
 });
 
+test("crossing the docking plane outside the approach corridor does not recover the ship", () => {
+  const target = station();
+  const ship = shipAt(-1, 300);
+  const docking = createDockingState();
+  primeCrossing(docking);
+  const before = ship.position.clone();
+  updateDocking(docking, ship, target);
+  assert.equal(docking.status, "approach");
+  assert.deepEqual(ship.position.toArray(), before.toArray());
+  assert.doesNotMatch(docking.message, /RECOVERING|SAFE RECOVERY/);
+});
+
 test("an excessively fast crossing cannot tunnel through the port", () => {
   const target = station();
   const ship = shipAt(-1);
