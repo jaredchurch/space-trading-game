@@ -364,14 +364,14 @@ export function startFlight({ systemId = "Greenhaven", plannedDestinationId = nu
     const previousPosition = state.position.clone();
     if (dockingState.status !== "docked" && !computerInput?.fault) {
       stepFlight(state, controls, dt);
-      // Solar radiation becomes increasingly dangerous as the ship approaches
-      // the primary. Measure before the surface constraint so contact is fatal,
-      // rather than allowing the constraint to erase the dangerous approach.
-      const sun = SYSTEM_ENVIRONMENTS[systemId].sun;
-      const sunCentre = new THREE.Vector3(sun.position.x, sun.position.y, sun.position.z);
-      updateSolarHeat(solarHeat, state.position.distanceTo(sunCentre), sun.radius, dt);
-      constrainToSunSurface(state.position, state.velocity, sun);
+      // Keep the rendered ship outside the star's photosphere.
+      constrainToSunSurface(state.position, state.velocity, SYSTEM_ENVIRONMENTS[systemId].sun);
     }
+    // Thermal simulation continues while docked or paused by a docking-computer
+    // fault, so residual heat always dissipates once the ship is safely distant.
+    const sun = SYSTEM_ENVIRONMENTS[systemId].sun;
+    const sunCentre = new THREE.Vector3(sun.position.x, sun.position.y, sun.position.z);
+    updateSolarHeat(solarHeat, state.position.distanceTo(sunCentre), sun.radius, dt);
     if (computerInput?.fault) dockingState.message = dockingComputer.faultMessage;
 
     const now = world.elapsed + dt;
