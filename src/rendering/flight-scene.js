@@ -227,7 +227,7 @@ export function createFlightScene(container, systemId = "Greenhaven") {
     const speed = velocity.length();
     const direction = speed > 0.05 ? velocity.clone().normalize() : new THREE.Vector3(0, 0, -1);
     const drift = velocity.clone().multiplyScalar(Math.max(0, Math.min(0.1, dt)));
-    const streakLength = Math.min(150, 3 + speed * 0.065);
+    const streakLength = Math.min(260, 4 + speed * 0.22);
     for (let index = 0; index < travelStarCount; index += 1) {
       const star = travelStarVectors[index];
       star.sub(drift);
