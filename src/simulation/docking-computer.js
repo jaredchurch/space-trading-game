@@ -1,5 +1,6 @@
 import * as THREE from "three";
 import { getDockingGuidance } from "./docking-model.js";
+import { FLIGHT_LIMITS } from "./flight-model.js";
 
 export const DOCKING_COMPUTER_CONFIG = Object.freeze({
   engagementDistance: 600,
@@ -102,7 +103,7 @@ function getAttitudeControls(shipState, portOrientation) {
   const angularVelocity = shipState.angularVelocity ?? new THREE.Vector3();
   const desiredRate = errorRate.multiplyScalar(DOCKING_COMPUTER_CONFIG.attitudeGain)
     .addScaledVector(angularVelocity, -DOCKING_COMPUTER_CONFIG.attitudeDamping);
-  const maximumRate = 1.35; // FLIGHT_LIMITS.rotation; input is normalised by stepFlight.
+  const maximumRate = FLIGHT_LIMITS.rotation;
   return {
     pitch: clamp(desiredRate.x / maximumRate),
     yaw: clamp(desiredRate.y / maximumRate),
@@ -140,7 +141,9 @@ export function updateDockingComputer(state, shipState, station, dockingState) {
   if (state.attemptFailurePhase === state.phase) return failAttempt(state, state.phase);
 
   const attitude = getAttitudeControls(shipState, guidance.portOrientation);
-  const position = getPositionControls(shipState, guidance);
+  const position = guidance.angularError <= DOCKING_COMPUTER_CONFIG.alignmentReleaseDegrees
+    ? getPositionControls(shipState, guidance)
+    : { strafe: 0, lift: 0 };
   const input = {
     ...attitude,
     ...position,
