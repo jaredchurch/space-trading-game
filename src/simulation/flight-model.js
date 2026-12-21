@@ -12,6 +12,11 @@ export const FLIGHT_LIMITS = Object.freeze({
   maxSpeed: 180
 });
 
+export function getSignedForwardSpeed(state) {
+  const forward = new THREE.Vector3(0, 0, -1).applyQuaternion(state.orientation).normalize();
+  return state.velocity.dot(forward);
+}
+
 export function createFlightState() {
   return {
     position: new THREE.Vector3(),
