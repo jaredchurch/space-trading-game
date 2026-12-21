@@ -6,6 +6,7 @@ export const DOCKING_COMPUTER_CONFIG = Object.freeze({
   engagementDistance: 600,
   alignmentToleranceDegrees: 2.5,
   alignmentReleaseDegrees: 5,
+  maximumAngularRate: 0.12,
   approachSpeed: 8,
   entryDistance: 35,
   maximumLateralDrift: 2,
@@ -97,10 +98,12 @@ function getAttitudeControls(shipState, portOrientation) {
   if (correction.w < 0) correction.set(-correction.x, -correction.y, -correction.z, -correction.w);
   const vector = new THREE.Vector3(correction.x, correction.y, correction.z);
   const sinHalfAngle = vector.length();
-  if (sinHalfAngle < 1e-8) return { pitch: 0, yaw: 0, roll: 0 };
-  const angle = 2 * Math.atan2(sinHalfAngle, THREE.MathUtils.clamp(correction.w, -1, 1));
-  const errorRate = vector.multiplyScalar(angle / sinHalfAngle);
   const angularVelocity = shipState.angularVelocity ?? new THREE.Vector3();
+  const errorRate = sinHalfAngle < 1e-8
+    ? new THREE.Vector3()
+    : vector.multiplyScalar(
+      2 * Math.atan2(sinHalfAngle, THREE.MathUtils.clamp(correction.w, -1, 1)) / sinHalfAngle
+    );
   const desiredRate = errorRate.multiplyScalar(DOCKING_COMPUTER_CONFIG.attitudeGain)
     .addScaledVector(angularVelocity, -DOCKING_COMPUTER_CONFIG.attitudeDamping);
   const maximumRate = FLIGHT_LIMITS.rotation;
@@ -154,7 +157,8 @@ export function updateDockingComputer(state, shipState, station, dockingState) {
   // Hysteresis prevents small attitude fluctuations from repeatedly switching
   // between ALIGNING and APPROACHING.
   if ((state.phase === "APPROACHING" || state.phase === "ENTERING") &&
-      guidance.angularError > DOCKING_COMPUTER_CONFIG.alignmentReleaseDegrees) {
+      (guidance.angularError > DOCKING_COMPUTER_CONFIG.alignmentReleaseDegrees ||
+       shipState.angularVelocity.length() > DOCKING_COMPUTER_CONFIG.maximumAngularRate * 2)) {
     state.phase = "ALIGNING";
   } else if (state.phase === "ENTERING" &&
       guidance.lateralSpeed > DOCKING_COMPUTER_CONFIG.maximumLateralDrift) {
@@ -162,7 +166,8 @@ export function updateDockingComputer(state, shipState, station, dockingState) {
   }
 
   if (state.phase === "ALIGNING") {
-    if (guidance.angularError <= DOCKING_COMPUTER_CONFIG.alignmentToleranceDegrees) {
+    if (guidance.angularError <= DOCKING_COMPUTER_CONFIG.alignmentToleranceDegrees &&
+        shipState.angularVelocity.length() <= DOCKING_COMPUTER_CONFIG.maximumAngularRate) {
       state.phase = "APPROACHING";
     }
   }
