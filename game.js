@@ -59,7 +59,7 @@ function renderSavePoints() {
   const list = $("save-points-list");
   const points = listStationSavePoints(state);
   if (!points.length) {
-    list.innerHTML = "<li class=\\"save-point-empty\\">No station save points are available yet.</li>";
+    list.innerHTML = `<li class="save-point-empty">No station save points are available yet.</li>`;
     return;
   }
   list.innerHTML = points.map((point, index) => {
