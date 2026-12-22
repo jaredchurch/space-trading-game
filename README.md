@@ -51,4 +51,4 @@ The CSP is delivered by a meta element. Meta-delivered CSP cannot enforce frame-
 
 ## Current increment
 
-The current increment integrates station and flight modes, first-person flight, manual docking, safe hyperspace arrival and station-only save checkpoints. NPC traffic, combat and fuel mechanics remain later increments.
+The current increment integrates station and flight modes, first-person flight, manual docking, safe hyperspace arrival and station-only save checkpoints. Initial local NPC traffic and combat are implemented in the current feature branch. Advanced cargo-theft consequences, surrender/negotiation and fuel mechanics remain deferred.
