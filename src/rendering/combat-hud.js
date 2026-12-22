@@ -129,8 +129,18 @@ export function createCombatHud(host) {
       const band = criminalityBand(criminality.value);
       status.dataset.band = band;
       status.textContent = band.replaceAll("-", " ").toUpperCase();
+      const targetActor = acquiredTarget?.actor;
+      const targetType = targetActor?.kind === "asteroid" ? "ASTEROID"
+        : targetActor?.kind === "station" ? "STATION"
+        : targetActor?.kind === "planet" ? "PLANET"
+        : targetActor?.kind === "star" ? "STAR"
+        : targetActor?.kind === "npc"
+          ? targetActor.playerDetection === "identified" || targetActor.playerDetection === "classified"
+            ? targetActor.mining ? "MINING CARGO" : String(targetActor.role ?? "SHIP").toUpperCase()
+            : "UNKNOWN CONTACT"
+          : "OBJECT";
       target.textContent = acquiredTarget
-        ? `TARGET · ${acquiredTarget.actor.kind === "asteroid" ? "ASTEROID" : acquiredTarget.actor.playerDetection === "identified" || acquiredTarget.actor.playerDetection === "classified" ? acquiredTarget.actor.mining ? "MINING CARGO" : acquiredTarget.actor.role.toUpperCase() : "UNKNOWN CONTACT"} · ${Math.round(acquiredTarget.distance)} u`
+        ? `TARGET · ${targetType} · ${Math.round(acquiredTarget.distance)} u`
         : "NO TARGET";
       const visible = actors.filter(actor => actor.kind === "npc" && actor.playerDetection !== "unknown");
       contacts.textContent = visible.length
