@@ -110,6 +110,7 @@ export function createNpc(options = {}) {
     patrolIndex: 0, dockRadius: Number.isFinite(source.dockRadius) ? clamp(source.dockRadius, 40, 300) : 110,
     cargoUnits: role === "cargo" ? (Number.isFinite(source.cargoUnits) ? clamp(source.cargoUnits, 0, 1000) : 50) : 0,
     stolenCargo: 0, disabled: false, disabledTimer: 0, looted: false,
+    playerThreatTimer: 0, lastAttackerId: null,
     playerAvoidance: { active: false, direction: null },
     detection: "unknown", playerDetection: "unknown",
     asteroidScannerRange: mining ? 5200 : 0, asteroidContacts: [], criminality: 0
@@ -148,6 +149,7 @@ export function stepNpc(npc, dt, options = {}) {
   let shouldFire = false;
 
   if (npc.role === "cargo") {
+    npc.playerThreatTimer = Math.max(0, (npc.playerThreatTimer || 0) - dt);
     if (npc.disabled || npc.defence.hull <= npc.defence.maxHull * 0.2) {
       npc.disabled = true;
       npc.disabledTimer = Math.max(0, npc.disabledTimer || 0) + dt;
