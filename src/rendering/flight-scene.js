@@ -1,5 +1,5 @@
 import * as THREE from "three";
-import { SYSTEM_OBJECTS, SYSTEM_ENVIRONMENTS } from "../navigation/system-world.js";
+import { SYSTEM_OBJECTS, SYSTEM_ENVIRONMENTS, SYSTEM_PLANETS } from "../navigation/system-world.js";
 
 function createFreighter() {
   const ship = new THREE.Group();
@@ -273,11 +273,14 @@ export function createFlightScene(container, systemId = "Greenhaven") {
   };
   updateTravelStars(new THREE.Vector3(), new THREE.Vector3(), 0);
 
+  let planetDefinition = SYSTEM_PLANETS[systemId] ?? SYSTEM_PLANETS.Greenhaven;
   const planet = new THREE.Mesh(
-    new THREE.SphereGeometry(720, 48, 32),
+    new THREE.SphereGeometry(planetDefinition.radius, 48, 32),
     new THREE.MeshStandardMaterial({ color: 0x315e69, roughness: 0.92, metalness: 0.02 })
   );
-  planet.position.set(2200, -650, -7600);
+  planet.position.set(planetDefinition.position.x, planetDefinition.position.y, planetDefinition.position.z);
+  planet.userData = { id: planetDefinition.id, type: "planet", systemId };
+  renderer.domElement.dataset.systemPlanet = systemId;
   scene.add(planet);
 
   const moon = new THREE.Mesh(
@@ -319,6 +322,10 @@ export function createFlightScene(container, systemId = "Greenhaven") {
       station.position.set(stationDefinition.position.x, stationDefinition.position.y, stationDefinition.position.z);
       station.name = stationDefinition.name;
       station.userData = { id: stationDefinition.id, type: stationDefinition.type, dockingPort: station.userData.dockingPort };
+      planetDefinition = SYSTEM_PLANETS[nextSystemId] ?? SYSTEM_PLANETS.Greenhaven;
+      planet.position.set(planetDefinition.position.x, planetDefinition.position.y, planetDefinition.position.z);
+      planet.userData = { id: planetDefinition.id, type: "planet", systemId: nextSystemId };
+      renderer.domElement.dataset.systemPlanet = nextSystemId;
       const nextEnvironment = SYSTEM_ENVIRONMENTS[nextSystemId] ?? SYSTEM_ENVIRONMENTS.Greenhaven;
       sun.position.set(nextEnvironment.sun.position.x, nextEnvironment.sun.position.y, nextEnvironment.sun.position.z);
       sun.userData.systemId = nextSystemId;
