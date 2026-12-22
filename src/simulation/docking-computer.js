@@ -112,9 +112,9 @@ function getAttitudeControls(shipState, approachOrientation, targetAngularVeloci
   // reference. Convert its world-space angular velocity into ship-local axes.
   const targetRateLocal = targetAngularVelocity.clone()
     .applyQuaternion(shipState.orientation.clone().invert());
+  const relativeAngularVelocity = angularVelocity.clone().sub(targetRateLocal);
   const desiredRate = errorRate.multiplyScalar(DOCKING_COMPUTER_CONFIG.attitudeGain)
-    .add(targetRateLocal)
-    .addScaledVector(angularVelocity, -DOCKING_COMPUTER_CONFIG.attitudeDamping);
+    .addScaledVector(relativeAngularVelocity, -DOCKING_COMPUTER_CONFIG.attitudeDamping);
   const maximumRate = FLIGHT_LIMITS.rotation;
   return {
     pitch: clamp(desiredRate.x / maximumRate),
