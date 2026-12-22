@@ -95,3 +95,15 @@ test("live NPCs remain in the world after leaving scanner and despawn ranges", (
   assert.equal(cargo.playerDetection, "unknown");
   assert.equal(cargo.visualContact, false);
 });
+
+test("disabled freighters remain available briefly, then leave through a bounded cleanup state", () => {
+  const cargo = createNpc({ id: "abandoned-freighter", role: "cargo", position: point(0, 0, 0) });
+  cargo.disabled = true;
+  cargo.state = "DISABLED";
+  let events = [];
+  for (let frame = 0; frame < 451; frame += 1) {
+    events = stepNpc(cargo, 0.1, { playerPosition: point(0, 0, 3000), nearby: [cargo] });
+  }
+  assert.equal(cargo.state, "ABANDONED");
+  assert.ok(events.some(event => event.type === "abandoned"));
+});
