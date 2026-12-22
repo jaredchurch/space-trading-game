@@ -43,7 +43,7 @@ export function createFlightInput(target = window) {
       const roll = Number(has("ArrowRight") || has("KeyE")) - Number(has("ArrowLeft") || has("KeyQ"));
       const thrust = Number(has("KeyW")) - Number(has("KeyS"));
       const boost = has("ShiftLeft") || has("ShiftRight");
-      const fire = has("KeyF") || pointerFire;
+      const fire = has("KeyF") || has("Space") || pointerFire;
       mouseX *= 0.75;
       mouseY *= 0.75;
       return { pitch, yaw, roll, thrust, boost, fire };
