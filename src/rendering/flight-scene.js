@@ -224,14 +224,6 @@ export function createFlightScene(container, systemId = "Greenhaven") {
   travelStars.frustumCulled = false;
   travelStars.renderOrder = -1000;
   scene.add(travelStars);
-  const travelStarPointsMaterial = new THREE.PointsMaterial({
-    color: 0xffffff, size: 10, sizeAttenuation: true,
-    transparent: false, opacity: 1, blending: THREE.AdditiveBlending, depthTest: false, depthWrite: false
-  });
-  const travelStarPoints = new THREE.Points(travelStarGeometry, travelStarPointsMaterial);
-  travelStarPoints.frustumCulled = false;
-  travelStarPoints.renderOrder = -1000;
-  scene.add(travelStarPoints);
   let travelRandomState = systemId === "Ironfall" ? 0x1f0fa11 : 0x6a11e5;
   const travelRandom = () => {
     travelRandomState = (travelRandomState * 1664525 + 1013904223) >>> 0;
@@ -347,7 +339,6 @@ export function createFlightScene(container, systemId = "Greenhaven") {
       observer.disconnect();
       travelStarGeometry.dispose();
       travelStarMaterial.dispose();
-      travelStarPointsMaterial.dispose();
       backgroundStarMaterial.dispose();
       sunCoreMaterial.dispose();
       coronaMaterial.dispose();
