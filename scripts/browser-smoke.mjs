@@ -249,7 +249,6 @@ try {
         "Background stars must remain small, restrained points");
       assert.equal(await canvas.getAttribute("data-travel-star-renderer"), "line-segments",
         "Travel stars must render as single continuous line segments, not doubled point endpoints");
-        "Background and travel stars must remain small, restrained points");
       assert.ok(Number(await canvas.getAttribute("data-travel-star-max-streak")) >= 300,
         "Travel stars must form longer, more visible streaks under thrust");
       const speedBeforeCoast = Number((await page.locator("#flight-speed").textContent()).match(/VELOCITY\s+([0-9.]+)/)?.[1] ?? 0);
