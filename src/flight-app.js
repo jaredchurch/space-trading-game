@@ -443,7 +443,7 @@ export function startFlight({ systemId = "Greenhaven", plannedDestinationId = nu
       const attacker = world.npcs.find(actor => actor.id === event.attackerId);
       if (!target || !attacker) continue;
       combatView.beam(attacker.position, target.position, attacker.role === "police" ? 0x7db7ff : 0xff8874);
-      const outcome = applyNpcAttack(target, event.damage, now);
+      const outcome = applyNpcAttack(target, event.damage, now, attacker);
       if (outcome.destroyed) combatView.explosion(target.position, target.kind === "player" ? 0xff5d55 : 0xffa16b);
     }
 
