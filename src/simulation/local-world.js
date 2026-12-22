@@ -6,7 +6,7 @@ import { selectNpcRole } from "./traffic-profile.js";
 
 export const NPC_VISUAL_RANGE = 1800;
 export const NPC_SCANNER_RANGE = COMBAT_DEFAULTS.scanner.playerRange;
-// Keep NPCs alive beyond scanner retention range so contacts do not vanish at the edge.
+// Retained as a compatibility/reference value. Live NPCs are no longer removed at this distance.
 export const NPC_DESPAWN_RANGE = NPC_SCANNER_RANGE + 700;
 
 const finiteVector = value => value && Number.isFinite(value.x) && Number.isFinite(value.y) && Number.isFinite(value.z);
@@ -47,8 +47,57 @@ function randomForwardOffset(random, forward) {
   };
 }
 
+function routeProjection(point, start, end) {
+  const route = { x: end.x - start.x, y: end.y - start.y, z: end.z - start.z };
+  const lengthSquared = route.x ** 2 + route.y ** 2 + route.z ** 2;
+  const t = lengthSquared > 0
+    ? Math.max(0, Math.min(1, ((point.x - start.x) * route.x + (point.y - start.y) * route.y + (point.z - start.z) * route.z) / lengthSquared))
+    : 0;
+  const projected = { x: start.x + route.x * t, y: start.y + route.y * t, z: start.z + route.z * t };
+  return { point: projected, t, distance: distance(point, projected), route };
+}
+
+function chooseTradeRoute(random, playerPosition, stations) {
+  if (!Array.isArray(stations) || stations.length < 2) return null;
+  const ordered = stations.filter(station => station && typeof station.id === "string" && finiteVector(station.position));
+  if (ordered.length < 2) return null;
+  let nearestStation = null;
+  for (const station of ordered) {
+    const candidateDistance = distance(playerPosition, station.position);
+    if (!nearestStation || candidateDistance < nearestStation.distance) nearestStation = { station, distance: candidateDistance };
+  }
+  const pair = [ordered[0], ordered[1]];
+  if (nearestStation && nearestStation.distance <= 5200) {
+    pair[0] = nearestStation.station;
+    pair[1] = ordered.find(station => station.id !== pair[0].id) ?? ordered[1];
+    const route = routeProjection(playerPosition, pair[0].position, pair[1].position);
+    const direction = { x: pair[1].position.x - pair[0].position.x, y: pair[1].position.y - pair[0].position.y, z: pair[1].position.z - pair[0].position.z };
+    const size = Math.hypot(direction.x, direction.y, direction.z) || 1;
+    const position = {
+      x: pair[0].position.x + direction.x / size * 360,
+      y: pair[0].position.y + direction.y / size * 360,
+      z: pair[0].position.z + direction.z / size * 360
+    };
+    return { origin: pair[0], destination: pair[1], position, direction: { x: direction.x / size, y: direction.y / size, z: direction.z / size } };
+  }
+  const route = routeProjection(playerPosition, pair[0].position, pair[1].position);
+  if (route.distance > 1800) return null;
+  const reverse = random() < 0.5;
+  const origin = reverse ? pair[1] : pair[0];
+  const destination = reverse ? pair[0] : pair[1];
+  const t = 0.2 + random() * 0.6;
+  const start = origin.position, end = destination.position;
+  const direction = { x: end.x - start.x, y: end.y - start.y, z: end.z - start.z };
+  const size = Math.hypot(direction.x, direction.y, direction.z) || 1;
+  const position = {
+    x: start.x + direction.x * t + (random() - 0.5) * 220,
+    y: start.y + direction.y * t + (random() - 0.5) * 220,
+    z: start.z + direction.z * t + (random() - 0.5) * 220
+  };
+  return { origin, destination, position, direction: { x: direction.x / size, y: direction.y / size, z: direction.z / size } };
+}
+
 export function createLocalWorld(seed = null) {
-  // Seeded randomness is for repeatable tests only; it is not a security control.
   let random = Math.random;
   if (Number.isInteger(seed)) {
     let state = seed >>> 0 || 1;
@@ -57,7 +106,7 @@ export function createLocalWorld(seed = null) {
       return (state >>> 0) / 4294967296;
     };
   }
-  return { npcs: [], asteroids: [], elapsed: 0, spawnTimer: 0, nextActor: 1, random };
+  return { npcs: [], asteroids: [], stations: [], elapsed: 0, spawnTimer: 0, nextActor: 1, random };
 }
 
 function makeId(world, prefix) {
@@ -81,23 +130,31 @@ export function stepLocalWorld(world, player, dt, tuningInput = {}, now = null, 
     return Number.isFinite(value) ? Math.max(0, Math.min(0.999999999, value)) : Math.random();
   };
   const env = environment && typeof environment === "object" ? environment : {};
+  if (Array.isArray(env.stations)) world.stations = env.stations;
   const stationPosition = finiteVector(env.stationPosition) ? env.stationPosition : null;
   const tradeRouteEnd = finiteVector(env.tradeRouteEnd) ? env.tradeRouteEnd : null;
   world.elapsed += dt;
   world.spawnTimer -= dt;
+
+  // NPC lifetime is independent of player/scanner distance. The active population is
+  // bounded, but ships remain simulated until they dock, escape or are destroyed.
+  world.npcs = world.npcs.filter(actor => actor && actor.defence && !actor.defence.destroyed &&
+    finiteVector(actor.position) && !["DOCKED", "ESCAPED"].includes(actor.state));
   const activeRange = COMBAT_DEFAULTS.world.activeRange;
-  world.npcs = world.npcs.slice(-COMBAT_DEFAULTS.world.maxNpcs).filter(actor => actor && actor.defence && !actor.defence.destroyed && finiteVector(actor.position) && distance(actor.position, player.position) < NPC_DESPAWN_RANGE);
-  world.asteroids = world.asteroids.slice(-COMBAT_DEFAULTS.world.maxAsteroids).filter(actor => actor && actor.defence && !actor.defence.destroyed && finiteVector(actor.position) && distance(actor.position, player.position) < activeRange * 1.25);
+  world.asteroids = world.asteroids.slice(-COMBAT_DEFAULTS.world.maxAsteroids).filter(actor =>
+    actor && actor.defence && !actor.defence.destroyed && finiteVector(actor.position) &&
+    distance(actor.position, player.position) < activeRange * 1.25);
 
   if (world.spawnTimer <= 0) {
     world.spawnTimer = COMBAT_DEFAULTS.world.spawnInterval;
-    const stationDistance = stationPosition ? distance(player.position, stationPosition) : Infinity;
-    const nearStation = stationDistance < 4500;
+    const nearestStationDistance = world.stations.length
+      ? Math.min(...world.stations.filter(item => finiteVector(item.position)).map(item => distance(player.position, item.position)))
+      : stationPosition ? distance(player.position, stationPosition) : Infinity;
+    const nearStation = nearestStationDistance < 4500;
     const nearTradeRoute = env.nearTradeRoute === true;
     const nearAsteroidField = env.nearAsteroidField === true;
-    const actorCount = world.npcs.length;
     const chance = tuning.npcDensity / 100;
-    if (actorCount < COMBAT_DEFAULTS.world.maxNpcs && random() < chance) {
+    if (world.npcs.length < COMBAT_DEFAULTS.world.maxNpcs && random() < chance) {
       const profile = env.trafficProfile ?? { cargo: 94, police: 5, pirate: 1 };
       const eligibleProfile = {
         cargo: tuning.spawn.cargo ? profile.cargo : 0,
@@ -106,39 +163,45 @@ export function stepLocalWorld(world, player, dt, tuningInput = {}, now = null, 
       };
       const role = selectNpcRole(random, eligibleProfile, { nearStation, nearTradeRoute, nearAsteroidField });
       if (tuning.spawn[role]) {
-        const offset = randomForwardOffset(random, env.playerForward);
-        const mining = role === "cargo" && random() < (nearAsteroidField ? 0.7 : 0.12);
-        const baseSpeed = role === "pirate" ? 52 : role === "police" ? 45 : mining ? 28 : 34;
-        const maxSpeed = baseSpeed * (0.85 + random() * 0.3);
-        let velocity = randomVector(random, role === "pirate" ? 22 : 16);
-        if ((role === "cargo" || role === "police") && stationPosition && tradeRouteEnd && (nearStation || nearTradeRoute)) {
-          const route = {
-            x: tradeRouteEnd.x - stationPosition.x,
-            y: tradeRouteEnd.y - stationPosition.y,
-            z: tradeRouteEnd.z - stationPosition.z
-          };
-          const routeLength = Math.hypot(route.x, route.y, route.z) || 1;
-          const direction = random() < 0.5 ? 1 : -1;
-          const speed = maxSpeed;
-          velocity = {
-            x: route.x / routeLength * speed * direction,
-            y: route.y / routeLength * speed * direction,
-            z: route.z / routeLength * speed * direction
-          };
+        const route = chooseTradeRoute(random, player.position, world.stations);
+        let position;
+        let velocity;
+        let routeStart = null;
+        let routeEnd = null;
+        let originStationId = null;
+        let destinationStationId = null;
+        let patrolWaypoints = [];
+        if (route) {
+          position = route.position;
+          velocity = { x: route.direction.x * 34, y: route.direction.y * 34, z: route.direction.z * 34 };
+          routeStart = route.origin.position;
+          routeEnd = route.destination.position;
+          originStationId = route.origin.id;
+          destinationStationId = route.destination.id;
+          patrolWaypoints = [route.origin.position, route.destination.position];
+        } else if (!world.stations.length) {
+          const offset = randomForwardOffset(random, env.playerForward);
+          position = { x: player.position.x + offset.x, y: player.position.y + offset.y, z: player.position.z + offset.z };
+          velocity = randomVector(random, role === "pirate" ? 22 : 16);
         }
-        const npc = createNpc({
-          id: makeId(world, role), role, position: {
-            x: player.position.x + offset.x, y: player.position.y + offset.y, z: player.position.z + offset.z
-          }, velocity,
-          shield: COMBAT_DEFAULTS.maxShield * tuning.npcStartShield / 100,
-          hull: COMBAT_DEFAULTS.maxHull * tuning.npcStartHull / 100,
-          mining, maxSpeed
-        });
-        if (npc.defence.shield < npc.defence.maxShield) npc.defence.lastDamageAt = safeNow;
-        world.npcs.push(npc);
+        if (position && velocity) {
+          const mining = role === "cargo" && random() < (nearAsteroidField ? 0.7 : 0.12);
+          const baseSpeed = role === "pirate" ? 52 : role === "police" ? 45 : mining ? 28 : 34;
+          const maxSpeed = baseSpeed * (0.85 + random() * 0.3);
+          const npc = createNpc({
+            id: makeId(world, role), role, position, velocity,
+            shield: COMBAT_DEFAULTS.maxShield * tuning.npcStartShield / 100,
+            hull: COMBAT_DEFAULTS.maxHull * tuning.npcStartHull / 100,
+            mining, maxSpeed, routeStart, routeEnd, originStationId, destinationStationId,
+            patrolWaypoints, state: role === "police" || role === "pirate" ? "PATROL" : "CRUISE"
+          });
+          if (npc.defence.shield < npc.defence.maxShield) npc.defence.lastDamageAt = safeNow;
+          world.npcs.push(npc);
+        }
       }
     }
-    if (world.asteroids.length < COMBAT_DEFAULTS.world.maxAsteroids && random() < Math.min(1, tuning.asteroidDensity / 100 * (nearAsteroidField ? 1.7 : 0.55))) {
+    if (world.asteroids.length < COMBAT_DEFAULTS.world.maxAsteroids &&
+        random() < Math.min(1, tuning.asteroidDensity / 100 * (nearAsteroidField ? 1.7 : 0.55))) {
       const offset = randomVector(random, 900 + random() * 2600);
       const velocity = randomVector(random, 8 + random() * 14);
       world.asteroids.push(createAsteroid({
@@ -155,7 +218,13 @@ export function stepLocalWorld(world, player, dt, tuningInput = {}, now = null, 
   for (const asteroid of world.asteroids) stepAsteroid(asteroid, dt);
   for (const npc of world.npcs) {
     rechargeShields(npc.defence, dt, safeNow);
-    events.push(...stepNpc(npc, dt, { playerPosition: player.position, playerVelocity: finiteVector(player.velocity) ? player.velocity : { x: 0, y: 0, z: 0 }, playerRadius: Number.isFinite(player.collisionRadius) ? player.collisionRadius : PLAYER_COLLISION_RADIUS, playerCriminality: Number.isFinite(player.criminality) ? Math.max(0, Math.min(100, player.criminality)) : 0, nearby: allActors }));
+    events.push(...stepNpc(npc, dt, {
+      playerPosition: player.position,
+      playerVelocity: finiteVector(player.velocity) ? player.velocity : { x: 0, y: 0, z: 0 },
+      playerRadius: Number.isFinite(player.collisionRadius) ? player.collisionRadius : PLAYER_COLLISION_RADIUS,
+      playerCriminality: Number.isFinite(player.criminality) ? Math.max(0, Math.min(100, player.criminality)) : 0,
+      nearby: allActors
+    }));
     const playerDistance = distance(npc.position, player.position);
     npc.visualContact = playerDistance <= NPC_VISUAL_RANGE;
     npc.playerDetection = playerDistance < NPC_SCANNER_RANGE * 0.35 ? "identified"
@@ -163,13 +232,13 @@ export function stepLocalWorld(world, player, dt, tuningInput = {}, now = null, 
       : playerDistance < NPC_SCANNER_RANGE ? "detected" : "unknown";
     const range = npc.role === "police" ? COMBAT_DEFAULTS.scanner.policeRange
       : npc.mining ? COMBAT_DEFAULTS.scanner.miningRange : COMBAT_DEFAULTS.scanner.civilianRange;
-    const separation = distance(npc.position, player.position);
-    npc.detection = separation < range * 0.35 ? "identified"
-      : separation < range * 0.65 ? "classified"
-      : separation < range ? "detected" : "unknown";
+    npc.detection = playerDistance < range * 0.35 ? "identified"
+      : playerDistance < range * 0.65 ? "classified"
+      : playerDistance < range ? "detected" : "unknown";
     npc.asteroidContacts = npc.mining
       ? world.asteroids.filter(asteroid => distance(npc.position, asteroid.position) < npc.asteroidScannerRange).slice(0, 8).map(asteroid => asteroid.id)
       : [];
   }
+  world.npcs = world.npcs.filter(actor => !["DOCKED", "ESCAPED"].includes(actor.state) && !actor.defence.destroyed);
   return events;
 }
