@@ -62,10 +62,12 @@ export function engageDockingComputer(state, shipState, station, dockingState, r
     return { ok: false, error: `Move within ${DOCKING_COMPUTER_CONFIG.engagementDistance} units of the docking port first.` };
   }
   if (range <= DOCKING_COMPUTER_CONFIG.minimumEngagementDistance) {
+    state.faultMessage = "DOCKING COMPUTER WARNING · TOO CLOSE TO PORT · MOVE BACK BEFORE ENGAGING";
     return { ok: false, error: "Too close to the docking port for safe computer engagement. Move back before engaging." };
   }
   const relativeSpeed = Math.hypot(guidance.approachSpeed, guidance.lateralSpeed);
   if (relativeSpeed > DOCKING_PORT.maxApproachSpeed) {
+    state.faultMessage = `DOCKING COMPUTER WARNING · APPROACH SPEED TOO HIGH (${relativeSpeed.toFixed(1)} u/s) · REDUCE SPEED BELOW ${DOCKING_PORT.maxApproachSpeed} u/s`;
     return { ok: false, error: `Approach speed too high (${relativeSpeed.toFixed(1)} u/s). Reduce speed below ${DOCKING_PORT.maxApproachSpeed} u/s before engaging.` };
   }
   state.failureProbability = validateFailureProbability(state.failureProbability);
