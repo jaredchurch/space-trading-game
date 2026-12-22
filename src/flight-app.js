@@ -489,7 +489,7 @@ export function startFlight({ systemId = "Greenhaven", plannedDestinationId = nu
     view.updateTravel(state.position, state.velocity, dt);
     const navigation = getStationNavigation(state.position, state.orientation, view.station.position);
     const guidance = getDockingGuidance(state, view.station);
-    navigationHud.update(navigation, guidance, dockingState, dockingComputer, world.npcs, state.position, state.orientation, state.velocity.length());
+    navigationHud.update(navigation, guidance, dockingState, dockingComputer, world.npcs, state.position, state.orientation, getSignedForwardSpeed(state));
     computerButton.hidden = !dockingComputer.equipped;
     computerButton.textContent = dockingComputer.engaged ? "DISENGAGE DOCKING COMPUTER" : "ENGAGE DOCKING COMPUTER";
     computerButton.disabled = !dockingComputer.engaged && (guidance.distance > 600 || guidance.planeDistance <= 0 || dockingState.status === "docked");
