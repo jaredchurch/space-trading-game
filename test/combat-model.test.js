@@ -309,12 +309,12 @@ test("checkpoint helpers retain only validated allowlisted snapshot fields", () 
 });
 
 
-test("NPCs remain scanner contacts outside visual range and are removed beyond scanner range", () => {
+test("scanner visibility is independent of NPC lifetime", () => {
   assert.equal(NPC_SCANNER_RANGE, 4200);
   assert.ok(NPC_DESPAWN_RANGE > NPC_SCANNER_RANGE);
   const world = createLocalWorld(77);
   const player = { position: { x: 0, y: 0, z: 0 }, criminality: 0 };
-  const npc = createNpc({ id: "scanner-contact", role: "cargo", position: { x: 0, y: 0, z: -3000 } });
+  const npc = createNpc({ id: "scanner-contact", role: "cargo", position: { x: 0, y: 0, z: -3000 }, routeEnd: { x: 0, y: 0, z: -8000 } });
   world.npcs.push(npc);
   world.spawnTimer = 10;
   stepLocalWorld(world, player, 0.1, { npcDensity: 0, asteroidDensity: 0 }, 1);
@@ -325,7 +325,9 @@ test("NPCs remain scanner contacts outside visual range and are removed beyond s
   assert.equal(npc.visualContact, true);
   npc.position.z = -(NPC_DESPAWN_RANGE + 10);
   stepLocalWorld(world, player, 0.1, { npcDensity: 0, asteroidDensity: 0 }, 1.2);
-  assert.equal(world.npcs.includes(npc), false);
+  assert.equal(world.npcs.includes(npc), true);
+  assert.equal(npc.visualContact, false);
+  assert.equal(npc.playerDetection, "unknown");
 });
 
 test("player laser aim converges on a valid forward target without broadening collision", () => {
