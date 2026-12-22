@@ -86,6 +86,18 @@ test("NPCs accept only the three approved roles and safe IDs", () => {
   assert.equal(createNpc({ id: "cargo-1", role: "cargo", mining: true }).mining, true);
 });
 
+test("NPC traffic speeds leave more time to acquire and engage targets", () => {
+  const cargo = createNpc({ id: "slow-cargo", role: "cargo" });
+  const mining = createNpc({ id: "slow-miner", role: "cargo", mining: true });
+  const police = createNpc({ id: "steady-police", role: "police" });
+  const pirate = createNpc({ id: "steady-pirate", role: "pirate" });
+  assert.equal(cargo.maxSpeed, 34);
+  assert.equal(mining.maxSpeed, 28);
+  assert.equal(police.maxSpeed, 45);
+  assert.equal(pirate.maxSpeed, 52);
+  assert.ok(cargo.turnRate < police.turnRate && police.turnRate < pirate.turnRate);
+});
+
 test("target acquisition selects the nearest target inside the forward cone", () => {
   const actors = [
     { id: "far", position: { x: 0, y: 0, z: -500 }, defence: { destroyed: false } },
