@@ -45,13 +45,19 @@ test("docking computer rejects engagement outside the three-dimensional port ran
   assert.equal(computer.engaged, false);
 });
 
-test("docking computer aborts and stops when the port leaves the engagement range", () => {
+test("docking computer retains engagement beyond its initial range with hysteresis", () => {
   const station = createStation();
   const { ship } = createShipAtPort(station, 400);
   const computer = createDockingComputerState({ equipped: true, failureProbability: 0 });
   const docking = { status: "approach" };
   assert.equal(engageDockingComputer(computer, ship, station, docking, () => 0).ok, true);
-  ship.position.x += 500;
+
+  ship.position.x += 100;
+  const retainedInput = updateDockingComputer(computer, ship, station, docking);
+  assert.notEqual(retainedInput.abort, true);
+  assert.equal(computer.engaged, true, "small range increase beyond 600 units should not disengage the computer");
+
+  ship.position.x += 400;
   const positionBeforeAbort = ship.position.clone();
   const input = updateDockingComputer(computer, ship, station, docking);
   assert.equal(input.abort, true);
@@ -227,4 +233,24 @@ test("docking computer tracks the rotating station port frame", () => {
   assert.notEqual(computer.phase, "ABORTED", "tracking a rotating port must not lose the docking envelope");
   assert.ok(guidance.angularError <= 4, `ship should track station rotation; angular error was ${guidance.angularError.toFixed(2)}°`);
   assert.ok(Math.abs(guidance.lateral) < 15, `ship should remain near the rotating port centre; offset was ${guidance.lateral.toFixed(2)}`);
+});
+
+
+test("docking computer commands a higher cruise speed when farther from the dock", () => {
+  function getCruiseThrust(distance) {
+    const station = createStation();
+    const { ship } = createShipAtPort(station, distance);
+    const guidance = getDockingGuidance(ship, station);
+    ship.orientation.copy(guidance.approachOrientation);
+    ship.velocity.set(0, 0, 0);
+    const computer = createDockingComputerState({ equipped: true, failureProbability: 0 });
+    computer.engaged = true;
+    computer.phase = "APPROACHING";
+    return updateDockingComputer(computer, ship, station, { status: "approach" }).thrust;
+  }
+
+  const nearDockThrust = getCruiseThrust(150);
+  const farDockThrust = getCruiseThrust(500);
+  assert.ok(farDockThrust > nearDockThrust, "cruise thrust should increase with distance from the dock");
+  assert.ok(farDockThrust > 0, "the distant approach should accelerate toward its higher cruise speed");
 });
