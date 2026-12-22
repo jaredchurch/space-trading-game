@@ -52,12 +52,12 @@ test("docking computer retains engagement beyond its initial range with hysteres
   const docking = { status: "approach" };
   assert.equal(engageDockingComputer(computer, ship, station, docking, () => 0).ok, true);
 
-  ship.position.x += 100;
+  ship.position.x += 500;
   const retainedInput = updateDockingComputer(computer, ship, station, docking);
   assert.notEqual(retainedInput.abort, true);
   assert.equal(computer.engaged, true, "small range increase beyond 600 units should not disengage the computer");
 
-  ship.position.x += 400;
+  ship.position.x += 200;
   const positionBeforeAbort = ship.position.clone();
   const input = updateDockingComputer(computer, ship, station, docking);
   assert.equal(input.abort, true);
