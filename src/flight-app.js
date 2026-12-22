@@ -221,14 +221,23 @@ function createNavigationOverlay(host, systemId = "Greenhaven", plannedDestinati
   const distance = details.querySelector("small");
   distance.id = "station-distance";
   return {
-    update(navigation, guidance, dockingState, dockingComputer, objects = [], playerPosition = null, playerOrientation = null, speed = 0, cameraView = "forward") {
+    update(navigation, guidance, dockingState, dockingComputer, objects = [], playerPosition = null, playerOrientation = null, speed = 0, cameraView = "forward", cameraFov = 72, cameraAspect = 1.6) {
       activeDockingComputer = dockingComputer;
       computerWarning.hidden = !dockingComputer.faultMessage;
       computerWarning.textContent = dockingComputer.faultMessage
         ? `${dockingComputer.faultMessage} · CLICK TO ACKNOWLEDGE`
         : "";
       const inverseOrientation = playerOrientation ? playerOrientation.clone().invert() : null;
+      const verticalHalfFov = THREE.MathUtils.clamp(cameraFov / 2, 1, 80);
+      const safeAspect = THREE.MathUtils.clamp(cameraAspect, 0.5, 3);
+      const horizontalHalfFov = THREE.MathUtils.radToDeg(Math.atan(
+        Math.tan(THREE.MathUtils.degToRad(verticalHalfFov)) * safeAspect
+      ));
+      const frustumHalfWidth = THREE.MathUtils.clamp(
+        50 * Math.tan(THREE.MathUtils.degToRad(horizontalHalfFov)), 8, 48
+      );
       viewVolume.style.transform = `translate(-50%,-50%) rotate(${scannerViewAngle(cameraView)}deg)`;
+      viewVolume.style.clipPath = `polygon(46% 50%,54% 50%,${50 + frustumHalfWidth}% 0,${50 - frustumHalfWidth}% 0)`;
       viewVolume.dataset.view = cameraView;
       const activeObjectIds = new Set();
       for (const object of objects) {
@@ -264,7 +273,7 @@ function createNavigationOverlay(host, systemId = "Greenhaven", plannedDestinati
         stem.style.top = `${Math.min(0, -projection.altitudeOffset)}px`;
         stem.style.height = `${Math.abs(projection.altitudeOffset)}px`;
         dot.style.top = `${-projection.altitudeOffset}px`;
-        const inView = isInsideScannerViewVolume(relative, cameraView);
+        const inView = isInsideScannerViewVolume(relative, cameraView, { horizontalHalfFov, verticalHalfFov });
         marker.dataset.inView = String(inView);
         marker.dataset.state = object.disabled ? "disabled" : String(object.state ?? "contact").toLowerCase();
         const label = object.name ?? (kind === "npc" ? `${object.role ?? "SHIP"} SHIP`
@@ -589,7 +598,7 @@ export function startFlight({ systemId = "Greenhaven", plannedDestinationId = nu
     view.updateTravel(state.position, state.velocity, dt);
     const navigation = getStationNavigation(state.position, state.orientation, view.station.position);
     const guidance = getDockingGuidance(state, view.station);
-    navigationHud.update(navigation, guidance, dockingState, dockingComputer, targetableObjects, state.position, state.orientation, getSignedForwardSpeed(state), cameraView);
+    navigationHud.update(navigation, guidance, dockingState, dockingComputer, targetableObjects, state.position, state.orientation, getSignedForwardSpeed(state), cameraView, view.camera.fov, view.camera.aspect);
     computerButton.hidden = !dockingComputer.equipped;
     computerButton.textContent = dockingComputer.engaged ? "DISENGAGE DOCKING COMPUTER" : "ENGAGE DOCKING COMPUTER";
     computerButton.disabled = !dockingComputer.engaged && (Math.hypot(guidance.lateral, guidance.vertical, guidance.planeDistance) > 600 || guidance.planeDistance <= 0 || dockingState.status === "docked");
