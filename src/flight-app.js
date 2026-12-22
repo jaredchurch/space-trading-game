@@ -16,6 +16,7 @@ import { SYSTEM_TRAFFIC_PROFILES } from "./simulation/traffic-profile.js";
 import { asteroidImpactDamage } from "./simulation/asteroid-model.js";
 import { getPlanetProximity, intersectsPlanetSweep } from "./simulation/planet-hazard.js";
 import { findForwardTarget } from "./simulation/combat-targeting.js";
+import { projectScannerContact, scannerViewAngle, isInsideScannerViewVolume, SCANNER_CONFIG } from "./simulation/scanner-model.js";
 import { resolvePlayerShot, applyNpcAttack } from "./gameplay/combat-service.js";
 import { createCombatWorldView } from "./rendering/combat-world-view.js";
 import { createCombatHud } from "./rendering/combat-hud.js";
@@ -86,10 +87,9 @@ function createNavigationOverlay(host, systemId = "Greenhaven", plannedDestinati
     makeElement("i", "radar-ring radar-ring-outer"),
     makeElement("i", "radar-player")
   );
-  const contact = makeElement("i", "radar-contact");
-  contact.id = "scanner-contact";
-  radar.append(contact);
-  const npcMarkers = new Map();
+  const viewVolume = makeElement("i", "radar-view-volume");
+  radar.append(viewVolume);
+  const objectMarkers = new Map();
   const contactName = makeElement("strong", "", `${systemId.toUpperCase()} STATION`);
   contactName.id = "scanner-contact-name";
   const bearing = makeElement("span", "", "BEARING 0° · RANGE 2,800 u");
@@ -221,37 +221,65 @@ function createNavigationOverlay(host, systemId = "Greenhaven", plannedDestinati
   const distance = details.querySelector("small");
   distance.id = "station-distance";
   return {
-    update(navigation, guidance, dockingState, dockingComputer, npcs = [], playerPosition = null, playerOrientation = null, speed = 0) {
+    update(navigation, guidance, dockingState, dockingComputer, objects = [], playerPosition = null, playerOrientation = null, speed = 0, cameraView = "forward") {
       activeDockingComputer = dockingComputer;
       computerWarning.hidden = !dockingComputer.faultMessage;
       computerWarning.textContent = dockingComputer.faultMessage
         ? `${dockingComputer.faultMessage} · CLICK TO ACKNOWLEDGE`
         : "";
-      contact.style.left = `${50 + navigation.radarX * 37}%`;
-      // Radar top is forward (-Z); a target ahead belongs at the top.
-      contact.style.top = `${50 - navigation.radarY * 37}%`;
-      const activeNpcIds = new Set();
       const inverseOrientation = playerOrientation ? playerOrientation.clone().invert() : null;
-      for (const npc of npcs) {
-        if (!npc?.position || !playerPosition || !inverseOrientation) continue;
-        const relative = new THREE.Vector3(npc.position.x - playerPosition.x, npc.position.y - playerPosition.y, npc.position.z - playerPosition.z);
+      viewVolume.style.transform = `translate(-50%,-50%) rotate(${scannerViewAngle(cameraView)}deg)`;
+      viewVolume.dataset.view = cameraView;
+      const activeObjectIds = new Set();
+      for (const object of objects) {
+        if (!object?.id || !object.position || !playerPosition || !inverseOrientation) continue;
+        const relative = new THREE.Vector3(
+          object.position.x - playerPosition.x,
+          object.position.y - playerPosition.y,
+          object.position.z - playerPosition.z
+        );
         const range = relative.length();
-        const existingMarker = npcMarkers.get(npc.id);
-        // Scanner contacts have acquisition/retention hysteresis. A contact
-        // remains visible until it is well outside the nominal scanner range.
-        const retentionRange = existingMarker ? 4800 : 4200;
+        const existingMarker = objectMarkers.get(object.id);
+        const retentionRange = existingMarker ? SCANNER_CONFIG.retentionRange : SCANNER_CONFIG.range;
         if (range > retentionRange) continue;
         relative.applyQuaternion(inverseOrientation);
+        const projection = projectScannerContact(relative);
+        if (!projection) continue;
+        const kind = object.scannerKind ?? object.kind ?? object.type ?? "object";
         let marker = existingMarker;
-        if (!marker) { marker = makeElement("i", "radar-contact radar-npc-contact"); marker.dataset.role = npc.role; radar.append(marker); npcMarkers.set(npc.id, marker); }
-        activeNpcIds.add(npc.id);
-        marker.style.left = `${50 + THREE.MathUtils.clamp(relative.x / 4200, -1, 1) * 44}%`;
-        marker.style.top = `${50 + THREE.MathUtils.clamp(relative.z / 4200, -1, 1) * 44}%`;
-        marker.dataset.state = npc.disabled ? "disabled" : String(npc.state ?? "cruise").toLowerCase();
-        const contactStatus = npc.disabled ? "DISABLED" : npc.state === "LOOT" ? "LOOTING" : null;
-        marker.title = `${npc.role.toUpperCase()}${contactStatus ? ` · ${contactStatus}` : ""} · ${Math.round(range)} u`;
+        if (!marker) {
+          marker = makeElement("span", "radar-contact-wrap");
+          marker.append(makeElement("i", "radar-contact-stem"), makeElement("i", "radar-contact-dot"));
+          radar.append(marker);
+          objectMarkers.set(object.id, marker);
+        }
+        marker.className = `radar-contact-wrap radar-contact-${kind}`;
+        marker.dataset.kind = kind;
+        marker.dataset.role = object.role ?? "";
+        marker.dataset.altitude = projection.altitude;
+        marker.style.left = `${projection.left}%`;
+        marker.style.top = `${projection.top}%`;
+        const stem = marker.firstElementChild;
+        const dot = marker.lastElementChild;
+        stem.style.top = `${Math.min(0, -projection.altitudeOffset)}px`;
+        stem.style.height = `${Math.abs(projection.altitudeOffset)}px`;
+        dot.style.top = `${-projection.altitudeOffset}px`;
+        const inView = isInsideScannerViewVolume(relative, cameraView);
+        marker.dataset.inView = String(inView);
+        marker.dataset.state = object.disabled ? "disabled" : String(object.state ?? "contact").toLowerCase();
+        const label = object.name ?? (kind === "npc" ? `${object.role ?? "SHIP"} SHIP`
+          : kind === "asteroid" ? "ASTEROID"
+          : kind === "station" ? "STATION"
+          : kind === "planet" ? "PLANET"
+          : kind === "star" ? "STAR" : "OBJECT");
+        const altitudeLabel = projection.altitude === "level" ? "LEVEL" : projection.altitude.toUpperCase();
+        const contactStatus = object.disabled ? " · DISABLED" : object.state === "LOOT" ? " · LOOTING" : "";
+        marker.title = `${label.toUpperCase()}${contactStatus} · ${Math.round(range)} u · ${altitudeLabel}${inView ? " · IN VIEW" : ""}`;
+        activeObjectIds.add(object.id);
       }
-      for (const [id, marker] of npcMarkers) if (!activeNpcIds.has(id)) { marker.remove(); npcMarkers.delete(id); }
+      for (const [id, marker] of objectMarkers) {
+        if (!activeObjectIds.has(id)) { marker.remove(); objectMarkers.delete(id); }
+      }
       bearing.textContent =
         `BEARING ${navigation.bearingDegrees}° · RANGE ${navigation.distance.toLocaleString()} u`;
       speedReadout.textContent = `VELOCITY ${Number.isFinite(speed) ? speed.toFixed(1) : "0.0"} u/s`;
@@ -316,8 +344,8 @@ function createNavigationOverlay(host, systemId = "Greenhaven", plannedDestinati
       }
       document.removeEventListener("fullscreenchange", updateFullscreenLabel);
       setFiring(false);
-      for (const marker of npcMarkers.values()) marker.remove();
-      npcMarkers.clear();
+      for (const marker of objectMarkers.values()) marker.remove();
+      objectMarkers.clear();
       fireButton.removeEventListener("pointerdown", onFirePointerDown);
       window.removeEventListener("pointerup", onFirePointerEnd);
       window.removeEventListener("pointercancel", onFirePointerEnd);
@@ -494,7 +522,14 @@ export function startFlight({ systemId = "Greenhaven", plannedDestinationId = nu
     }
 
     const visibleActors = [...world.npcs, ...world.asteroids];
-    const acquiredTarget = findForwardTarget(state.position, aimForward, visibleActors, {
+    const targetableObjects = [
+      ...visibleActors,
+      ...tradeStations.map(station => ({ ...station, kind: "station", radius: 190 })),
+      { ...planet, kind: "planet" },
+      { id: `${systemId}-primary-star`, name: "Primary Star", kind: "star",
+        position: SYSTEM_ENVIRONMENTS[systemId].sun.position, radius: SYSTEM_ENVIRONMENTS[systemId].sun.radius }
+    ];
+    const acquiredTarget = findForwardTarget(state.position, aimForward, targetableObjects, {
       range: combatTuning.weapon.targetRange,
       toleranceDegrees: combatTuning.weapon.orientationTolerance
     });
@@ -536,7 +571,7 @@ export function startFlight({ systemId = "Greenhaven", plannedDestinationId = nu
     view.updateTravel(state.position, state.velocity, dt);
     const navigation = getStationNavigation(state.position, state.orientation, view.station.position);
     const guidance = getDockingGuidance(state, view.station);
-    navigationHud.update(navigation, guidance, dockingState, dockingComputer, world.npcs, state.position, state.orientation, getSignedForwardSpeed(state));
+    navigationHud.update(navigation, guidance, dockingState, dockingComputer, targetableObjects, state.position, state.orientation, getSignedForwardSpeed(state), cameraView);
     computerButton.hidden = !dockingComputer.equipped;
     computerButton.textContent = dockingComputer.engaged ? "DISENGAGE DOCKING COMPUTER" : "ENGAGE DOCKING COMPUTER";
     computerButton.disabled = !dockingComputer.engaged && (Math.hypot(guidance.lateral, guidance.vertical, guidance.planeDistance) > 600 || guidance.planeDistance <= 0 || dockingState.status === "docked");
