@@ -13,7 +13,7 @@ export const DOCKING_COMPUTER_CONFIG = Object.freeze({
   entryDistance: 35,
   stagingDeceleration: 34,
   maximumLateralDrift: 2,
-  attitudeGain: 2,
+  attitudeGain: 2.5,
   attitudeDamping: 1.5,
   positionGain: 0.025,
   velocityDamping: 0.3,
