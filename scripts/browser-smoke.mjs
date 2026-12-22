@@ -261,7 +261,7 @@ try {
       await page.waitForTimeout(2200);
       await page.keyboard.up("s");
       const reverseSpeedText = await page.locator("#flight-speed").textContent();
-      const reverseSpeed = Number(reverseSpeedText.match(/VELOCITY\\s+([-+]?[0-9.]+)/)?.[1] ?? 0);
+      const reverseSpeed = Number(reverseSpeedText.match(/VELOCITY\s+([-+]?[0-9.]+)/)?.[1] ?? 0);
       assert.ok(reverseSpeed < 0, `Reverse travel must display negative velocity: ${reverseSpeedText}`);
     }
     assert.deepEqual(externalRequests, [], `${path}: page made cross-origin requests`);
