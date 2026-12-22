@@ -13,7 +13,11 @@ export function resolvePlayerShot({ player, weapon, actors, forward, criminality
   const target = findRayHit(player.position, direction, actors, { range: weapon.range });
   if (!target) return { target: null, direction, hit: null };
   const damage = applyShipDamage(target.actor.defence, weapon.damage, now);
-  if (target.actor.kind === "npc" && target.actor.role === "cargo") addCriminality(criminality, 8, now);
+  if (target.actor.kind === "npc" && target.actor.role === "cargo") {
+    target.actor.playerThreatTimer = 15;
+    target.actor.lastAttackerId = "player";
+    addCriminality(criminality, 8, now);
+  }
   return { target: target.actor, direction, hit: damage, distance: target.distance };
 }
 
