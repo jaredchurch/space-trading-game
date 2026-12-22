@@ -13,7 +13,7 @@ import { createWeaponState, stepWeapon } from "./simulation/weapon-model.js";
 import { createCriminality, decayCriminality } from "./simulation/criminality-model.js";
 import { createLocalWorld, stepLocalWorld } from "./simulation/local-world.js";
 import { SYSTEM_TRAFFIC_PROFILES } from "./simulation/traffic-profile.js";
-import { asteroidImpactDamage } from "./simulation/asteroid-model.js";
+import { getSweptSphereCollision, collisionImpactDamage } from "./simulation/collision-model.js";
 import { getPlanetProximity, intersectsPlanetSweep } from "./simulation/planet-hazard.js";
 import { findForwardTarget } from "./simulation/combat-targeting.js";
 import { projectScannerContact, scannerViewAngle, isInsideScannerViewVolume, SCANNER_CONFIG } from "./simulation/scanner-model.js";
@@ -475,23 +475,36 @@ export function startFlight({ systemId = "Greenhaven", plannedDestinationId = nu
       if (outcome.destroyed) combatView.explosion(target.position, target.kind === "player" ? 0xff5d55 : 0xffa16b);
     }
 
-    const activeAsteroidIds = new Set(world.asteroids.map(asteroid => asteroid.id));
-    for (const id of collisionCooldowns.keys()) if (!activeAsteroidIds.has(id)) collisionCooldowns.delete(id);
-    for (const asteroid of world.asteroids) {
-      const asteroidPosition = new THREE.Vector3(asteroid.position.x, asteroid.position.y, asteroid.position.z);
-      const separation = distanceToSegment(asteroidPosition, previousPosition, state.position);
-      if (separation < asteroid.radius + 12) {
-        const lastImpact = collisionCooldowns.get(asteroid.id) ?? -Infinity;
-        if (now - lastImpact >= 1.5) {
-          const relativeSpeed = state.velocity.clone().sub(new THREE.Vector3(asteroid.velocity.x, asteroid.velocity.y, asteroid.velocity.z)).length();
-          const damage = asteroidImpactDamage(relativeSpeed);
-          if (damage > 0) {
-            applyShipDamage(playerDefence, damage, now);
-            combatView.explosion(state.position, 0xffc978);
-          }
-          collisionCooldowns.set(asteroid.id, now);
-        }
+    const collisionBodies = [
+      ...world.asteroids,
+      ...world.npcs.map(npc => ({ ...npc, radius: npc.collisionRadius ?? 24 })),
+      ...tradeStations.map(station => ({
+        ...station, kind: "station", radius: 190, velocity: { x: 0, y: 0, z: 0 }
+      }))
+    ];
+    const activeCollisionIds = new Set(collisionBodies.map(body => body.id));
+    for (const id of collisionCooldowns.keys()) {
+      if (!activeCollisionIds.has(id)) collisionCooldowns.delete(id);
+    }
+    for (const body of collisionBodies) {
+      const impact = getSweptSphereCollision(previousPosition, state.position, body, 12);
+      if (!impact) continue;
+      const lastImpact = collisionCooldowns.get(body.id) ?? -Infinity;
+      if (now - lastImpact < 1.5) continue;
+      const bodyVelocity = body.velocity && Number.isFinite(body.velocity.x) &&
+        Number.isFinite(body.velocity.y) && Number.isFinite(body.velocity.z)
+        ? new THREE.Vector3(body.velocity.x, body.velocity.y, body.velocity.z)
+        : new THREE.Vector3();
+      const relativeSpeed = state.velocity.clone().sub(bodyVelocity).length();
+      const damage = collisionImpactDamage(relativeSpeed);
+      if (damage > 0) {
+        applyShipDamage(playerDefence, damage, now);
+        if (body.defence && body.kind !== "station") applyShipDamage(body.defence, damage, now);
+        const colour = body.kind === "asteroid" ? 0xffc978
+          : body.kind === "npc" ? 0xff9c72 : 0xff8068;
+        combatView.explosion(impact.point, colour);
       }
+      collisionCooldowns.set(body.id, now);
     }
 
     const forward = new THREE.Vector3(0, 0, -1).applyQuaternion(state.orientation).normalize();
