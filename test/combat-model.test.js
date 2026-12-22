@@ -127,6 +127,20 @@ test("target acquisition selects the nearest target inside the forward cone", ()
   assert.equal(assisted.z, -1);
 });
 
+test("target acquisition supports ships, asteroids, stations, planets and stars", () => {
+  for (const kind of ["npc", "asteroid", "station", "planet", "star"]) {
+    const actor = {
+      id: `target-${kind}`, kind, role: kind === "npc" ? "cargo" : undefined,
+      position: { x: 0, y: 0, z: -250 }, radius: 40
+    };
+    const target = findForwardTarget(
+      { x: 0, y: 0, z: 0 }, { x: 0, y: 0, z: -1 }, [actor],
+      { range: 1000, toleranceDegrees: 3 }
+    );
+    assert.equal(target?.actor, actor, `${kind} must be eligible for target acquisition`);
+  }
+});
+
 test("local world stays within hard actor caps and honours spawn toggles", () => {
   const world = createLocalWorld(1234);
   const player = { position: { x: 0, y: 0, z: 0 }, criminality: 0 };
