@@ -2,7 +2,6 @@ import { createShipDefence } from "./ship-defence.js";
 import { createWeaponState, stepWeapon } from "./weapon-model.js";
 
 export const NPC_ROLES = Object.freeze(["cargo", "police", "pirate"]);
-// Collision-envelope radius in simulation units; the flight state has no hull-radius field yet.
 export const PLAYER_COLLISION_RADIUS = 28;
 
 const finiteVector = vector => vector && Number.isFinite(vector.x) && Number.isFinite(vector.y) && Number.isFinite(vector.z);
@@ -11,12 +10,7 @@ const normalise = vector => { const size = length(vector) || 1; return { x: vect
 const separation = (a, b) => length({ x: a.x - b.x, y: a.y - b.y, z: a.z - b.z });
 const clamp = (value, min, max) => Math.max(min, Math.min(max, value));
 
-const PLAYER_AVOIDANCE = Object.freeze({
-  predictionHorizon: 8,
-  separationMargin: 36,
-  recoveryMultiplier: 1.45,
-  lateralBias: 1.2
-});
+const PLAYER_AVOIDANCE = Object.freeze({ predictionHorizon: 8, separationMargin: 36, recoveryMultiplier: 1.45, lateralBias: 1.2 });
 
 function stableAvoidanceSide(id) {
   let hash = 0;
@@ -24,26 +18,13 @@ function stableAvoidanceSide(id) {
   return hash & 1 ? 1 : -1;
 }
 
-/**
- * Predicts whether an NPC and the player are on a collision course.
- * Returns a stable evasive direction when avoidance is required.
- */
 export function calculatePlayerAvoidance(npc, playerPosition, playerVelocity, playerRadius = PLAYER_COLLISION_RADIUS) {
   if (!npc || !finiteVector(npc.position) || !finiteVector(npc.velocity) ||
       !finiteVector(playerPosition) || !finiteVector(playerVelocity)) {
     return { active: false, direction: null, timeToClosestApproach: 0, closestDistance: Infinity, safeDistance: 0 };
   }
-
-  const relativePosition = {
-    x: playerPosition.x - npc.position.x,
-    y: playerPosition.y - npc.position.y,
-    z: playerPosition.z - npc.position.z
-  };
-  const relativeVelocity = {
-    x: playerVelocity.x - npc.velocity.x,
-    y: playerVelocity.y - npc.velocity.y,
-    z: playerVelocity.z - npc.velocity.z
-  };
+  const relativePosition = { x: playerPosition.x - npc.position.x, y: playerPosition.y - npc.position.y, z: playerPosition.z - npc.position.z };
+  const relativeVelocity = { x: playerVelocity.x - npc.velocity.x, y: playerVelocity.y - npc.velocity.y, z: playerVelocity.z - npc.velocity.z };
   const speedSquared = relativeVelocity.x ** 2 + relativeVelocity.y ** 2 + relativeVelocity.z ** 2;
   const timeToClosestApproach = speedSquared > 1e-6
     ? clamp(-(relativePosition.x * relativeVelocity.x + relativePosition.y * relativeVelocity.y + relativePosition.z * relativeVelocity.z) / speedSquared, 0, PLAYER_AVOIDANCE.predictionHorizon)
@@ -58,32 +39,19 @@ export function calculatePlayerAvoidance(npc, playerPosition, playerVelocity, pl
   const safeDistance = Math.max(0, Number.isFinite(npc.collisionRadius) ? npc.collisionRadius : 24) +
     (Number.isFinite(playerRadius) ? Math.max(0, playerRadius) : 28) + PLAYER_AVOIDANCE.separationMargin;
   const previous = npc.playerAvoidance;
-
   if (previous?.active && currentDistance > safeDistance * PLAYER_AVOIDANCE.recoveryMultiplier &&
       (timeToClosestApproach <= 0.02 || closestDistance > safeDistance * PLAYER_AVOIDANCE.recoveryMultiplier)) {
     return { active: false, direction: null, timeToClosestApproach, closestDistance, safeDistance };
   }
-
-  const predictedThreat = timeToClosestApproach > 0.02 &&
-    timeToClosestApproach <= PLAYER_AVOIDANCE.predictionHorizon && closestDistance < safeDistance;
+  const predictedThreat = timeToClosestApproach > 0.02 && timeToClosestApproach <= PLAYER_AVOIDANCE.predictionHorizon && closestDistance < safeDistance;
   if (!previous?.active && currentDistance >= safeDistance && !predictedThreat) {
     return { active: false, direction: null, timeToClosestApproach, closestDistance, safeDistance };
   }
-
   if (previous?.active && finiteVector(previous.direction)) {
     return { active: true, direction: previous.direction, timeToClosestApproach, closestDistance, safeDistance };
   }
-
-  // Move away from the predicted player position, with a deterministic lateral
-  // component so head-on encounters do not merely turn into reverse-flight.
-  let lateral = {
-    x: relativeVelocity.y,
-    y: -relativeVelocity.x,
-    z: 0
-  };
-  if (length(lateral) < 1e-5) {
-    lateral = { x: 0, y: relativeVelocity.z, z: -relativeVelocity.y };
-  }
+  let lateral = { x: relativeVelocity.y, y: -relativeVelocity.x, z: 0 };
+  if (length(lateral) < 1e-5) lateral = { x: 0, y: relativeVelocity.z, z: -relativeVelocity.y };
   if (length(lateral) < 1e-5) lateral = { x: 0, y: 1, z: 0 };
   lateral = normalise(lateral);
   const side = stableAvoidanceSide(npc.id);
@@ -95,13 +63,29 @@ export function calculatePlayerAvoidance(npc, playerPosition, playerVelocity, pl
   return { active: true, direction: normalise(away), timeToClosestApproach, closestDistance, safeDistance };
 }
 
+function vector(value) {
+  return finiteVector(value) ? { x: value.x, y: value.y, z: value.z } : { x: 0, y: 0, z: 0 };
+}
+function steer(npc, desired, dt) {
+  const direction = normalise(desired);
+  const turn = Math.min(1, dt * npc.turnRate);
+  npc.velocity.x += (direction.x * npc.maxSpeed - npc.velocity.x) * turn;
+  npc.velocity.y += (direction.y * npc.maxSpeed - npc.velocity.y) * turn;
+  npc.velocity.z += (direction.z * npc.maxSpeed - npc.velocity.z) * turn;
+  npc.position.x += npc.velocity.x * dt;
+  npc.position.y += npc.velocity.y * dt;
+  npc.position.z += npc.velocity.z * dt;
+}
+function moveAway(from, to) {
+  return normalise({ x: from.x - to.x, y: from.y - to.y, z: from.z - to.z });
+}
+
 export function createNpc(options = {}) {
   const source = options && typeof options === "object" ? options : {};
   const { id, role = "cargo", position, velocity, shield = 100, hull = 100, mining = false, maxSpeed, turnRate } = source;
   if (typeof id !== "string" || !/^[a-zA-Z0-9_-]{1,64}$/.test(id)) throw new TypeError("NPC ID is invalid");
   if (!NPC_ROLES.includes(role)) throw new RangeError("NPC role is invalid");
-  const vector = value => value && [value.x, value.y, value.z].every(Number.isFinite)
-    ? { x: value.x, y: value.y, z: value.z } : { x: 0, y: 0, z: 0 };
+  const speedDefaults = { cargo: mining ? 28 : 34, police: 45, pirate: 52 };
   return {
     id, kind: "npc", role, mining: Boolean(mining),
     position: vector(position), velocity: vector(velocity),
@@ -112,10 +96,21 @@ export function createNpc(options = {}) {
       shotsPerSecond: role === "police" ? 0.8 : 1,
       heatPerShot: 15, coolingPerSecond: 12, maxHeat: 100, rearmHeat: 55, range: 900
     }),
-    maxSpeed: Number.isFinite(maxSpeed) ? Math.max(25, Math.min(160, maxSpeed)) : (role === "pirate" ? 52 : role === "police" ? 45 : mining ? 28 : 34),
-    turnRate: Number.isFinite(turnRate) ? Math.max(0.1, Math.min(3, turnRate)) : (role === "pirate" ? 0.85 : role === "police" ? 0.7 : mining ? 0.42 : 0.5),
-    state: "CRUISE", targetId: null, fleeTimer: 0, playerAvoidance: { active: false, direction: null },
-    detection: "unknown", playerDetection: "unknown", asteroidScannerRange: mining ? 5200 : 0, asteroidContacts: [], criminality: 0
+    maxSpeed: Number.isFinite(maxSpeed) ? clamp(maxSpeed, 25, 160) : speedDefaults[role],
+    turnRate: Number.isFinite(turnRate) ? clamp(turnRate, 0.1, 3) : (role === "pirate" ? 0.85 : role === "police" ? 0.7 : mining ? 0.42 : 0.5),
+    state: source.state ?? (role === "police" ? "PATROL" : "CRUISE"),
+    objective: source.objective ?? (role === "cargo" ? "TRADE" : role === "police" ? "PATROL" : "HUNT"),
+    targetId: null, fleeTimer: 0, escapeTimer: 0, lootTimer: 0,
+    originStationId: source.originStationId ?? null,
+    destinationStationId: source.destinationStationId ?? null,
+    routeStart: vector(source.routeStart), routeEnd: vector(source.routeEnd),
+    patrolWaypoints: Array.isArray(source.patrolWaypoints) ? source.patrolWaypoints.map(vector) : [],
+    patrolIndex: 0, dockRadius: Number.isFinite(source.dockRadius) ? clamp(source.dockRadius, 40, 300) : 110,
+    cargoUnits: role === "cargo" ? (Number.isFinite(source.cargoUnits) ? clamp(source.cargoUnits, 0, 1000) : 50) : 0,
+    stolenCargo: 0, disabled: false, looted: false,
+    playerAvoidance: { active: false, direction: null },
+    detection: "unknown", playerDetection: "unknown",
+    asteroidScannerRange: mining ? 5200 : 0, asteroidContacts: [], criminality: 0
   };
 }
 
@@ -124,80 +119,148 @@ export function stepNpc(npc, dt, options = {}) {
   const { playerPosition, nearby = [] } = source;
   const playerVelocity = finiteVector(source.playerVelocity) ? source.playerVelocity : { x: 0, y: 0, z: 0 };
   const playerRadius = Number.isFinite(source.playerRadius) ? Math.max(0, source.playerRadius) : PLAYER_COLLISION_RADIUS;
-  let playerCriminality = source.playerCriminality;
+  const playerCriminality = Number.isFinite(source.playerCriminality) ? clamp(source.playerCriminality, 0, 100) : 0;
   if (!npc || !npc.defence || npc.defence.destroyed || !npc.weapon ||
       !finiteVector(npc.position) || !finiteVector(npc.velocity) || !finiteVector(playerPosition) ||
       !Array.isArray(nearby) || !Number.isFinite(dt) || dt <= 0 || dt > 0.1 ||
       !Number.isFinite(npc.defence.hull) || !Number.isFinite(npc.defence.shield) ||
       !Number.isFinite(npc.maxSpeed) || !Number.isFinite(npc.turnRate)) return [];
   const events = [];
-  playerCriminality = Number.isFinite(playerCriminality) ? Math.max(0, Math.min(100, playerCriminality)) : 0;
-  npc.maxSpeed = Math.max(25, Math.min(160, npc.maxSpeed));
-  npc.turnRate = Math.max(0.1, Math.min(3, npc.turnRate));
+  npc.maxSpeed = clamp(npc.maxSpeed, 25, 160);
+  npc.turnRate = clamp(npc.turnRate, 0.1, 3);
   const playerDistance = separation(playerPosition, npc.position);
-  const cargo = nearby.filter(actor => actor && actor.kind === "npc" && actor.role === "cargo" && actor.id !== npc.id &&
+  const actors = nearby.filter(actor => actor && actor.kind === "npc" && actor.id !== npc.id &&
     actor.defence && !actor.defence.destroyed && finiteVector(actor.position));
-  const pirates = nearby.filter(actor => actor && actor.kind === "npc" && actor.role === "pirate" && actor.id !== npc.id &&
-    actor.defence && !actor.defence.destroyed && finiteVector(actor.position));
-  const nearest = actors => actors.map(actor => ({ actor, distance: separation(actor.position, npc.position) }))
+  const nearest = (items, predicate = () => true) => items
+    .filter(predicate)
+    .map(actor => ({ actor, distance: separation(actor.position, npc.position) }))
     .sort((a, b) => a.distance - b.distance)[0] ?? null;
-  const nearestCargo = nearest(cargo);
-  const nearestPirate = nearest(pirates);
-
+  const nearestCargo = nearest(actors, actor => actor.role === "cargo" && !actor.disabled);
+  const nearestDisabledCargo = nearest(actors, actor => actor.role === "cargo" && actor.disabled && !actor.looted);
+  const nearestPirate = nearest(actors, actor => actor.role === "pirate");
+  const nearestActivePirate = nearest(actors, actor => actor.role === "pirate" &&
+    ["ATTACK", "LOOT", "PURSUE"].includes(actor.state));
   let targetPosition = null;
-  if ((npc.defence.hull < npc.defence.maxHull * 0.3 || (npc.defence.shield < npc.defence.maxShield * 0.15 && npc.defence.hull < npc.defence.maxHull * 0.5)) && npc.role !== "police") {
-    npc.state = "FLEE";
-    npc.targetId = null;
-    npc.fleeTimer = Math.min(8, npc.fleeTimer + dt);
-    targetPosition = npc.role === "cargo" && nearestPirate ? nearestPirate.actor.position : playerPosition;
-  } else if (npc.role === "cargo" && nearestPirate && nearestPirate.distance < 1100) {
-    npc.state = "FLEE";
-    npc.targetId = nearestPirate.actor.id;
-    targetPosition = nearestPirate.actor.position;
-  } else if (npc.role === "pirate" && nearestCargo) {
-    npc.state = nearestCargo.distance < 900 ? "ATTACK" : "PURSUE";
-    npc.targetId = nearestCargo.actor.id;
-    targetPosition = nearestCargo.actor.position;
-  } else if (npc.role === "pirate" && playerDistance < 1200) {
-    npc.state = playerDistance < 900 ? "ATTACK" : "PURSUE";
-    npc.targetId = "player";
-    targetPosition = playerPosition;
-  } else if (npc.role === "police" && playerCriminality >= 30 && playerDistance < 3200 && npc.detection !== "unknown") {
-    npc.state = playerDistance < 900 ? "ATTACK" : "PURSUE";
-    npc.targetId = "player";
-    targetPosition = playerPosition;
-  } else if (npc.role === "police" && nearestPirate && nearestPirate.distance < 2200) {
-    npc.state = nearestPirate.distance < 900 ? "ATTACK" : "PURSUE";
-    npc.targetId = nearestPirate.actor.id;
-    targetPosition = nearestPirate.actor.position;
-  } else {
-    npc.state = "CRUISE";
-    npc.targetId = null;
+  let shouldFire = false;
+
+  if (npc.role === "cargo") {
+    if (npc.defence.hull <= npc.defence.maxHull * 0.2) {
+      npc.disabled = true;
+      npc.state = "DISABLED";
+      npc.objective = "DISABLED";
+      npc.velocity = { x: 0, y: 0, z: 0 };
+      npc.targetId = null;
+    } else if (nearestActivePirate && nearestActivePirate.distance < 1500) {
+      npc.state = "FLEE";
+      npc.objective = "ESCAPE";
+      npc.targetId = nearestActivePirate.actor.id;
+      targetPosition = moveAway(npc.position, nearestActivePirate.actor.position);
+    } else if (finiteVector(npc.routeEnd) && separation(npc.position, npc.routeEnd) <= npc.dockRadius) {
+      npc.state = "DOCKED";
+      npc.objective = "COMPLETE";
+      npc.velocity = { x: 0, y: 0, z: 0 };
+      events.push({ type: "docked", actorId: npc.id, stationId: npc.destinationStationId });
+    } else if (finiteVector(npc.routeEnd)) {
+      npc.state = "CRUISE";
+      npc.objective = "TRADE";
+      targetPosition = npc.routeEnd;
+    }
+  } else if (npc.role === "police") {
+    if (playerCriminality >= 30 && playerDistance < 3200 && npc.detection === "identified") {
+      npc.state = playerDistance <= 900 ? "ATTACK" : "PURSUE";
+      npc.objective = "APPREHEND";
+      npc.targetId = "player";
+      targetPosition = playerPosition;
+      shouldFire = playerDistance <= npc.weapon.range;
+    } else if (nearestActivePirate && nearestActivePirate.distance <= 1400 &&
+        ["ATTACK", "LOOT"].includes(nearestActivePirate.actor.state) &&
+        nearestActivePirate.actor.targetId !== "player") {
+      npc.state = nearestActivePirate.distance <= npc.weapon.range ? "ATTACK" : "PURSUE";
+      npc.objective = "INTERCEPT";
+      npc.targetId = nearestActivePirate.actor.id;
+      targetPosition = nearestActivePirate.actor.position;
+      shouldFire = nearestActivePirate.distance <= npc.weapon.range;
+    } else {
+      npc.state = "PATROL";
+      npc.objective = "PATROL";
+      npc.targetId = null;
+      if (npc.patrolWaypoints.length) {
+        const waypoint = npc.patrolWaypoints[npc.patrolIndex % npc.patrolWaypoints.length];
+        if (separation(npc.position, waypoint) < 180) npc.patrolIndex = (npc.patrolIndex + 1) % npc.patrolWaypoints.length;
+        targetPosition = npc.patrolWaypoints[npc.patrolIndex % npc.patrolWaypoints.length];
+      } else if (finiteVector(npc.routeEnd)) targetPosition = npc.routeEnd;
+    }
+  } else if (npc.role === "pirate") {
+    if (npc.state === "ESCAPE") {
+      npc.escapeTimer = Math.max(0, npc.escapeTimer - dt);
+      targetPosition = moveAway(npc.position, playerPosition);
+      if (npc.escapeTimer <= 0) events.push({ type: "escaped", actorId: npc.id });
+    } else if (nearestDisabledCargo && nearestDisabledCargo.distance <= 180) {
+      const victim = nearestDisabledCargo.actor;
+      npc.state = "LOOT";
+      npc.objective = "ROB";
+      npc.targetId = victim.id;
+      npc.velocity = { x: 0, y: 0, z: 0 };
+      npc.lootTimer = Math.max(0, npc.lootTimer || 5);
+      npc.lootTimer -= dt;
+      if (npc.lootTimer <= 0 && !npc.looted) {
+        const amount = Math.min(victim.cargoUnits, Math.max(1, Math.floor(victim.cargoUnits * 0.2)));
+        victim.cargoUnits = Math.max(0, victim.cargoUnits - amount);
+        npc.stolenCargo += amount;
+        npc.looted = true;
+        npc.state = "ESCAPE";
+        npc.objective = "ESCAPE";
+        npc.escapeTimer = 25;
+        npc.targetId = null;
+        events.push({ type: "looted", attackerId: npc.id, targetId: victim.id, amount });
+      }
+    } else if (nearestCargo && nearestCargo.distance <= 1800) {
+      npc.targetId = nearestCargo.actor.id;
+      targetPosition = nearestCargo.actor.position;
+      npc.state = nearestCargo.distance <= npc.weapon.range ? "ATTACK" : "PURSUE";
+      npc.objective = "HUNT_CARGO";
+      shouldFire = nearestCargo.distance <= npc.weapon.range;
+    } else if (playerDistance <= 1200) {
+      npc.targetId = "player";
+      targetPosition = playerPosition;
+      npc.state = playerDistance <= npc.weapon.range ? "ATTACK" : "PURSUE";
+      npc.objective = "HUNT_PLAYER";
+      shouldFire = playerDistance <= npc.weapon.range;
+    } else {
+      npc.state = "PATROL";
+      npc.objective = "HUNT";
+      npc.targetId = null;
+      if (npc.patrolWaypoints.length) {
+        const waypoint = npc.patrolWaypoints[npc.patrolIndex % npc.patrolWaypoints.length];
+        if (separation(npc.position, waypoint) < 180) npc.patrolIndex = (npc.patrolIndex + 1) % npc.patrolWaypoints.length;
+        targetPosition = npc.patrolWaypoints[npc.patrolIndex % npc.patrolWaypoints.length];
+      } else if (finiteVector(npc.routeEnd)) targetPosition = npc.routeEnd;
+    }
+    if (npc.defence.hull <= npc.defence.maxHull * 0.3 && npc.state !== "ESCAPE") {
+      npc.state = "ESCAPE";
+      npc.objective = "ESCAPE";
+      npc.escapeTimer = 20;
+      npc.targetId = null;
+      targetPosition = moveAway(npc.position, playerPosition);
+      shouldFire = false;
+    }
   }
 
-  let desired = { x: npc.velocity.x, y: npc.velocity.y, z: npc.velocity.z };
-  if (targetPosition) {
-    const toward = normalise({ x: targetPosition.x - npc.position.x, y: targetPosition.y - npc.position.y, z: targetPosition.z - npc.position.z });
-    desired = npc.state === "FLEE" ? { x: -toward.x, y: -toward.y, z: -toward.z } : toward;
-  } else if (length(desired) < 0.01) {
-    desired = normalise({ x: 0.25, y: 0.03, z: -1 });
+  if (npc.state !== "DOCKED" && npc.state !== "DISABLED" && npc.state !== "LOOT") {
+    if (!targetPosition) {
+      if (length(npc.velocity) < 0.01) targetPosition = { x: 0.25, y: 0.03, z: -1 };
+      else targetPosition = npc.velocity;
+    }
+    const avoidance = calculatePlayerAvoidance(npc, playerPosition, playerVelocity, playerRadius);
+    npc.playerAvoidance = { active: avoidance.active, direction: avoidance.active ? avoidance.direction : null };
+    if (avoidance.active) targetPosition = avoidance.direction;
+    steer(npc, targetPosition, dt);
+  } else if (npc.state === "DISABLED" || npc.state === "LOOT") {
+    npc.velocity = { x: 0, y: 0, z: 0 };
   }
 
-  const avoidance = calculatePlayerAvoidance(npc, playerPosition, playerVelocity, playerRadius);
-  npc.playerAvoidance = { active: avoidance.active, direction: avoidance.active ? avoidance.direction : null };
-  if (avoidance.active) desired = avoidance.direction;
-
-  const speed = npc.maxSpeed;
-  const turn = Math.min(1, dt * npc.turnRate);
-  npc.velocity.x += (desired.x * speed - npc.velocity.x) * turn;
-  npc.velocity.y += (desired.y * speed - npc.velocity.y) * turn;
-  npc.velocity.z += (desired.z * speed - npc.velocity.z) * turn;
-  npc.position.x += npc.velocity.x * dt;
-  npc.position.y += npc.velocity.y * dt;
-  npc.position.z += npc.velocity.z * dt;
-
-  const weaponShot = stepWeapon(npc.weapon, dt, npc.state === "ATTACK" && Boolean(targetPosition));
-  if (weaponShot.fired && weaponShot.damage > 0) {
+  const weaponShot = stepWeapon(npc.weapon, dt, shouldFire && npc.state === "ATTACK");
+  if (weaponShot.fired && weaponShot.damage > 0 && npc.targetId) {
     events.push({ type: "attack", attackerId: npc.id, targetId: npc.targetId, damage: weaponShot.damage });
   }
   return events;
