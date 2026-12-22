@@ -137,3 +137,18 @@ export function constrainToSunSurface(position, velocity, sun, clearance = 80) {
   if (inwardVelocity < 0) velocity.addScaledVector(normal, -inwardVelocity);
   return true;
 }
+
+
+// NPC trade traffic uses a small local station network in each system. The
+// existing primary station remains the player's docking/service destination;
+// secondary trade stations are rendered as distant NPC destinations only.
+export const SYSTEM_TRADE_STATIONS = Object.freeze({
+  Greenhaven: Object.freeze([
+    Object.freeze({ id: "greenhaven-station", name: "Greenhaven Station", primary: true, position: Object.freeze({ x: 0, y: 0, z: -2800 }), dockRadius: 110 }),
+    Object.freeze({ id: "greenhaven-exchange", name: "Greenhaven Exchange", primary: false, position: Object.freeze({ x: -5200, y: 1100, z: -4600 }), dockRadius: 110 })
+  ]),
+  Ironfall: Object.freeze([
+    Object.freeze({ id: "ironfall-station", name: "Ironfall Station", primary: true, position: Object.freeze({ x: 0, y: 0, z: -2800 }), dockRadius: 110 }),
+    Object.freeze({ id: "ironfall-terminal", name: "Ironfall Trade Terminal", primary: false, position: Object.freeze({ x: 5000, y: 1000, z: -5200 }), dockRadius: 110 })
+  ])
+});
