@@ -37,7 +37,7 @@ test("cargo ships ignore a lawful player and continue towards their destination"
 
 test("a cargo ship completes its route by docking rather than distance-based despawn", () => {
   const cargo = createNpc({
-    id: "arriving-cargo", role: "cargo", position: point(0, 0, -250), velocity: point(0, 0, -20),
+    id: "arriving-cargo", role: "cargo", position: point(0, 0, -100), velocity: point(0, 0, -20),
     routeStart: point(0, 0, 100), routeEnd: point(0, 0, 0), destinationStationId: "station-b", dockRadius: 110
   });
   const events = stepNpc(cargo, 0.1, { playerPosition: point(0, 0, 5000), nearby: [cargo] });
