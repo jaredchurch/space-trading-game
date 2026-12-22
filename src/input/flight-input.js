@@ -3,7 +3,7 @@ const KEY_MAP = Object.freeze({
   ArrowUp: "pitchUp", ArrowDown: "pitchDown",
   ArrowLeft: "rollLeft", ArrowRight: "rollRight",
   KeyA: "yawLeft", KeyD: "yawRight",
-  KeyQ: "rollLeft", KeyE: "rollRight", KeyF: "fire",
+  KeyQ: "rollLeft", KeyE: "rollRight", KeyF: "fire", Space: "fire",
   ShiftLeft: "boost", ShiftRight: "boost"
 });
 
