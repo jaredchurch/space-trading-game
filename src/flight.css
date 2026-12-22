@@ -98,9 +98,7 @@
 .radar-npc-contact[data-role=pirate]{background:#e87969;color:#e87969}
 .combat-tracer-layer{position:absolute;z-index:14;inset:0;overflow:hidden;pointer-events:none}
 .combat-hud-tracer{position:absolute;left:50%;bottom:16%;width:0;height:0;filter:drop-shadow(0 0 5px var(--tracer-colour))}
-.combat-hud-tracer i{position:absolute;bottom:0;display:block;width:2px;height:min(38vh,360px);background:linear-gradient(to top,transparent,var(--tracer-colour) 28%,#fff 52%,var(--tracer-colour));box-shadow:0 0 9px var(--tracer-colour);transform-origin:bottom center;animation:hud-laser-tracer .22s ease-out forwards}
-.combat-hud-tracer-left{rotate:-3.5deg}
-.combat-hud-tracer-right{rotate:3.5deg}
+.combat-hud-tracer i{position:absolute;bottom:0;left:-1px;display:block;width:2px;height:min(38vh,360px);background:linear-gradient(to top,transparent,var(--tracer-colour) 28%,#fff 52%,var(--tracer-colour));box-shadow:0 0 9px var(--tracer-colour);transform-origin:bottom center;animation:hud-laser-tracer .22s ease-out forwards}
 @keyframes hud-laser-tracer{0%{opacity:0;transform:scaleY(.08)}18%{opacity:1}100%{opacity:0;transform:scaleY(1)}}
 @media(prefers-reduced-motion:reduce){.combat-hud-tracer i{animation-duration:.12s}}
 
