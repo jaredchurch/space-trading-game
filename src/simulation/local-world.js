@@ -61,42 +61,40 @@ function chooseTradeRoute(random, playerPosition, stations) {
   if (!Array.isArray(stations) || stations.length < 2) return null;
   const ordered = stations.filter(station => station && typeof station.id === "string" && finiteVector(station.position));
   if (ordered.length < 2) return null;
-  let nearestStation = null;
-  for (const station of ordered) {
-    const candidateDistance = distance(playerPosition, station.position);
-    if (!nearestStation || candidateDistance < nearestStation.distance) nearestStation = { station, distance: candidateDistance };
-  }
   const pair = [ordered[0], ordered[1]];
   const dock = station => finiteVector(station.dockPosition) ? station.dockPosition : station.position;
-  if (nearestStation && nearestStation.distance <= 900) {
-    pair[0] = nearestStation.station;
-    pair[1] = ordered.find(station => station.id !== pair[0].id) ?? ordered[1];
-    const destinationPoint = dock(pair[1]);
-    const route = routeProjection(playerPosition, pair[0].position, destinationPoint);
-    const direction = { x: destinationPoint.x - pair[0].position.x, y: destinationPoint.y - pair[0].position.y, z: destinationPoint.z - pair[0].position.z };
-    const size = Math.hypot(direction.x, direction.y, direction.z) || 1;
-    const position = {
-      x: pair[0].position.x + direction.x / size * 360,
-      y: pair[0].position.y + direction.y / size * 360,
-      z: pair[0].position.z + direction.z / size * 360
-    };
-    return { origin: pair[0], destination: pair[1], position, routeEnd: destinationPoint, direction: { x: direction.x / size, y: direction.y / size, z: direction.z / size } };
-  }
-  const route = routeProjection(playerPosition, pair[0].position, dock(pair[1]));
-  if (route.distance > 1800) return null;
+  const start = pair[0].position;
+  const end = dock(pair[1]);
+  const route = routeProjection(playerPosition, start, end);
+  const nearestStationDistance = Math.min(distance(playerPosition, pair[0].position), distance(playerPosition, pair[1].position));
+  if (nearestStationDistance > 900 && route.distance > 1800) return null;
+
+  const routeLength = distance(start, end);
+  if (!Number.isFinite(routeLength) || routeLength < 1000) return null;
+  // Contacts are seeded on a route, inside scanner range but outside direct visual range.
+  // This preserves the intended radar-first discovery while each ship still has a real journey.
+  const spawnDistance = NPC_VISUAL_RANGE + 400 + random() * 800;
+  const side = route.t < 0.45 ? 1 : route.t > 0.55 ? -1 : (random() < 0.5 ? -1 : 1);
+  const progress = Math.max(0.05, Math.min(0.95, route.t + side * spawnDistance / routeLength));
+  const position = {
+    x: start.x + (end.x - start.x) * progress + (random() - 0.5) * 160,
+    y: start.y + (end.y - start.y) * progress + (random() - 0.5) * 160,
+    z: start.z + (end.z - start.z) * progress + (random() - 0.5) * 160
+  };
   const reverse = random() < 0.5;
   const origin = reverse ? pair[1] : pair[0];
   const destination = reverse ? pair[0] : pair[1];
-  const t = Math.max(0.1, Math.min(0.9, (reverse ? 1 - route.t : route.t) + (random() - 0.5) * 0.2));
-  const start = origin.position, end = dock(destination);
-  const direction = { x: end.x - start.x, y: end.y - start.y, z: end.z - start.z };
-  const size = Math.hypot(direction.x, direction.y, direction.z) || 1;
-  const position = {
-    x: start.x + direction.x * t + (random() - 0.5) * 220,
-    y: start.y + direction.y * t + (random() - 0.5) * 220,
-    z: start.z + direction.z * t + (random() - 0.5) * 220
+  const destinationPoint = dock(destination);
+  const direction = {
+    x: destinationPoint.x - origin.position.x,
+    y: destinationPoint.y - origin.position.y,
+    z: destinationPoint.z - origin.position.z
   };
-  return { origin, destination, position, routeEnd: end, direction: { x: direction.x / size, y: direction.y / size, z: direction.z / size } };
+  const magnitude = Math.hypot(direction.x, direction.y, direction.z) || 1;
+  return {
+    origin, destination, position, routeEnd: destinationPoint,
+    direction: { x: direction.x / magnitude, y: direction.y / magnitude, z: direction.z / magnitude }
+  };
 }
 
 export function createLocalWorld(seed = null) {
