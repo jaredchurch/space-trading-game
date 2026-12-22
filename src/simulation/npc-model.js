@@ -100,7 +100,7 @@ export function createNpc(options = {}) {
     turnRate: Number.isFinite(turnRate) ? clamp(turnRate, 0.1, 3) : (role === "pirate" ? 0.85 : role === "police" ? 0.7 : mining ? 0.42 : 0.5),
     state: source.state ?? (role === "police" ? "PATROL" : "CRUISE"),
     objective: source.objective ?? (role === "cargo" ? "TRADE" : role === "police" ? "PATROL" : "HUNT"),
-    targetId: null, fleeTimer: 0, escapeTimer: 0, lootTimer: 0,
+    targetId: null, fleeTimer: 0, escapeTimer: 0, lootTimer: 0, threatTimer: 0,
     originStationId: source.originStationId ?? null,
     destinationStationId: source.destinationStationId ?? null,
     routeStart: finiteVector(source.routeStart) ? vector(source.routeStart) : null,
@@ -152,6 +152,10 @@ export function stepNpc(npc, dt, options = {}) {
 
   if (npc.role === "cargo") {
     npc.playerThreatTimer = Math.max(0, (npc.playerThreatTimer || 0) - dt);
+    npc.threatTimer = Math.max(0, (npc.threatTimer || 0) - dt);
+    const recentAttacker = npc.lastAttackerId === "player"
+      ? { position: playerPosition }
+      : actors.find(actor => actor.id === npc.lastAttackerId) ?? null;
     if (npc.disabled || npc.defence.hull <= npc.defence.maxHull * 0.2) {
       npc.disabled = true;
       npc.disabledTimer = Math.max(0, npc.disabledTimer || 0) + dt;
@@ -160,6 +164,11 @@ export function stepNpc(npc, dt, options = {}) {
       npc.velocity = { x: 0, y: 0, z: 0 };
       npc.targetId = null;
       if (npc.state === "ABANDONED") events.push({ type: "abandoned", actorId: npc.id });
+    } else if (npc.threatTimer > 0 && recentAttacker) {
+      npc.state = "FLEE";
+      npc.objective = "EVade_ATTACKER";
+      npc.targetId = npc.lastAttackerId;
+      targetPosition = moveAway(npc.position, recentAttacker.position);
     } else if (nearestThreateningPirate && nearestThreateningPirate.distance < 1500) {
       npc.state = "FLEE";
       npc.objective = "ESCAPE";
