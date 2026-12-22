@@ -140,6 +140,17 @@ export function updateDockingComputer(state, shipState, station, dockingState) {
     return { pitch: 0, yaw: 0, roll: 0, thrust: 0, strafe: 0, lift: 0, boost: false };
   }
   const guidance = getDockingGuidance(shipState, station);
+  const range = Math.hypot(guidance.lateral, guidance.vertical, guidance.planeDistance);
+  if (range > DOCKING_COMPUTER_CONFIG.engagementDistance || guidance.planeDistance <= 0) {
+    state.engaged = false;
+    state.phase = "ABORTED";
+    state.attemptFailurePhase = null;
+    state.attemptProbability = null;
+    state.faultMessage = guidance.planeDistance <= 0
+      ? "DOCKING COMPUTER ABORTED · PORT PLANE CROSSED · SHIP STOPPED · MANUAL CONTROL"
+      : "DOCKING COMPUTER ABORTED · PORT OUT OF RANGE · SHIP STOPPED · MANUAL CONTROL";
+    return { pitch: 0, yaw: 0, roll: 0, thrust: 0, strafe: 0, lift: 0, boost: false, fault: true, abort: true };
+  }
   if (state.phase === "ENGAGING") state.phase = "ALIGNING";
   if (state.attemptFailurePhase === state.phase) return failAttempt(state, state.phase);
 
