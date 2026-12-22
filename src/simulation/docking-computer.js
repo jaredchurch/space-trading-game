@@ -9,6 +9,7 @@ export const DOCKING_COMPUTER_CONFIG = Object.freeze({
   maximumAngularRate: 0.12,
   approachSpeed: 8,
   entryDistance: 35,
+  stagingDeceleration: 34,
   maximumLateralDrift: 2,
   attitudeGain: 2,
   attitudeDamping: 1.5,
@@ -156,7 +157,8 @@ export function updateDockingComputer(state, shipState, station, dockingState) {
   if (state.attemptFailurePhase === state.phase) return failAttempt(state, state.phase);
 
   const attitude = getAttitudeControls(shipState, guidance.approachOrientation);
-  const position = guidance.approachAngularError <= DOCKING_COMPUTER_CONFIG.alignmentReleaseDegrees
+  const position = !guidance.stagingActive &&
+    guidance.approachAngularError <= DOCKING_COMPUTER_CONFIG.alignmentReleaseDegrees
     ? getPositionControls(shipState, guidance)
     : { strafe: 0, lift: 0 };
   const input = {
@@ -187,7 +189,16 @@ export function updateDockingComputer(state, shipState, station, dockingState) {
   if (state.phase === "APPROACHING") {
     // Do not continue closing while the ship is badly misaligned or drifting
     // across the aperture. Stabilise first, then resume the approach.
-    if (guidance.approachAngularError <= DOCKING_COMPUTER_CONFIG.alignmentReleaseDegrees &&
+    if (guidance.stagingActive) {
+      // Fly directly to the centre-line staging point, slowing as it is reached.
+      // Once captured, guidance switches to the port axis for a straight final run.
+      const remaining = Math.max(0, guidance.stagingRange - 10);
+      const stagingSpeed = Math.min(
+        DOCKING_COMPUTER_CONFIG.approachSpeed,
+        Math.sqrt(2 * DOCKING_COMPUTER_CONFIG.stagingDeceleration * remaining)
+      );
+      input.thrust = clamp((stagingSpeed - guidance.stagingClosingSpeed) / 12);
+    } else if (guidance.approachAngularError <= DOCKING_COMPUTER_CONFIG.alignmentReleaseDegrees &&
         guidance.lateralSpeed <= DOCKING_COMPUTER_CONFIG.maximumLateralDrift) {
       const speedError = DOCKING_COMPUTER_CONFIG.approachSpeed - guidance.approachSpeed;
       input.thrust = clamp(speedError / 12);
