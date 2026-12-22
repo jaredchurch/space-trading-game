@@ -97,7 +97,8 @@ test("docking computer aims for a centred staging point before correcting port-a
   const input = updateDockingComputer(computer, ship, station, docking);
   assert.equal(input.strafe, 0, "the first leg should fly directly to the staging point, not sidestep independently");
   assert.equal(input.lift, 0, "the first leg should fly directly to the staging point, not sidestep independently");
-  assert.ok(input.thrust > 0, "computer should close on the staging point");
+  assert.equal(input.thrust, 0, "computer must finish pointing at the staging point before applying forward thrust");
+  assert.equal(computer.phase, "ALIGNING", "the staging leg must begin with attitude alignment");
 });
 
 test("docking computer aims directly at the centre of an offset port, not merely parallel to its plane", () => {
