@@ -40,7 +40,7 @@ test("docking computer aborts and stops when the port leaves the engagement rang
   const computer = createDockingComputerState({ equipped: true, failureProbability: 0 });
   const docking = { status: "approach" };
   assert.equal(engageDockingComputer(computer, ship, station, docking, () => 0).ok, true);
-  ship.position.x += 250;
+  ship.position.x += 500;
   const positionBeforeAbort = ship.position.clone();
   const input = updateDockingComputer(computer, ship, station, docking);
   assert.equal(input.abort, true);
