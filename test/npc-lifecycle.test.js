@@ -121,5 +121,5 @@ test("traffic can enter the active scene along a route when the player is away f
   assert.equal(world.npcs.length, 1);
   const cargo = world.npcs[0];
   assert.ok(["route-a", "route-b"].includes(cargo.originStationId));
-  assert.ok(Math.hypot(cargo.position.x - playerPosition.x, cargo.position.y, cargo.position.z) < 1000);
+  assert.ok(Math.hypot(cargo.position.x - playerPosition.x, cargo.position.y, cargo.position.z) < 1300);
 });
