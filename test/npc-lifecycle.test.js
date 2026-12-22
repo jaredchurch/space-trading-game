@@ -133,3 +133,18 @@ test("cargo ships evade the player briefly after being attacked", () => {
   assert.equal(cargo.targetId, "player");
   assert.ok(cargo.velocity.z > -20);
 });
+
+test("nearby police interrupt a pirate that is looting disabled cargo", () => {
+  const pirate = createNpc({ id: "pirate-looting", role: "pirate", position: point(0, 0, 0) });
+  const police = createNpc({ id: "police-intercept", role: "police", position: point(0, 0, 500) });
+  const cargo = createNpc({ id: "cargo-disabled", role: "cargo", position: point(0, 0, -100) });
+  pirate.state = "LOOT";
+  pirate.targetId = cargo.id;
+  police.state = "ATTACK";
+  police.targetId = pirate.id;
+  cargo.disabled = true;
+  cargo.state = "DISABLED";
+  stepNpc(pirate, 0.1, { playerPosition: point(0, 0, 3000), nearby: [pirate, police, cargo] });
+  assert.equal(pirate.state, "ESCAPE");
+  assert.equal(pirate.objective, "ESCAPE_POLICE");
+});
