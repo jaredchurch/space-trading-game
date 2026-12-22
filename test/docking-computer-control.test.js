@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import * as THREE from "three";
 import { createFlightState, stepFlight } from "../src/simulation/flight-model.js";
-import { getDockingGuidance } from "../src/simulation/docking-model.js";
+import { DOCKING_PORT, getDockingGuidance } from "../src/simulation/docking-model.js";
 import { createDockingComputerState, engageDockingComputer, updateDockingComputer } from "../src/simulation/docking-computer.js";
 
 function createStation() {
@@ -171,4 +171,25 @@ test("docking computer damps rotation before beginning the approach", () => {
   assert.equal(computer.phase, "ALIGNING", "ship should remain in alignment until angular motion settles");
   assert.equal(input.thrust, 0, "forward thrust should remain disabled while the ship is rotating");
   assert.ok(input.yaw < 0, "controller should counter residual yaw even when attitude error is zero");
+});
+
+
+test("docking computer tracks the rotating station port frame", () => {
+  const station = createStation();
+  const { ship } = createShipAtPort(station, 400);
+  const computer = createDockingComputerState({ equipped: true, failureProbability: 0 });
+  const docking = { status: "approach" };
+  assert.equal(engageDockingComputer(computer, ship, station, docking, () => 0).ok, true);
+
+  for (let frame = 0; frame < 1200 && computer.engaged; frame += 1) {
+    const input = updateDockingComputer(computer, ship, station, docking);
+    if (input.abort) break;
+    stepFlight(ship, input, 1 / 60);
+    station.rotation.z += DOCKING_PORT.stationAngularSpeed / 60;
+  }
+
+  const guidance = getDockingGuidance(ship, station);
+  assert.notEqual(computer.phase, "ABORTED", "tracking a rotating port must not lose the docking envelope");
+  assert.ok(guidance.angularError <= 4, `ship should track station rotation; angular error was ${guidance.angularError.toFixed(2)}°`);
+  assert.ok(Math.abs(guidance.lateral) < 15, `ship should remain near the rotating port centre; offset was ${guidance.lateral.toFixed(2)}`);
 });
