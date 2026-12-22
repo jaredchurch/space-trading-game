@@ -67,26 +67,28 @@ function chooseTradeRoute(random, playerPosition, stations) {
     if (!nearestStation || candidateDistance < nearestStation.distance) nearestStation = { station, distance: candidateDistance };
   }
   const pair = [ordered[0], ordered[1]];
+  const dock = station => finiteVector(station.dockPosition) ? station.dockPosition : station.position;
   if (nearestStation && nearestStation.distance <= 5200) {
     pair[0] = nearestStation.station;
     pair[1] = ordered.find(station => station.id !== pair[0].id) ?? ordered[1];
-    const route = routeProjection(playerPosition, pair[0].position, pair[1].position);
-    const direction = { x: pair[1].position.x - pair[0].position.x, y: pair[1].position.y - pair[0].position.y, z: pair[1].position.z - pair[0].position.z };
+    const destinationPoint = dock(pair[1]);
+    const route = routeProjection(playerPosition, pair[0].position, destinationPoint);
+    const direction = { x: destinationPoint.x - pair[0].position.x, y: destinationPoint.y - pair[0].position.y, z: destinationPoint.z - pair[0].position.z };
     const size = Math.hypot(direction.x, direction.y, direction.z) || 1;
     const position = {
       x: pair[0].position.x + direction.x / size * 360,
       y: pair[0].position.y + direction.y / size * 360,
       z: pair[0].position.z + direction.z / size * 360
     };
-    return { origin: pair[0], destination: pair[1], position, direction: { x: direction.x / size, y: direction.y / size, z: direction.z / size } };
+    return { origin: pair[0], destination: pair[1], position, routeEnd: destinationPoint, direction: { x: direction.x / size, y: direction.y / size, z: direction.z / size } };
   }
-  const route = routeProjection(playerPosition, pair[0].position, pair[1].position);
+  const route = routeProjection(playerPosition, pair[0].position, dock(pair[1]));
   if (route.distance > 1800) return null;
   const reverse = random() < 0.5;
   const origin = reverse ? pair[1] : pair[0];
   const destination = reverse ? pair[0] : pair[1];
   const t = 0.2 + random() * 0.6;
-  const start = origin.position, end = destination.position;
+  const start = origin.position, end = dock(destination);
   const direction = { x: end.x - start.x, y: end.y - start.y, z: end.z - start.z };
   const size = Math.hypot(direction.x, direction.y, direction.z) || 1;
   const position = {
@@ -94,7 +96,7 @@ function chooseTradeRoute(random, playerPosition, stations) {
     y: start.y + direction.y * t + (random() - 0.5) * 220,
     z: start.z + direction.z * t + (random() - 0.5) * 220
   };
-  return { origin, destination, position, direction: { x: direction.x / size, y: direction.y / size, z: direction.z / size } };
+  return { origin, destination, position, routeEnd: end, direction: { x: direction.x / size, y: direction.y / size, z: direction.z / size } };
 }
 
 export function createLocalWorld(seed = null) {
@@ -175,7 +177,7 @@ export function stepLocalWorld(world, player, dt, tuningInput = {}, now = null, 
           position = route.position;
           velocity = { x: route.direction.x * 34, y: route.direction.y * 34, z: route.direction.z * 34 };
           routeStart = route.origin.position;
-          routeEnd = route.destination.position;
+          routeEnd = route.routeEnd;
           originStationId = route.origin.id;
           destinationStationId = route.destination.id;
           patrolWaypoints = [route.origin.position, route.destination.position];
@@ -193,7 +195,7 @@ export function stepLocalWorld(world, player, dt, tuningInput = {}, now = null, 
             shield: COMBAT_DEFAULTS.maxShield * tuning.npcStartShield / 100,
             hull: COMBAT_DEFAULTS.maxHull * tuning.npcStartHull / 100,
             mining, maxSpeed, routeStart, routeEnd, originStationId, destinationStationId,
-            patrolWaypoints, state: role === "police" || role === "pirate" ? "PATROL" : "CRUISE"
+            patrolWaypoints, dockRadius: route.destination.dockRadius, state: role === "police" || role === "pirate" ? "PATROL" : "CRUISE"
           });
           if (npc.defence.shield < npc.defence.maxShield) npc.defence.lastDamageAt = safeNow;
           world.npcs.push(npc);
