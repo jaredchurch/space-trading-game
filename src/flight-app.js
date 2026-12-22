@@ -438,10 +438,15 @@ export function startFlight({ systemId = "Greenhaven", plannedDestinationId = nu
     if (dockingComputer.engaged) computerInput = updateDockingComputer(dockingComputer, state, view.station, dockingState);
     const controls = computerInput || input.read();
     const previousPosition = state.position.clone();
+    let sunSurfaceImpactSpeed = 0;
     if (dockingState.status !== "docked" && !computerInput?.fault) {
       stepFlight(state, controls, dt);
-      // Keep the rendered ship outside the star's photosphere.
-      constrainToSunSurface(state.position, state.velocity, SYSTEM_ENVIRONMENTS[systemId].sun);
+      // Keep the rendered ship outside the star's photosphere, but still register
+      // a physical impact so the surface cannot act as a harmless trampoline.
+      const incomingSpeed = state.velocity.length();
+      if (constrainToSunSurface(state.position, state.velocity, SYSTEM_ENVIRONMENTS[systemId].sun)) {
+        sunSurfaceImpactSpeed = incomingSpeed;
+      }
     }
     // Thermal simulation continues while docked or paused by a docking-computer
     // fault, so residual heat always dissipates once the ship is safely distant.
@@ -456,6 +461,13 @@ export function startFlight({ systemId = "Greenhaven", plannedDestinationId = nu
     }
 
     const now = world.elapsed + dt;
+    if (sunSurfaceImpactSpeed > 0) {
+      const sunDamage = collisionImpactDamage(sunSurfaceImpactSpeed);
+      if (sunDamage > 0) {
+        applyShipDamage(playerDefence, sunDamage, now);
+        combatView.explosion(state.position, 0xffd58a);
+      }
+    }
     const planetProximity = getPlanetProximity(state.position, state.velocity, planet);
     if (!playerDefence.destroyed && intersectsPlanetSweep(previousPosition, state.position, planet)) {
       applyShipDamage(playerDefence, playerDefence.maxShield + playerDefence.maxHull, now);
