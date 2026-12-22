@@ -33,9 +33,9 @@ Shield and hull condition persist across station visits. If shields are below ma
 | Police scanner range | 3,200 units |
 | Mining-ship asteroid scanner range | 5,200 units |
 | Local active-region radius | 4,800 units |
-| Maximum active NPCs | 20 |
+| Maximum active NPCs | 24 |
 | Maximum active asteroids | 28 |
-| Population spawn interval | 2.5 seconds |
+| Population spawn interval | 2.0 seconds |
 
 The local world retains a small boundary margin for actors leaving scanner range, but active actor counts remain hard-capped. Production encounter randomness is non-deterministic. Test mode uses repeatable seeds to make tuning reproducible; seeded randomness is not a security control.
 
