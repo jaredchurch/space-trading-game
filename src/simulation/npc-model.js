@@ -105,6 +105,7 @@ export function createNpc(options = {}) {
     destinationStationId: source.destinationStationId ?? null,
     routeStart: finiteVector(source.routeStart) ? vector(source.routeStart) : null,
     routeEnd: finiteVector(source.routeEnd) ? vector(source.routeEnd) : null,
+    routeProgress: 0,
     patrolWaypoints: Array.isArray(source.patrolWaypoints) ? source.patrolWaypoints.map(vector) : [],
     patrolIndex: 0, dockRadius: Number.isFinite(source.dockRadius) ? clamp(source.dockRadius, 40, 300) : 110,
     cargoUnits: role === "cargo" ? (Number.isFinite(source.cargoUnits) ? clamp(source.cargoUnits, 0, 1000) : 50) : 0,
@@ -168,6 +169,11 @@ export function stepNpc(npc, dt, options = {}) {
     } else if (finiteVector(npc.routeEnd)) {
       npc.state = "CRUISE";
       npc.objective = "TRADE";
+      npc.targetId = null;
+      if (finiteVector(npc.routeStart)) {
+        const routeLength = separation(npc.routeStart, npc.routeEnd);
+        npc.routeProgress = routeLength > 0 ? clamp(1 - separation(npc.position, npc.routeEnd) / routeLength, 0, 1) : 1;
+      }
       targetPosition = npc.routeEnd;
     }
   } else if (npc.role === "police") {
