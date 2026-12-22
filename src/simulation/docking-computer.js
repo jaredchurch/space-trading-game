@@ -1,5 +1,5 @@
 import * as THREE from "three";
-import { getDockingGuidance } from "./docking-model.js";
+import { DOCKING_PORT, getDockingGuidance } from "./docking-model.js";
 import { FLIGHT_LIMITS } from "./flight-model.js";
 
 export const DOCKING_COMPUTER_CONFIG = Object.freeze({
@@ -56,7 +56,7 @@ export function engageDockingComputer(state, shipState, station, dockingState, r
   if (dockingState.status === "docked") return { ok: false, error: "Undock before engaging the docking computer." };
   const guidance = getDockingGuidance(shipState, station);
   const range = Math.hypot(guidance.lateral, guidance.vertical, guidance.planeDistance);
-  if (range > DOCKING_COMPUTER_CONFIG.retentionDistance || guidance.planeDistance <= 0) {
+  if (range > DOCKING_COMPUTER_CONFIG.engagementDistance || guidance.planeDistance <= 0) {
     return { ok: false, error: `Move within ${DOCKING_COMPUTER_CONFIG.engagementDistance} units of the docking port first.` };
   }
   state.failureProbability = validateFailureProbability(state.failureProbability);
@@ -145,7 +145,7 @@ export function updateDockingComputer(state, shipState, station, dockingState) {
   }
   const guidance = getDockingGuidance(shipState, station);
   const range = Math.hypot(guidance.lateral, guidance.vertical, guidance.planeDistance);
-  if (range > DOCKING_COMPUTER_CONFIG.engagementDistance || guidance.planeDistance <= 0) {
+  if (range > DOCKING_COMPUTER_CONFIG.retentionDistance || guidance.planeDistance <= 0) {
     state.engaged = false;
     state.phase = "ABORTED";
     state.attemptFailurePhase = null;
