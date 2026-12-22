@@ -6,6 +6,11 @@ on:
     paths-ignore:
       - ".github/workflows/deploy-pages.yml"
   workflow_dispatch:
+    inputs:
+      preview_pr:
+        description: "Open same-repository PR number to publish its test build (leave blank for main)"
+        required: false
+        type: string
 
 permissions:
   contents: read
@@ -15,56 +20,292 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  build:
-    if: github.ref == 'refs/heads/main'
+  validate:
     runs-on: ubuntu-latest
     permissions:
       contents: read
-      pages: read
+      pull-requests: read
+      actions: read
+    outputs:
+      eligible: ${{ steps.validate.outputs.eligible }}
+      preview: ${{ steps.validate.outputs.preview }}
+      pr_number: ${{ steps.validate.outputs.pr_number }}
+      pr_sha: ${{ steps.validate.outputs.pr_sha }}
     steps:
-      - name: Checkout
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - name: Validate deployment source
+        id: validate
+        env:
+          GH_TOKEN: ${{ github.token }}
+          EVENT_NAME: ${{ github.event_name }}
+          TARGET_REF: ${{ github.ref }}
+          PREVIEW_PR: ${{ inputs.preview_pr }}
+          RUN_JSON: ${{ toJSON(github.event.workflow_run) }}
+          PR_JSON: ${{ toJSON(github.event.workflow_run.pull_requests) }}
+        run: |
+          if [[ "$EVENT_NAME" != "workflow_run" ]]; then
+            if [[ "$TARGET_REF" != "refs/heads/main" ]]; then
+              echo "eligible=false" >> "$GITHUB_OUTPUT"
+              exit 0
+            fi
+            if [[ "$EVENT_NAME" != "workflow_dispatch" || -z "$PREVIEW_PR" ]]; then
+              echo "eligible=true" >> "$GITHUB_OUTPUT"
+              echo "preview=false" >> "$GITHUB_OUTPUT"
+              exit 0
+            fi
+            if [[ ! "$PREVIEW_PR" =~ ^[0-9]+$ || "$PREVIEW_PR" == "0" ]]; then
+              echo "eligible=false" >> "$GITHUB_OUTPUT"
+              echo "preview_pr must be a positive PR number"
+              exit 0
+            fi
+            pr_number="$PREVIEW_PR"
+            pr=$(curl -fsSL -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github+json" "https://api.github.com/repos/$GITHUB_REPOSITORY/pulls/$pr_number")
+            head_sha=$(jq -r '.head.sha' <<< "$pr")
+            state=$(jq -r '.state' <<< "$pr")
+            base=$(jq -r '.base.ref' <<< "$pr")
+            head_repo=$(jq -r '.head.repo.full_name // empty' <<< "$pr")
+            if [[ "$state" != "open" || "$base" != "main" || "$head_repo" != "$GITHUB_REPOSITORY" ]]; then
+              echo "eligible=false" >> "$GITHUB_OUTPUT"
+              exit 0
+            fi
+            runs=$(curl -fsSL -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github+json" "https://api.github.com/repos/$GITHUB_REPOSITORY/actions/runs?head_sha=$head_sha&per_page=100")
+            ci_success=$(jq -r --arg pr "$pr_number" '[.workflow_runs[] | select(.path == ".github/workflows/flight-ci.yml" and .conclusion == "success" and any(.pull_requests[]?; (.number|tostring) == $pr and .base.ref == "main"))] | length' <<< "$runs")
+            if [[ "$ci_success" == "0" ]]; then
+              echo "eligible=false" >> "$GITHUB_OUTPUT"
+              echo "No successful Flight foundation CI run exists for the current PR head"
+              exit 0
+            fi
+            echo "eligible=true" >> "$GITHUB_OUTPUT"
+            echo "preview=true" >> "$GITHUB_OUTPUT"
+            echo "pr_number=$pr_number" >> "$GITHUB_OUTPUT"
+            echo "pr_sha=$head_sha" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+
+          conclusion=$(jq -r '.conclusion // empty' <<< "$RUN_JSON")
+          run_event=$(jq -r '.event // empty' <<< "$RUN_JSON")
+          run_path=$(jq -r '.path // empty' <<< "$RUN_JSON")
+          run_sha=$(jq -r '.head_sha // empty' <<< "$RUN_JSON")
+          pr_number=$(jq -r '.[0].number // empty' <<< "$PR_JSON")
+          if [[ "$conclusion" != "success" || "$run_path" != ".github/workflows/flight-ci.yml" ||
+                ( "$run_event" != "push" && "$run_event" != "pull_request" ) ||
+                -z "$pr_number" || -z "$run_sha" ]]; then
+            echo "eligible=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+
+          pr=$(curl -fsSL -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github+json" "https://api.github.com/repos/$GITHUB_REPOSITORY/pulls/$pr_number")
+          state=$(jq -r '.state' <<< "$pr")
+          base=$(jq -r '.base.ref' <<< "$pr")
+          head_repo=$(jq -r '.head.repo.full_name // empty' <<< "$pr")
+          head_sha=$(jq -r '.head.sha' <<< "$pr")
+          if [[ "$state" != "open" || "$base" != "main" || "$head_repo" != "$GITHUB_REPOSITORY" || "$head_sha" != "$run_sha" ]]; then
+            echo "eligible=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+
+          echo "eligible=true" >> "$GITHUB_OUTPUT"
+          echo "preview=true" >> "$GITHUB_OUTPUT"
+          echo "pr_number=$pr_number" >> "$GITHUB_OUTPUT"
+          echo "pr_sha=$run_sha" >> "$GITHUB_OUTPUT"
+          echo "Validated successful $run_event run for PR #$pr_number at $run_sha"
+
+  build-main:
+    needs: validate
+    if: needs.validate.outputs.eligible == 'true'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    outputs:
+      main_sha: ${{ steps.build-info.outputs.main_sha }}
+    steps:
+      - name: Checkout main for production output
+        uses: actions/checkout@8e8c483db84b4bee98b60c0593521ed34d9990e8
+        with:
+          ref: main
+          persist-credentials: false
+
+      - name: Record production source SHA
+        id: build-info
+        run: echo "main_sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+
       - name: Set up Node
-        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
         with:
           node-version: 22
+          cache: npm
+
       - name: Install locked dependencies
         run: npm ci
-      - name: Run gameplay tests
-        run: npm test
-      - name: Configure Pages
-        uses: actions/configure-pages@45bfe0192ca1faeb007ade9deae92b16b8254a0d # v6
-      - name: Check for site content
+
+      - name: Test and build production site
         run: |
-          if [[ ! -f index.html || ! -f test/index.html || ! -f assets/gate.js ]]; then
-            echo "::error::The production entry point or test-mode entry point is missing."
-            exit 1
-          fi
-      - name: Assemble Pages site
-        run: |
-          mkdir -p _site
-          cp index.html game.js game-core.js styles.css _site/
-          mkdir -p _site/test
-          cp test/index.html _site/test/
-          mkdir -p _site/assets
-          cp assets/gate.js _site/assets/
-      - name: Upload Pages artifact
-        uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5
+          npm test
+          npm run verify:licenses
+          npm audit --audit-level=high
+          npm run build
+          npm run build:test
+          npm run verify:build
+          npx playwright install --with-deps chromium
+          npm run test:browser
+
+      - name: Upload main site outputs
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
-          name: github-pages
+          name: main-site-${{ github.run_id }}-${{ github.run_attempt }}
+          path: |
+            dist
+            dist-test
+          if-no-files-found: error
+          retention-days: 1
+
+  build-preview:
+    needs: validate
+    if: needs.validate.outputs.preview == 'true'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout exact PR commit
+        uses: actions/checkout@8e8c483db84b4bee98b60c0593521ed34d9990e8
+        with:
+          repository: ${{ github.repository }}
+          ref: ${{ needs.validate.outputs.pr_sha }}
+          persist-credentials: false
+
+      - name: Set up Node
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
+        with:
+          node-version: 22
+
+      - name: Install PR dependencies and build test output
+        env:
+          VITE_TEST_BUILD_LABEL: "PR #${{ needs.validate.outputs.pr_number }} · ${{ needs.validate.outputs.pr_sha }}"
+        run: |
+          npm ci
+          npm run build
+          npm run build:test
+          npm run verify:build
+
+      - name: Upload isolated PR test output
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: preview-site-${{ github.run_id }}-${{ github.run_attempt }}
+          path: dist-test
+          if-no-files-found: error
+          retention-days: 1
+
+  assemble:
+    needs: [validate, build-main, build-preview]
+    if: always() && needs.validate.outputs.eligible == 'true' && needs.build-main.result == 'success' && (needs.validate.outputs.preview != 'true' || needs.build-preview.result == 'success')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      actions: read
+      pages: read
+    steps:
+      - name: Download production site artifact
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          name: main-site-${{ github.run_id }}-${{ github.run_attempt }}
+          path: main-site
+
+      - name: Download PR test artifact
+        if: needs.validate.outputs.preview == 'true'
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          name: preview-site-${{ github.run_id }}-${{ github.run_attempt }}
+          path: preview-site
+
+      - name: Verify and assemble Pages site
+        env:
+          PREVIEW: ${{ needs.validate.outputs.preview }}
+        run: |
+          mkdir -p _site/test
+          cp -R main-site/dist/. _site/
+          if [[ "$PREVIEW" == "true" ]]; then
+            test -f preview-site/test/index.html
+            if find preview-site -type l -print -quit | grep -q .; then
+              echo "::error::Preview artifact contains a symbolic link"
+              exit 1
+            fi
+            cp -R preview-site/test/. _site/test/
+            mkdir -p _site/test/assets
+            if [[ -d preview-site/assets ]]; then cp -R preview-site/assets/. _site/test/assets/; fi
+          else
+            cp -R main-site/dist-test/test/. _site/test/
+            mkdir -p _site/test/assets
+            if [[ -d main-site/dist-test/assets ]]; then cp -R main-site/dist-test/assets/. _site/test/assets/; fi
+          fi
+          touch _site/.nojekyll
+
+      - name: Upload Pages artifact
+        uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5.0.0
+        with:
+          name: github-pages-${{ github.run_attempt }}
           path: _site
+
   deploy:
-    if: github.ref == 'refs/heads/main'
-    needs: build
+    needs: [validate, build-main, assemble]
+    if: needs.assemble.result == 'success'
     environment:
       name: github-pages
     runs-on: ubuntu-latest
     permissions:
+      contents: read
+      pull-requests: read
+      actions: read
       pages: write
       id-token: write
     steps:
+      - name: Revalidate source before publishing
+        id: guard
+        env:
+          GH_TOKEN: ${{ github.token }}
+          EVENT_NAME: ${{ github.event_name }}
+          PR_NUMBER: ${{ needs.validate.outputs.pr_number }}
+          PR_SHA: ${{ needs.validate.outputs.pr_sha }}
+          MAIN_SHA: ${{ needs.build-main.outputs.main_sha }}
+          WORKFLOW_RUN_ID: ${{ github.event.workflow_run.id }}
+        run: |
+          current_main=$(curl -fsSL -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github+json" "https://api.github.com/repos/$GITHUB_REPOSITORY/commits/main" | jq -r '.sha')
+          if [[ "$current_main" != "$MAIN_SHA" ]]; then
+            echo "eligible=false" >> "$GITHUB_OUTPUT"
+            echo "main advanced during the build; refusing to publish a stale Pages artifact"
+            exit 0
+          fi
+          if [[ -n "$PR_NUMBER" ]]; then
+            pr=$(curl -fsSL -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github+json" "https://api.github.com/repos/$GITHUB_REPOSITORY/pulls/$PR_NUMBER")
+            if [[ "$(jq -r '.state' <<< "$pr")" != "open" ||
+                  "$(jq -r '.base.ref' <<< "$pr")" != "main" ||
+                  "$(jq -r '.head.repo.full_name // empty' <<< "$pr")" != "$GITHUB_REPOSITORY" ||
+                  "$(jq -r '.head.sha' <<< "$pr")" != "$PR_SHA" ]]; then
+              echo "eligible=false" >> "$GITHUB_OUTPUT"
+              echo "PR changed or closed during the build; refusing to publish a stale preview"
+              exit 0
+            fi
+            runs=$(curl -fsSL -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github+json" "https://api.github.com/repos/$GITHUB_REPOSITORY/actions/workflows/flight-ci.yml/runs?status=success&per_page=100")
+            ci_success=$(jq -r --arg pr "$PR_NUMBER" --arg sha "$PR_SHA" '[.workflow_runs[] | select(.conclusion == "success" and .head_sha == $sha and any(.pull_requests[]?; (.number|tostring) == $pr and .base.ref == "main"))] | length' <<< "$runs")
+            if [[ "$ci_success" == "0" ]]; then
+              echo "eligible=false" >> "$GITHUB_OUTPUT"
+              echo "No successful CI run remains for the current PR head"
+              exit 0
+            fi
+            if [[ "$EVENT_NAME" == "workflow_run" ]]; then
+              open_prs=$(curl -fsSL -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github+json" "https://api.github.com/repos/$GITHUB_REPOSITORY/pulls?state=open&base=main&per_page=100")
+              open_numbers=$(jq -c --arg repo "$GITHUB_REPOSITORY" '[.[] | select(.head.repo.full_name == $repo) | .number]' <<< "$open_prs")
+              latest_run=$(jq -r --arg repo "$GITHUB_REPOSITORY" --argjson open "$open_numbers" '[.workflow_runs[] | select(.conclusion == "success" and any(.pull_requests[]?; .base.ref == "main" and .head.repo.full_name == $repo and (.number as $n | ($open | index($n)) != null)))] | sort_by(.run_started_at) | last | .id // empty' <<< "$runs")
+              if [[ "$latest_run" != "$WORKFLOW_RUN_ID" ]]; then
+                echo "eligible=false" >> "$GITHUB_OUTPUT"
+                echo "A newer eligible PR CI run exists; refusing to publish this stale preview"
+                exit 0
+              fi
+            fi
+          fi
+          echo "eligible=true" >> "$GITHUB_OUTPUT"
+
       - name: Deploy to GitHub Pages
+        if: steps.guard.outputs.eligible == 'true'
         id: deployment
-        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5
+        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1
         with:
-          artifact_name: github-pages
+          artifact_name: github-pages-${{ github.run_attempt }}
