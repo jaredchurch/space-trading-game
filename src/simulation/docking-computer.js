@@ -96,7 +96,7 @@ const clamp = (value, minimum = -1, maximum = 1) => Math.max(minimum, Math.min(m
  * is formed in ship-local coordinates, matching stepFlight's local rotation
  * convention; this avoids Euler-angle coupling and wraparound at large errors.
  */
-function getAttitudeControls(shipState, approachOrientation) {
+function getAttitudeControls(shipState, approachOrientation, targetAngularVelocity = new THREE.Vector3()) {
   const correction = shipState.orientation.clone().invert().multiply(approachOrientation).normalize();
   // q and -q represent the same rotation. Select the shortest rotation.
   if (correction.w < 0) correction.set(-correction.x, -correction.y, -correction.z, -correction.w);
@@ -108,7 +108,12 @@ function getAttitudeControls(shipState, approachOrientation) {
     : vector.multiplyScalar(
       2 * Math.atan2(sinHalfAngle, THREE.MathUtils.clamp(correction.w, -1, 1)) / sinHalfAngle
     );
+  // Track the moving target frame instead of damping toward a zero-rate
+  // reference. Convert its world-space angular velocity into ship-local axes.
+  const targetRateLocal = targetAngularVelocity.clone()
+    .applyQuaternion(shipState.orientation.clone().invert());
   const desiredRate = errorRate.multiplyScalar(DOCKING_COMPUTER_CONFIG.attitudeGain)
+    .add(targetRateLocal)
     .addScaledVector(angularVelocity, -DOCKING_COMPUTER_CONFIG.attitudeDamping);
   const maximumRate = FLIGHT_LIMITS.rotation;
   return {
@@ -158,7 +163,7 @@ export function updateDockingComputer(state, shipState, station, dockingState) {
   if (state.phase === "ENGAGING") state.phase = "ALIGNING";
   if (state.attemptFailurePhase === state.phase) return failAttempt(state, state.phase);
 
-  const attitude = getAttitudeControls(shipState, guidance.approachOrientation);
+  const attitude = getAttitudeControls(shipState, guidance.approachOrientation, guidance.stationAngularVelocity);
   const position = !guidance.stagingActive &&
     guidance.approachAngularError <= DOCKING_COMPUTER_CONFIG.alignmentReleaseDegrees
     ? getPositionControls(shipState, guidance)
