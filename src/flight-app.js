@@ -247,7 +247,9 @@ function createNavigationOverlay(host, systemId = "Greenhaven", plannedDestinati
         activeNpcIds.add(npc.id);
         marker.style.left = `${50 + THREE.MathUtils.clamp(relative.x / 4200, -1, 1) * 44}%`;
         marker.style.top = `${50 + THREE.MathUtils.clamp(relative.z / 4200, -1, 1) * 44}%`;
-        marker.title = `${npc.role.toUpperCase()} · ${Math.round(range)} u`;
+        marker.dataset.state = npc.disabled ? "disabled" : String(npc.state ?? "cruise").toLowerCase();
+        const contactStatus = npc.disabled ? "DISABLED" : npc.state === "LOOT" ? "LOOTING" : null;
+        marker.title = `${npc.role.toUpperCase()}${contactStatus ? ` · ${contactStatus}` : ""} · ${Math.round(range)} u`;
       }
       for (const [id, marker] of npcMarkers) if (!activeNpcIds.has(id)) { marker.remove(); npcMarkers.delete(id); }
       bearing.textContent =
