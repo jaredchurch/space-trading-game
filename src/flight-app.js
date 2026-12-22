@@ -610,6 +610,7 @@ export function startFlight({ systemId = "Greenhaven", plannedDestinationId = nu
       event.preventDefault();
       const jump = onJump();
       if (jump?.ok && jump.arrivalPosition) {
+        systemId = jump.systemId;
         view.setSystem(jump.systemId);
         planet = SYSTEM_PLANETS[jump.systemId] ?? SYSTEM_PLANETS.Greenhaven;
         tradeStations = SYSTEM_TRADE_STATIONS[jump.systemId] ?? SYSTEM_TRADE_STATIONS.Greenhaven;
