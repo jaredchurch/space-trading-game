@@ -195,7 +195,7 @@ export function stepLocalWorld(world, player, dt, tuningInput = {}, now = null, 
             shield: COMBAT_DEFAULTS.maxShield * tuning.npcStartShield / 100,
             hull: COMBAT_DEFAULTS.maxHull * tuning.npcStartHull / 100,
             mining, maxSpeed, routeStart, routeEnd, originStationId, destinationStationId,
-            patrolWaypoints, dockRadius: route.destination.dockRadius, state: role === "police" || role === "pirate" ? "PATROL" : "CRUISE"
+            patrolWaypoints, dockRadius: route?.destination?.dockRadius, state: role === "police" || role === "pirate" ? "PATROL" : "CRUISE"
           });
           if (npc.defence.shield < npc.defence.maxShield) npc.defence.lastDamageAt = safeNow;
           world.npcs.push(npc);
