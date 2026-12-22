@@ -145,6 +145,7 @@ function createNavigationOverlay(host, systemId = "Greenhaven", plannedDestinati
   bottomHud.append(scanner, speedReadout);
   const reticle = makeElement("div", "flight-hud-reticle", "＋");
   reticle.setAttribute("aria-hidden", "true");
+  reticle.dataset.targeting = "none";
   const controls = document.querySelector(".flight-controls");
   const controlActions = controls?.querySelector(":scope > div");
   const fullscreen = makeElement("button", "flight-fullscreen-button", "⛶ FULL SCREEN");
@@ -291,6 +292,12 @@ function createNavigationOverlay(host, systemId = "Greenhaven", plannedDestinati
       overlay.dataset.docked = String(dockingState.status === "docked");
     },
     addControl(control) { controlActions?.append(control); },
+    setTargeting(target, autoAimValid = false) {
+      const role = target?.actor?.kind === "asteroid" ? "ASTEROID" : target?.actor?.role?.toUpperCase() ?? "CONTACT";
+      reticle.dataset.targeting = autoAimValid ? "locked" : target ? "acquired" : "none";
+      reticle.dataset.label = autoAimValid ? `AUTO-AIM · ${role}` : target ? `TARGET · ${role}` : "";
+      reticle.title = autoAimValid ? `Target acquired · auto-aim valid · ${Math.round(target.distance)} u` : target ? `Target acquired · ${Math.round(target.distance)} u` : "No target acquired";
+    },
     setCameraView(mode) {
       for (const [key, button] of cameraButtons) button.setAttribute("aria-pressed", String(key === mode));
     },
@@ -488,6 +495,7 @@ export function startFlight({ systemId = "Greenhaven", plannedDestinationId = nu
     });
     combatView.sync(world);
     combatView.stepEffects(dt);
+    navigationHud.setTargeting(acquiredTarget, Boolean(acquiredTarget && combatTuning.weapon.autoAimStrength > 0));
     combatHud.update(playerDefence, weapon, criminality, visibleActors, acquiredTarget, Boolean(controls.fire), solarHeat.temperature, planetProximity);
     if (playerDefence.destroyed && !destructionNotified) {
       destructionNotified = true;
