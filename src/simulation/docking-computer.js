@@ -52,7 +52,8 @@ export function engageDockingComputer(state, shipState, station, dockingState, r
   if (state.engaged) return { ok: false, error: "Docking computer is already engaged." };
   if (dockingState.status === "docked") return { ok: false, error: "Undock before engaging the docking computer." };
   const guidance = getDockingGuidance(shipState, station);
-  if (guidance.distance > DOCKING_COMPUTER_CONFIG.engagementDistance || guidance.planeDistance <= 0) {
+  const range = Math.hypot(guidance.lateral, guidance.vertical, guidance.planeDistance);
+  if (range > DOCKING_COMPUTER_CONFIG.engagementDistance || guidance.planeDistance <= 0) {
     return { ok: false, error: `Move within ${DOCKING_COMPUTER_CONFIG.engagementDistance} units of the docking port first.` };
   }
   state.failureProbability = validateFailureProbability(state.failureProbability);
