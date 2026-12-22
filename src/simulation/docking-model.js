@@ -148,6 +148,7 @@ export function getDockingGuidance(shipState, station) {
     portPosition: frame.position,
     portOrientation: frame.orientation,
     portVelocity: frame.portVelocity,
+    stationAngularVelocity: frame.angularVelocity,
     outward: frame.outward
   };
 }
