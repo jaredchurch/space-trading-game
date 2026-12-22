@@ -34,6 +34,39 @@ test("flight model supports lateral and vertical thruster inputs", () => {
   assert.equal(ship.velocity.z, 0);
 });
 
+test("docking computer aborts and stops when the port leaves the engagement range", () => {
+  const station = createStation();
+  const { ship } = createShipAtPort(station, 400);
+  const computer = createDockingComputerState({ equipped: true, failureProbability: 0 });
+  const docking = { status: "approach" };
+  assert.equal(engageDockingComputer(computer, ship, station, docking, () => 0).ok, true);
+  ship.position.x += 250;
+  const positionBeforeAbort = ship.position.clone();
+  const input = updateDockingComputer(computer, ship, station, docking);
+  assert.equal(input.abort, true);
+  assert.equal(computer.engaged, false);
+  assert.equal(computer.phase, "ABORTED");
+  assert.match(computer.faultMessage, /OUT OF RANGE/);
+  assert.ok(ship.position.equals(positionBeforeAbort), "abort must not teleport the ship");
+});
+
+test("docking computer aborts when the ship crosses behind the port plane", () => {
+  const station = createStation();
+  const { ship } = createShipAtPort(station, 400);
+  const computer = createDockingComputerState({ equipped: true, failureProbability: 0 });
+  const docking = { status: "approach" };
+  assert.equal(engageDockingComputer(computer, ship, station, docking, () => 0).ok, true);
+  const guidance = getDockingGuidance(ship, station);
+  ship.position.copy(guidance.portPosition).addScaledVector(guidance.outward, -5);
+  const positionBeforeAbort = ship.position.clone();
+  const input = updateDockingComputer(computer, ship, station, docking);
+  assert.equal(input.abort, true);
+  assert.equal(computer.engaged, false);
+  assert.equal(computer.phase, "ABORTED");
+  assert.match(computer.faultMessage, /PLANE CROSSED/);
+  assert.ok(ship.position.equals(positionBeforeAbort), "abort must not teleport the ship");
+});
+
 test("docking computer corrects lateral and vertical port offsets", () => {
   const station = createStation();
   const { ship } = createShipAtPort(station);
