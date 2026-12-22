@@ -126,7 +126,20 @@ function createNavigationOverlay(host, systemId = "Greenhaven", plannedDestinati
   docking.append(alignment);
   const bottomHud = makeElement("div", "flight-bottom-hud");
   bottomHud.setAttribute("aria-label", "Flight status and ship systems");
-  const speedReadout = makeElement("div", "flight-speed-readout", "SPEED 0.0 u/s");
+  let activeDockingComputer = null;
+  const computerWarning = makeElement("button", "docking-computer-warning", "");
+  computerWarning.type = "button";
+  computerWarning.hidden = true;
+  computerWarning.setAttribute("aria-label", "Docking computer warning; activate to acknowledge");
+  computerWarning.addEventListener("click", () => {
+    if (!activeDockingComputer?.faultMessage) return;
+    activeDockingComputer.faultMessage = null;
+    if (activeDockingComputer.phase === "FAULT" || activeDockingComputer.phase === "ABORTED") {
+      activeDockingComputer.phase = "STANDBY";
+    }
+    computerWarning.hidden = true;
+  });
+  const speedReadout = makeElement("div", "flight-speed-readout", "VELOCITY 0.0 u/s");
   speedReadout.setAttribute("aria-label", "Current ship speed");
   bottomHud.append(scanner, speedReadout);
   const reticle = makeElement("div", "flight-hud-reticle", "＋");
@@ -200,13 +213,18 @@ function createNavigationOverlay(host, systemId = "Greenhaven", plannedDestinati
   fireButton.addEventListener("lostpointercapture", onFirePointerEnd);
   fireButton.addEventListener("contextmenu", event => event.preventDefault());
   controlActions?.append(cameraControls, fireButton, fullscreen);
-  overlay.append(direction, planned, docking, bottomHud, reticle, controls);
+  overlay.append(direction, planned, docking, bottomHud, computerWarning, reticle, controls);
   host.append(overlay);
 
   const distance = details.querySelector("small");
   distance.id = "station-distance";
   return {
     update(navigation, guidance, dockingState, dockingComputer, npcs = [], playerPosition = null, playerOrientation = null, speed = 0) {
+      activeDockingComputer = dockingComputer;
+      computerWarning.hidden = !dockingComputer.faultMessage;
+      computerWarning.textContent = dockingComputer.faultMessage
+        ? `${dockingComputer.faultMessage} · CLICK TO ACKNOWLEDGE`
+        : "";
       contact.style.left = `${50 + navigation.radarX * 37}%`;
       // Radar top is forward (-Z); a target ahead belongs at the top.
       contact.style.top = `${50 - navigation.radarY * 37}%`;
@@ -228,7 +246,7 @@ function createNavigationOverlay(host, systemId = "Greenhaven", plannedDestinati
       for (const [id, marker] of npcMarkers) if (!activeNpcIds.has(id)) { marker.remove(); npcMarkers.delete(id); }
       bearing.textContent =
         `BEARING ${navigation.bearingDegrees}° · RANGE ${navigation.distance.toLocaleString()} u`;
-      speedReadout.textContent = `SPEED ${Number.isFinite(speed) ? speed.toFixed(1) : "0.0"} u/s`;
+      speedReadout.textContent = `VELOCITY ${Number.isFinite(speed) ? speed.toFixed(1) : "0.0"} u/s`;
       distance.textContent = `${navigation.distance.toLocaleString()} u`;
       arrow.style.transform = `rotate(${navigation.bearingDegrees}deg)`;
       direction.dataset.bearing = String(navigation.bearingDegrees);
@@ -264,7 +282,7 @@ function createNavigationOverlay(host, systemId = "Greenhaven", plannedDestinati
         ? "COUNTER LATERAL DRIFT" : "DRIFT · SAFE";
       overlay.querySelector("#computer-phase").textContent = `COMPUTER ${dockingComputer.phase}`;
       overlay.querySelector("#computer-reliability").textContent = `RELIABILITY ${100 - dockingComputer.failureProbability}%`;
-      overlay.querySelector("#dock-status").textContent = dockingState.message;
+      overlay.querySelector("#dock-status").textContent = dockingComputer.faultMessage || dockingState.message;
       overlay.dataset.docked = String(dockingState.status === "docked");
     },
     addControl(control) { controlActions?.append(control); },
