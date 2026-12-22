@@ -428,12 +428,14 @@ export function startFlight({ systemId = "Greenhaven", plannedDestinationId = nu
     const npcEvents = stepLocalWorld(world, playerActor, dt, combatTuning, now, {
       stationPosition,
       tradeRouteEnd,
+      stations: tradeStations,
       nearTradeRoute: distanceToSegment(state.position, stationPosition, tradeRouteEnd) < 1400,
       nearAsteroidField: state.position.distanceTo(asteroidFieldCentre) < 3200,
       trafficProfile: SYSTEM_TRAFFIC_PROFILES[systemId] ?? SYSTEM_TRAFFIC_PROFILES.Greenhaven,
       playerForward: new THREE.Vector3(0, 0, -1).applyQuaternion(state.orientation)
     });
     for (const event of npcEvents) {
+      if (event.type !== "attack") continue;
       const target = event.targetId === "player" ? playerActor : world.npcs.find(actor => actor.id === event.targetId);
       const attacker = world.npcs.find(actor => actor.id === event.attackerId);
       if (!target || !attacker) continue;
@@ -610,6 +612,8 @@ export function startFlight({ systemId = "Greenhaven", plannedDestinationId = nu
       if (jump?.ok && jump.arrivalPosition) {
         view.setSystem(jump.systemId);
         planet = SYSTEM_PLANETS[jump.systemId] ?? SYSTEM_PLANETS.Greenhaven;
+        tradeStations = SYSTEM_TRADE_STATIONS[jump.systemId] ?? SYSTEM_TRADE_STATIONS.Greenhaven;
+        world.stations = tradeStations;
         navigationHud.setSystemName(jump.systemId);
         navigationHud.setPlannedDestination(null);
         resetForArrival(jump.arrivalPosition);
