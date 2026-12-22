@@ -127,7 +127,7 @@ try {
     assert.equal(await canvas.getAttribute("data-star-depth-mode"), "background-first", "Stars must render behind opaque scene objects");
     assert.ok(Number.isFinite(Number(await canvas.getAttribute("data-sun-distance"))), "The primary star must expose a measurable flight range");
     assert.ok(Number.isFinite(Number(await canvas.getAttribute("data-travel-speed"))), "Travel starfield must expose its current velocity update");
-    assert.match(await page.locator(".flight-speed-readout").textContent(), /^SPEED [0-9.]+ u\/s$/);
+    assert.match(await page.locator(".flight-speed-readout").textContent(), /^VELOCITY [-+]?[0-9.]+ u\/s$/);
     assert.equal(await page.locator(".flight-bottom-hud .scanner-panel").count(), 1, "Scanner must sit in the bottom HUD");
     assert.equal(await page.locator(".flight-bottom-hud .combat-hud").count(), 1, "Ship systems must sit in the bottom HUD");
     const bottomHud = await page.locator(".flight-bottom-hud").boundingBox();
@@ -152,7 +152,7 @@ try {
     await page.waitForFunction(() => document.querySelector('.combat-meter[data-meter="weapon heat"] strong')?.textContent !== "0%", undefined, { timeout: 1200 });
     assert.notEqual(await heatValue.textContent(), "0%", "Holding the on-screen fire control must fire the laser and generate weapon heat");
     await page.waitForFunction(() => document.querySelectorAll(".combat-hud-tracer").length > 0, undefined, { timeout: 1000 });
-    assert.ok(await page.locator(".combat-hud-tracer i").count() >= 2, "Each laser shot must create paired screen-space HUD tracers");
+    assert.equal(await page.locator(".combat-hud-tracer i").count(), 1, "Each laser shot must use one centreline tracer that converges on the reticle");
     await page.waitForTimeout(350);
     assert.equal(await fireControl.getAttribute("aria-pressed"), "true", "Holding the fire control must engage weapons");
     assert.equal(await page.locator(".combat-hud").getAttribute("data-firing"), "true", "Combat HUD must clearly indicate active firing");
@@ -245,8 +245,10 @@ try {
       assert.ok(speed > 0, `Thrust did not increase speed: ${speedText}`);
       assert.ok(Number(await canvas.getAttribute("data-travel-speed")) > 0, "Starfield must respond to non-zero ship velocity");
       const backgroundStarSize = Number(await canvas.getAttribute("data-background-star-size"));
-      const travelStarPointSize = Number(await canvas.getAttribute("data-travel-star-point-size"));
-      assert.ok(backgroundStarSize >= 8 && backgroundStarSize <= 20 && travelStarPointSize >= 4 && travelStarPointSize <= 12,
+      assert.ok(backgroundStarSize >= 8 && backgroundStarSize <= 20,
+        "Background stars must remain small, restrained points");
+      assert.equal(await canvas.getAttribute("data-travel-star-renderer"), "line-segments",
+        "Travel stars must render as single continuous line segments, not doubled point endpoints");
         "Background and travel stars must remain small, restrained points");
       assert.ok(Number(await canvas.getAttribute("data-travel-star-max-streak")) >= 300,
         "Travel stars must form longer, more visible streaks under thrust");
@@ -255,6 +257,12 @@ try {
       const speedAfterCoast = Number((await page.locator("#flight-speed").textContent()).match(/VELOCITY\s+([0-9.]+)/)?.[1] ?? 0);
       assert.ok(Math.abs(speedAfterCoast - speedBeforeCoast) <= 0.1,
         `Velocity should remain constant with W/S released: ${speedBeforeCoast} -> ${speedAfterCoast}`);
+      await page.keyboard.down("s");
+      await page.waitForTimeout(2200);
+      await page.keyboard.up("s");
+      const reverseSpeedText = await page.locator("#flight-speed").textContent();
+      const reverseSpeed = Number(reverseSpeedText.match(/VELOCITY\\s+([-+]?[0-9.]+)/)?.[1] ?? 0);
+      assert.ok(reverseSpeed < 0, `Reverse travel must display negative velocity: ${reverseSpeedText}`);
     }
     assert.deepEqual(externalRequests, [], `${path}: page made cross-origin requests`);
     assert.deepEqual(errors, [], `${path}: browser errors or CSP violations were reported`);
