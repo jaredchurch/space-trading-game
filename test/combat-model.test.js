@@ -9,7 +9,7 @@ import { createNpc, stepNpc } from "../src/simulation/npc-model.js";
 import { findForwardTarget, assistedDirection, findRayHit } from "../src/simulation/combat-targeting.js";
 import { createInitialState, addStationCheckpoint, restoreLastStationCheckpoint, loadGame } from "../game-core.js";
 import { createLocalWorld, stepLocalWorld, NPC_VISUAL_RANGE, NPC_SCANNER_RANGE, NPC_DESPAWN_RANGE } from "../src/simulation/local-world.js";
-import { resolvePlayerShot } from "../src/gameplay/combat-service.js";
+import { resolvePlayerShot, applyNpcAttack } from "../src/gameplay/combat-service.js";
 
 test("combat tuning clamps values and keeps role toggles explicit", () => {
   const tuning = createCombatTuning({
@@ -84,6 +84,23 @@ test("NPCs accept only the three approved roles and safe IDs", () => {
   assert.throws(() => createNpc({ id: "x", role: "bounty-hunter" }), /role/);
   assert.throws(() => createNpc({ id: "bad id", role: "cargo" }), /ID/);
   assert.equal(createNpc({ id: "cargo-1", role: "cargo", mining: true }).mining, true);
+});
+
+test("cargo ships flee when any NPC attacks them", () => {
+  const cargo = createNpc({ id: "cargo-victim", role: "cargo", position: { x: 0, y: 0, z: 0 }, velocity: { x: 0, y: 0, z: -20 } });
+  const attacker = createNpc({ id: "attacking-police", role: "police", position: { x: 0, y: 0, z: -300 }, velocity: { x: 0, y: 0, z: 20 } });
+  const outcome = applyNpcAttack(cargo, 8, 1, attacker);
+  assert.equal(outcome.applied, 8);
+  assert.equal(cargo.lastAttackerId, attacker.id);
+  assert.equal(cargo.threatTimer, 15);
+  stepNpc(cargo, 0.1, {
+    playerPosition: { x: 2000, y: 0, z: 0 },
+    nearby: [attacker]
+  });
+  assert.equal(cargo.state, "FLEE");
+  assert.equal(cargo.objective, "EVADE_ATTACKER");
+  assert.equal(cargo.targetId, attacker.id);
+  assert.ok(cargo.velocity.z > -20, "cargo should turn away from the attacker rather than continue its trade route");
 });
 
 test("NPC traffic speeds leave more time to acquire and engage targets", () => {
