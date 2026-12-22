@@ -163,6 +163,11 @@ export function stepNpc(npc, dt, options = {}) {
       npc.objective = "ESCAPE";
       npc.targetId = nearestThreateningPirate.actor.id;
       targetPosition = moveAway(npc.position, nearestThreateningPirate.actor.position);
+    } else if (npc.playerThreatTimer > 0 && playerDistance < 1800) {
+      npc.state = "FLEE";
+      npc.objective = "ESCAPE_PLAYER";
+      npc.targetId = "player";
+      targetPosition = moveAway(npc.position, playerPosition);
     } else if (finiteVector(npc.routeEnd) && separation(npc.position, npc.routeEnd) <= npc.dockRadius) {
       npc.state = "DOCKED";
       npc.objective = "COMPLETE";
