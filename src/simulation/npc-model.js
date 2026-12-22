@@ -112,8 +112,8 @@ export function createNpc(options = {}) {
       shotsPerSecond: role === "police" ? 0.8 : 1,
       heatPerShot: 15, coolingPerSecond: 12, maxHeat: 100, rearmHeat: 55, range: 900
     }),
-    maxSpeed: Number.isFinite(maxSpeed) ? Math.max(25, Math.min(160, maxSpeed)) : (role === "pirate" ? 85 : role === "police" ? 78 : mining ? 55 : 62),
-    turnRate: Number.isFinite(turnRate) ? Math.max(0.1, Math.min(3, turnRate)) : (role === "pirate" ? 1.1 : role === "police" ? 0.95 : 0.8),
+    maxSpeed: Number.isFinite(maxSpeed) ? Math.max(25, Math.min(160, maxSpeed)) : (role === "pirate" ? 52 : role === "police" ? 45 : mining ? 28 : 34),
+    turnRate: Number.isFinite(turnRate) ? Math.max(0.1, Math.min(3, turnRate)) : (role === "pirate" ? 0.85 : role === "police" ? 0.7 : mining ? 0.42 : 0.5),
     state: "CRUISE", targetId: null, fleeTimer: 0, playerAvoidance: { active: false, direction: null },
     detection: "unknown", playerDetection: "unknown", asteroidScannerRange: mining ? 5200 : 0, asteroidContacts: [], criminality: 0
   };
