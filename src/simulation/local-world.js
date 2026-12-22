@@ -108,9 +108,9 @@ export function stepLocalWorld(world, player, dt, tuningInput = {}, now = null, 
       if (tuning.spawn[role]) {
         const offset = randomForwardOffset(random, env.playerForward);
         const mining = role === "cargo" && random() < (nearAsteroidField ? 0.7 : 0.12);
-        const baseSpeed = role === "pirate" ? 85 : role === "police" ? 78 : mining ? 55 : 62;
-        const maxSpeed = baseSpeed * (0.75 + random() * 0.5);
-        let velocity = randomVector(random, role === "pirate" ? 65 : 45);
+        const baseSpeed = role === "pirate" ? 52 : role === "police" ? 45 : mining ? 28 : 34;
+        const maxSpeed = baseSpeed * (0.85 + random() * 0.3);
+        let velocity = randomVector(random, role === "pirate" ? 22 : 16);
         if ((role === "cargo" || role === "police") && stationPosition && tradeRouteEnd && (nearStation || nearTradeRoute)) {
           const route = {
             x: tradeRouteEnd.x - stationPosition.x,
