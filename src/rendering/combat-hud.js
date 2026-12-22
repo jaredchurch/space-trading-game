@@ -35,6 +35,14 @@ export function createCombatHud(host) {
   const solarAlertMessage = element("span", "", "");
   solarAlert.append(solarAlertTitle, solarAlertMessage);
   host.append(solarAlert);
+  const planetAlert = element("div", "planet-proximity-alert");
+  planetAlert.hidden = true;
+  planetAlert.setAttribute("role", "alert");
+  planetAlert.setAttribute("aria-live", "assertive");
+  const planetAlertTitle = element("strong", "", "");
+  const planetAlertMessage = element("span", "", "");
+  planetAlert.append(planetAlertTitle, planetAlertMessage);
+  host.append(planetAlert);
   const shield = meter(panel, "SHIELDS");
   const hull = meter(panel, "HULL");
   const heat = meter(panel, "WEAPON HEAT");
@@ -68,7 +76,7 @@ export function createCombatHud(host) {
       shotResult.dataset.result = hit ? "hit" : "miss";
       shotResult.textContent = hit ? "LASER HIT" : "LASER MISS";
     },
-    update(defence, weapon, criminality, actors, acquiredTarget, firing = false, shipTemperature = 0) {
+    update(defence, weapon, criminality, actors, acquiredTarget, firing = false, shipTemperature = 0, planetProximity = null) {
       panel.dataset.firing = String(firing);
       hint.textContent = firing ? "WEAPONS FIRING · RELEASE TO STOP" : "F OR FIRE BUTTON · HOLD TO SHOOT";
       const setMeter = (meterState, value, maximum) => {
@@ -102,6 +110,22 @@ export function createCombatHud(host) {
         solarAlertTitle.textContent = "";
         solarAlertMessage.textContent = "";
       }
+      const planetWarning = Boolean(planetProximity?.warning);
+      planetAlert.hidden = !planetWarning;
+      if (planetWarning) {
+        const impactCourse = Boolean(planetProximity.collisionCourse);
+        const impactEta = Number.isFinite(planetProximity.impactEta) ? planetProximity.impactEta : null;
+        planetAlert.dataset.level = impactCourse ? "critical" : "warning";
+        planetAlertTitle.textContent = impactCourse ? "PLANET IMPACT WARNING" : "PLANET PROXIMITY ALERT";
+        planetAlertMessage.textContent = impactCourse
+          ? `IMPACT IN ${impactEta === null ? "IMMINENT" : `${impactEta.toFixed(1)} s`} · ALTER COURSE IMMEDIATELY`
+          : `${Math.max(0, Math.round(planetProximity.clearance)).toLocaleString()} u SURFACE CLEARANCE · MONITOR YOUR TRAJECTORY`;
+      } else {
+        planetAlertTitle.textContent = "";
+        planetAlertMessage.textContent = "";
+        delete planetAlert.dataset.level;
+      }
+      panel.dataset.planetWarning = String(planetWarning);
       const band = criminalityBand(criminality.value);
       status.dataset.band = band;
       status.textContent = band.replaceAll("-", " ").toUpperCase();
@@ -113,6 +137,6 @@ export function createCombatHud(host) {
         ? `CONTACTS · ${visible.slice(0, 5).map(actor => actor.playerDetection === "detected" ? "UNKNOWN CONTACT" : `${actor.mining ? "MINING CARGO" : actor.role.toUpperCase()} ${actor.playerDetection.toUpperCase()}`).join(" · ")}`
         : "SCANNER: NO CONTACTS";
     },
-    dispose() { panel.remove(); solarAlert.remove(); tracerLayer.replaceChildren(); tracerLayer.remove(); }
+    dispose() { panel.remove(); solarAlert.remove(); planetAlert.remove(); tracerLayer.replaceChildren(); tracerLayer.remove(); }
   };
 }
