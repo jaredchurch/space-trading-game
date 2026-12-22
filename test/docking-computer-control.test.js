@@ -90,6 +90,30 @@ test("docking computer corrects lateral and vertical port offsets", () => {
   assert.ok(input.lift < 0, "computer should counter positive vertical offset");
 });
 
+test("docking computer aims directly at the centre of an offset port, not merely parallel to its plane", () => {
+  const station = createStation();
+  const { ship, portOrientation } = createShipAtPort(station, 400);
+  const portRight = new THREE.Vector3(1, 0, 0).applyQuaternion(portOrientation);
+  ship.position.addScaledVector(portRight, 40);
+
+  const guidance = getDockingGuidance(ship, station);
+  const shipForwardAtTarget = new THREE.Vector3(0, 0, -1).applyQuaternion(guidance.approachOrientation);
+  const lineToPortCentre = guidance.portPosition.clone().sub(ship.position).normalize();
+
+  assert.ok(guidance.angularError < 0.01, "the ship is parallel to the port plane in this scenario");
+  assert.ok(guidance.approachAngularError > 1, "the centre-line target must include the lateral offset");
+  assert.ok(
+    shipForwardAtTarget.dot(lineToPortCentre) > 0.999999,
+    "the target ship nose must point at the actual centre of the rectangular aperture"
+  );
+
+  const computer = createDockingComputerState({ equipped: true, failureProbability: 0 });
+  const docking = { status: "approach" };
+  assert.equal(engageDockingComputer(computer, ship, station, docking, () => 0).ok, true);
+  const input = updateDockingComputer(computer, ship, station, docking);
+  assert.ok(input.yaw > 0.01, "the controller must yaw toward the port centre instead of remaining parallel to the port plane");
+});
+
 test("docking computer aligns from large attitude errors on all three axes", () => {
   const axes = [
     new THREE.Vector3(1, 0, 0),
