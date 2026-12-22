@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { createNpc, stepNpc } from "../src/simulation/npc-model.js";
-import { createLocalWorld, stepLocalWorld } from "../src/simulation/local-world.js";
+import { createLocalWorld, stepLocalWorld, NPC_VISUAL_RANGE, NPC_SCANNER_RANGE } from "../src/simulation/local-world.js";
 
 const point = (x, y, z) => ({ x, y, z });
 
@@ -21,7 +21,10 @@ test("cargo ships receive a real station-to-station route when spawned near a st
   assert.equal(cargo.destinationStationId, "station-b");
   assert.deepEqual(cargo.routeEnd, point(1000, 70, 220));
   assert.ok(cargo.routeProgress > 0 && cargo.routeProgress < 1);
-  assert.ok(cargo.position.x > 0 && cargo.position.x < 500);
+  const contactRange = Math.hypot(cargo.position.x, cargo.position.y, cargo.position.z);
+  assert.ok(contactRange > NPC_VISUAL_RANGE);
+  assert.ok(contactRange < NPC_SCANNER_RANGE);
+  assert.equal(cargo.visualContact, false);
 });
 
 test("cargo ships ignore a lawful player and continue towards their destination", () => {
@@ -122,7 +125,10 @@ test("traffic can enter the active scene along a route when the player is away f
   assert.equal(world.npcs.length, 1);
   const cargo = world.npcs[0];
   assert.ok(["route-a", "route-b"].includes(cargo.originStationId));
-  assert.ok(Math.hypot(cargo.position.x - playerPosition.x, cargo.position.y, cargo.position.z) < 1300);
+  const contactRange = Math.hypot(cargo.position.x - playerPosition.x, cargo.position.y - playerPosition.y, cargo.position.z - playerPosition.z);
+  assert.ok(contactRange > NPC_VISUAL_RANGE);
+  assert.ok(contactRange < NPC_SCANNER_RANGE);
+  assert.equal(cargo.visualContact, false);
 });
 
 test("cargo ships evade the player briefly after being attacked", () => {
