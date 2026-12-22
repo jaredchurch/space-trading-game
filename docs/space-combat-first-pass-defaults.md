@@ -37,7 +37,7 @@ Shield and hull condition persist across station visits. If shields are below ma
 | Maximum active asteroids | 28 |
 | Population spawn interval | 2.0 seconds |
 
-The local world retains a small boundary margin for actors leaving scanner range, but active actor counts remain hard-capped. Production encounter randomness is non-deterministic. Test mode uses repeatable seeds to make tuning reproducible; seeded randomness is not a security control.
+NPCs are introduced along their registered trade route inside scanner range but outside visual range, so contacts appear on the scanner before ships become visible. Scanner visibility and NPC lifetime are independent. Active actor counts remain hard-capped. Production encounter randomness is non-deterministic. Test mode uses repeatable seeds to make tuning reproducible; seeded randomness is not a security control.
 
 Traffic is system-governed rather than uniformly random. Greenhaven uses a 94% cargo / 5% police / 1% pirate baseline; Ironfall uses 90% cargo / 7% police / 3% pirate. Station and trade-route proximity modestly increases police presence. Pirates remain uncommon in governed systems and are weighted towards trade routes and asteroid fields, not routine station traffic. Future poorly governed systems can define a more criminal population profile without changing NPC behaviour code. Mining ships are cargo-role variants (base speed 55 u/s) and are more common near asteroid fields. Role speeds vary by ±25% per ship.
 
