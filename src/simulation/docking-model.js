@@ -72,6 +72,31 @@ function getPortFrame(station) {
   return { position, orientation, outward, portVelocity, angularVelocity };
 }
 
+/**
+ * Aim the ship's nose along the line of sight to the centre of the aperture.
+ * The port frame supplies roll reference, but unlike a plane-normal target,
+ * this orientation changes with lateral/vertical displacement so the ship
+ * actually flies toward the rectangular opening.
+ */
+function getPortCentreApproachOrientation(shipPosition, frame) {
+  const forward = frame.position.clone().sub(shipPosition);
+  if (forward.lengthSq() < 1e-10) return frame.orientation.clone();
+  forward.normalize();
+
+  const referenceUp = new THREE.Vector3(0, 1, 0).applyQuaternion(frame.orientation);
+  const projectedUp = referenceUp.addScaledVector(forward, -referenceUp.dot(forward));
+  if (projectedUp.lengthSq() < 1e-10) {
+    projectedUp.set(1, 0, 0).applyQuaternion(frame.orientation);
+    projectedUp.addScaledVector(forward, -projectedUp.dot(forward));
+  }
+  projectedUp.normalize();
+
+  const right = forward.clone().cross(projectedUp).normalize();
+  const up = right.clone().cross(forward).normalize();
+  const basis = new THREE.Matrix4().makeBasis(right, up, forward.clone().negate());
+  return new THREE.Quaternion().setFromRotationMatrix(basis).normalize();
+}
+
 export function getDockingGuidance(shipState, station) {
   const frame = getPortFrame(station);
   const relativePosition = shipState.position.clone().sub(frame.position);
@@ -79,8 +104,13 @@ export function getDockingGuidance(shipState, station) {
   const relativeVelocity = shipState.velocity.clone().sub(frame.portVelocity);
   const localVelocity = relativeVelocity.clone().applyQuaternion(frame.orientation.clone().invert());
   const delta = frame.orientation.clone().invert().multiply(shipState.orientation).normalize();
+  const approachOrientation = getPortCentreApproachOrientation(shipState.position, frame);
+  const approachDelta = approachOrientation.clone().invert().multiply(shipState.orientation).normalize();
   const angles = new THREE.Euler().setFromQuaternion(delta, "YXZ");
   const degrees = value => THREE.MathUtils.radToDeg(value);
+  const angularErrorDegrees = rotation => degrees(2 * Math.acos(
+    THREE.MathUtils.clamp(Math.abs(rotation.w), 0, 1)
+  ));
   const inwardSpeed = -relativeVelocity.dot(frame.outward);
   return {
     distance: Math.max(0, Math.round(localPosition.z)),
@@ -90,7 +120,12 @@ export function getDockingGuidance(shipState, station) {
     roll: degrees(angles.z),
     pitch: degrees(angles.x),
     yaw: degrees(angles.y),
-    angularError: degrees(2 * Math.acos(THREE.MathUtils.clamp(Math.abs(delta.w), 0, 1))),
+    // Plane-normal alignment is retained for the final aperture acceptance test.
+    angularError: angularErrorDegrees(delta),
+    // The flight computer uses this dynamic centre-line target while approaching.
+    approachOrientation,
+    approachAngularError: angularErrorDegrees(approachDelta),
+    approachDirection: frame.position.clone().sub(shipState.position).normalize(),
     approachSpeed: inwardSpeed,
     lateralSpeed: Math.hypot(localVelocity.x, localVelocity.y),
     lateralVelocity: localVelocity.x,
