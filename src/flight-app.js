@@ -495,7 +495,7 @@ export function startFlight({ systemId = "Greenhaven", plannedDestinationId = nu
     });
     combatView.sync(world);
     combatView.stepEffects(dt);
-    navigationHud.setTargeting(acquiredTarget, Boolean(acquiredTarget && combatTuning.weapon.autoAimStrength > 0));
+    navigationHud.setTargeting(acquiredTarget, Boolean(acquiredTarget));
     combatHud.update(playerDefence, weapon, criminality, visibleActors, acquiredTarget, Boolean(controls.fire), solarHeat.temperature, planetProximity);
     if (playerDefence.destroyed && !destructionNotified) {
       destructionNotified = true;
