@@ -78,16 +78,26 @@ test("docking computer aborts when the ship crosses behind the port plane", () =
   assert.ok(ship.position.equals(positionBeforeAbort), "abort must not teleport the ship");
 });
 
-test("docking computer corrects lateral and vertical port offsets", () => {
+test("docking computer aims for a centred staging point before correcting port-axis alignment", () => {
   const station = createStation();
   const { ship } = createShipAtPort(station);
+  ship.position.x += 30;
   ship.position.y += 30;
+  const guidance = getDockingGuidance(ship, station);
+  const targetForward = new THREE.Vector3(0, 0, -1).applyQuaternion(guidance.approachOrientation);
+  const toStagingPoint = guidance.stagingPoint.clone().sub(ship.position).normalize();
+
+  assert.equal(guidance.stagingActive, true);
+  assert.ok(guidance.stagingPoint.distanceTo(guidance.portPosition.clone().addScaledVector(guidance.outward, DOCKING_PORT.stagingDistance)) < 1e-8);
+  assert.ok(targetForward.dot(toStagingPoint) > 0.999999, "nose should point directly at the centred staging point");
+
   const docking = { status: "approach" };
   const computer = createDockingComputerState({ equipped: true, failureProbability: 0 });
   engageDockingComputer(computer, ship, station, docking, () => 0);
   const input = updateDockingComputer(computer, ship, station, docking);
-  assert.ok(input.strafe < 0, "computer should counter positive lateral offset");
-  assert.ok(input.lift < 0, "computer should counter positive vertical offset");
+  assert.equal(input.strafe, 0, "the first leg should fly directly to the staging point, not sidestep independently");
+  assert.equal(input.lift, 0, "the first leg should fly directly to the staging point, not sidestep independently");
+  assert.ok(input.thrust > 0, "computer should close on the staging point");
 });
 
 test("docking computer aims directly at the centre of an offset port, not merely parallel to its plane", () => {
@@ -98,20 +108,20 @@ test("docking computer aims directly at the centre of an offset port, not merely
 
   const guidance = getDockingGuidance(ship, station);
   const shipForwardAtTarget = new THREE.Vector3(0, 0, -1).applyQuaternion(guidance.approachOrientation);
-  const lineToPortCentre = guidance.portPosition.clone().sub(ship.position).normalize();
+  const lineToStagingPoint = guidance.stagingPoint.clone().sub(ship.position).normalize();
 
   assert.ok(guidance.angularError < 0.01, "the ship is parallel to the port plane in this scenario");
   assert.ok(guidance.approachAngularError > 1, "the centre-line target must include the lateral offset");
   assert.ok(
-    shipForwardAtTarget.dot(lineToPortCentre) > 0.999999,
-    "the target ship nose must point at the actual centre of the rectangular aperture"
+    shipForwardAtTarget.dot(lineToStagingPoint) > 0.999999,
+    "the target ship nose must point at the centred staging point before the final dock approach"
   );
 
   const computer = createDockingComputerState({ equipped: true, failureProbability: 0 });
   const docking = { status: "approach" };
   assert.equal(engageDockingComputer(computer, ship, station, docking, () => 0).ok, true);
   const input = updateDockingComputer(computer, ship, station, docking);
-  assert.ok(input.yaw > 0.01, "the controller must yaw toward the port centre instead of remaining parallel to the port plane");
+  assert.ok(input.yaw > 0.01, "the controller must yaw toward the centred staging point instead of remaining parallel to the port plane");
 });
 
 test("docking computer aligns from large attitude errors on all three axes", () => {
