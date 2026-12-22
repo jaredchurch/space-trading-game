@@ -15,6 +15,16 @@
 .flight-computer-button{position:static;z-index:auto;pointer-events:auto;background:#30434f;color:#e8edf0;border:0;border-radius:4px;padding:9px 12px;font:10px 'DM Mono',monospace;cursor:pointer}
 .flight-computer-button:disabled{opacity:.55;cursor:not-allowed}
 .flight-computer-button[data-phase="FAULT"]{border-color:#e58b73;color:#ffb49f}
+.docking-computer-warning{
+  position:absolute;z-index:32;top:44%;left:50%;transform:translate(-50%,-50%);
+  width:min(620px,calc(100% - 32px));padding:14px 18px;
+  border:2px solid #ff8068;border-radius:5px;background:rgba(48,12,7,.96);
+  color:#fff2ed;font:700 11px 'DM Mono',monospace;line-height:1.6;text-align:center;
+  box-shadow:0 0 24px rgba(255,90,65,.42);pointer-events:auto;cursor:pointer;
+}
+.docking-computer-warning[hidden]{display:none!important}
+.flight-computer-button[data-phase="ABORTED"]{border-color:#ff8068;color:#ffb49f}
+
 
 .dock-alignment-visual{grid-column:1/-1;display:flex;align-items:center;gap:10px;margin-top:5px;padding-top:6px;border-top:1px solid rgba(117,240,192,.2)}
 .dock-alignment-scope{position:relative;flex:0 0 66px;width:66px;height:66px;border:1px solid rgba(117,240,192,.55);border-radius:4px;background:rgba(10,35,43,.72);overflow:hidden}
