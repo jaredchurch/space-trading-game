@@ -143,6 +143,8 @@ export function stepNpc(npc, dt, options = {}) {
   const nearestPirate = nearest(actors, actor => actor.role === "pirate");
   const nearestActivePirate = nearest(actors, actor => actor.role === "pirate" &&
     ["ATTACK", "LOOT", "PURSUE"].includes(actor.state));
+  const nearestRespondingPolice = nearest(actors, actor => actor.role === "police" &&
+    ["ATTACK", "PURSUE"].includes(actor.state) && actor.targetId === npc.id);
   const nearestThreateningPirate = nearest(actors, actor => actor.role === "pirate" &&
     ["ATTACK", "LOOT", "PURSUE"].includes(actor.state) && actor.targetId === npc.id);
   let targetPosition = null;
@@ -216,6 +218,12 @@ export function stepNpc(npc, dt, options = {}) {
         npc.state = "ESCAPED";
         events.push({ type: "escaped", actorId: npc.id });
       }
+    } else if (nearestRespondingPolice && nearestRespondingPolice.distance <= 1200) {
+      npc.state = "ESCAPE";
+      npc.objective = "ESCAPE_POLICE";
+      npc.escapeTimer = Math.max(npc.escapeTimer, 20);
+      npc.targetId = null;
+      targetPosition = moveAway(npc.position, nearestRespondingPolice.actor.position);
     } else if (nearestDisabledCargo && nearestDisabledCargo.distance <= 180) {
       const victim = nearestDisabledCargo.actor;
       npc.state = "LOOT";
