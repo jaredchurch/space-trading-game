@@ -4,6 +4,7 @@ const ROLE_COLOURS = Object.freeze({ cargo: 0x79c9a5, police: 0x7db7ff, pirate: 
 
 export function createCombatWorldView(scene) {
   const meshes = new Map();
+  const stationMeshes = new Map();
   const effects = [];
   const maxEffects = 64;
   const retainEffect = effect => {
@@ -78,6 +79,32 @@ export function createCombatWorldView(scene) {
     });
   }
 
+  function makeStationMesh(station) {
+    const group = new THREE.Group();
+    const bodyMaterial = new THREE.MeshStandardMaterial({ color: 0x8796a8, metalness: 0.72, roughness: 0.42 });
+    const accentMaterial = new THREE.MeshStandardMaterial({ color: 0x6bbbd0, emissive: 0x1b5968, emissiveIntensity: 0.6, metalness: 0.55 });
+    const body = new THREE.Mesh(new THREE.BoxGeometry(150, 54, 100), bodyMaterial);
+    const spine = new THREE.Mesh(new THREE.BoxGeometry(34, 34, 230), bodyMaterial);
+    const dock = new THREE.Mesh(new THREE.BoxGeometry(58, 42, 48), accentMaterial);
+    dock.position.z = -135;
+    const ring = new THREE.Mesh(new THREE.TorusGeometry(52, 5, 6, 18), accentMaterial);
+    ring.rotation.x = Math.PI / 2;
+    ring.position.z = -165;
+    group.add(body, spine, dock, ring);
+    group.position.set(station.position.x, station.position.y, station.position.z);
+    group.userData.stationId = station.id;
+    return group;
+  }
+
+  function disposeGroup(group) {
+    group.traverse(object => {
+      if (!object.isMesh) return;
+      object.geometry?.dispose();
+      if (Array.isArray(object.material)) object.material.forEach(material => material.dispose());
+      else object.material?.dispose();
+    });
+  }
+
   function addBeam(start, end, colour = 0x8ce8ff) {
     const geometry = new THREE.BufferGeometry().setFromPoints([
       new THREE.Vector3(start.x, start.y, start.z),
@@ -100,6 +127,14 @@ export function createCombatWorldView(scene) {
 
   return {
     sync(world) {
+      const stationList = (world.stations ?? []).filter(station => station && station.primary !== true && station.id && station.position);
+      const activeStations = new Set(stationList.map(station => station.id));
+      for (const station of stationList) {
+        let mesh = stationMeshes.get(station.id);
+        if (!mesh) { mesh = makeStationMesh(station); stationMeshes.set(station.id, mesh); scene.add(mesh); }
+        mesh.position.set(station.position.x, station.position.y, station.position.z);
+      }
+      for (const [id, mesh] of stationMeshes) if (!activeStations.has(id)) { scene.remove(mesh); disposeGroup(mesh); stationMeshes.delete(id); }
       const actors = [...world.npcs, ...world.asteroids];
       const active = new Set(actors.map(actor => actor.id));
       for (const actor of actors) {
@@ -154,6 +189,8 @@ export function createCombatWorldView(scene) {
         mesh.material.dispose();
       }
       meshes.clear();
+      for (const mesh of stationMeshes.values()) { scene.remove(mesh); disposeGroup(mesh); }
+      stationMeshes.clear();
       for (const effect of effects) {
         scene.remove(effect.object);
         effect.geometry.dispose();
