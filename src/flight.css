@@ -300,3 +300,16 @@
 @media(max-width:720px){
   .planet-proximity-alert{top:calc(14% + 82px);padding:11px 14px}
 }
+
+
+/* Reticle feedback distinguishes a detected target from a valid auto-aim lock. */
+.flight-hud-reticle{z-index:16;min-width:22px;min-height:22px;text-align:center;transition:color .08s ease,text-shadow .08s ease}
+.flight-hud-reticle::before{content:"";position:absolute;left:50%;top:50%;width:30px;height:30px;border:1px solid transparent;border-radius:50%;transform:translate(-50%,-50%);transition:border-color .08s ease,box-shadow .08s ease}
+.flight-hud-reticle::after{content:attr(data-label);position:absolute;left:50%;top:calc(100% + 16px);transform:translateX(-50%);padding:3px 6px;border:1px solid transparent;border-radius:3px;background:rgba(4,15,25,.78);font:8px monospace;letter-spacing:.08em;white-space:nowrap;color:inherit}
+.flight-hud-reticle[data-targeting="acquired"]{color:#ffc978;text-shadow:0 0 9px rgba(255,201,120,.9)}
+.flight-hud-reticle[data-targeting="acquired"]::before{border-color:rgba(255,201,120,.85);box-shadow:0 0 8px rgba(255,201,120,.45)}
+.flight-hud-reticle[data-targeting="acquired"]::after{border-color:rgba(255,201,120,.55);color:#ffe0a8}
+.flight-hud-reticle[data-targeting="locked"]{color:#82e0b5;text-shadow:0 0 11px rgba(130,224,181,.95)}
+.flight-hud-reticle[data-targeting="locked"]::before{width:36px;height:36px;border:2px solid #82e0b5;box-shadow:0 0 12px rgba(130,224,181,.75),inset 0 0 8px rgba(130,224,181,.2)}
+.flight-hud-reticle[data-targeting="locked"]::after{border-color:rgba(130,224,181,.75);color:#baffd9}
+@media(prefers-reduced-motion:reduce){.flight-hud-reticle,.flight-hud-reticle::before{transition:none}}
