@@ -6,7 +6,8 @@ import { selectNpcRole } from "./traffic-profile.js";
 
 export const NPC_VISUAL_RANGE = 1800;
 export const NPC_SCANNER_RANGE = COMBAT_DEFAULTS.scanner.playerRange;
-export const NPC_DESPAWN_RANGE = NPC_SCANNER_RANGE + 300;
+// Keep NPCs alive beyond scanner retention range so contacts do not vanish at the edge.
+export const NPC_DESPAWN_RANGE = NPC_SCANNER_RANGE + 700;
 
 const finiteVector = value => value && Number.isFinite(value.x) && Number.isFinite(value.y) && Number.isFinite(value.z);
 const distance = (a, b) => finiteVector(a) && finiteVector(b) ? Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z) : Infinity;
