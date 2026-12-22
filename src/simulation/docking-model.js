@@ -23,7 +23,9 @@ export const DOCKING_PORT = Object.freeze({
   stationAngularSpeed: 0.005,
   safeRecoveryDistance: 140,
   approachCorridorHalfWidth: 120,
-  approachCorridorHalfHeight: 120
+  approachCorridorHalfHeight: 120,
+  stagingDistance: 120,
+  stagingCaptureRadius: 10
 });
 
 const PORT_LOCAL_ORIENTATION = new THREE.Quaternion()
@@ -104,7 +106,15 @@ export function getDockingGuidance(shipState, station) {
   const relativeVelocity = shipState.velocity.clone().sub(frame.portVelocity);
   const localVelocity = relativeVelocity.clone().applyQuaternion(frame.orientation.clone().invert());
   const delta = frame.orientation.clone().invert().multiply(shipState.orientation).normalize();
-  const approachOrientation = getPortCentreApproachOrientation(shipState.position, frame);
+  const stagingPoint = frame.position.clone().addScaledVector(frame.outward, DOCKING_PORT.stagingDistance);
+  const stagingOffset = stagingPoint.clone().sub(shipState.position);
+  const stagingRange = stagingOffset.length();
+  const stagingComplete = stagingRange <= DOCKING_PORT.stagingCaptureRadius;
+  const stagingActive = localPosition.z > DOCKING_PORT.stagingDistance &&
+    stagingRange > DOCKING_PORT.stagingCaptureRadius;
+  const approachOrientation = stagingActive
+    ? getPortCentreApproachOrientation(shipState.position, { ...frame, position: stagingPoint })
+    : frame.orientation.clone();
   const approachDelta = approachOrientation.clone().invert().multiply(shipState.orientation).normalize();
   const angles = new THREE.Euler().setFromQuaternion(delta, "YXZ");
   const degrees = value => THREE.MathUtils.radToDeg(value);
@@ -126,6 +136,11 @@ export function getDockingGuidance(shipState, station) {
     approachOrientation,
     approachAngularError: angularErrorDegrees(approachDelta),
     approachDirection: frame.position.clone().sub(shipState.position).normalize(),
+    stagingPoint,
+    stagingRange,
+    stagingActive,
+    stagingComplete,
+    stagingClosingSpeed: shipState.velocity.dot(new THREE.Vector3(0, 0, -1).applyQuaternion(shipState.orientation)),
     approachSpeed: inwardSpeed,
     lateralSpeed: Math.hypot(localVelocity.x, localVelocity.y),
     lateralVelocity: localVelocity.x,
