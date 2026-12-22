@@ -235,9 +235,13 @@ function createNavigationOverlay(host, systemId = "Greenhaven", plannedDestinati
         if (!npc?.position || !playerPosition || !inverseOrientation) continue;
         const relative = new THREE.Vector3(npc.position.x - playerPosition.x, npc.position.y - playerPosition.y, npc.position.z - playerPosition.z);
         const range = relative.length();
-        if (range > 4200) continue;
+        const existingMarker = npcMarkers.get(npc.id);
+        // Scanner contacts have acquisition/retention hysteresis. A contact
+        // remains visible until it is well outside the nominal scanner range.
+        const retentionRange = existingMarker ? 4800 : 4200;
+        if (range > retentionRange) continue;
         relative.applyQuaternion(inverseOrientation);
-        let marker = npcMarkers.get(npc.id);
+        let marker = existingMarker;
         if (!marker) { marker = makeElement("i", "radar-contact radar-npc-contact"); marker.dataset.role = npc.role; radar.append(marker); npcMarkers.set(npc.id, marker); }
         activeNpcIds.add(npc.id);
         marker.style.left = `${50 + THREE.MathUtils.clamp(relative.x / 4200, -1, 1) * 44}%`;
