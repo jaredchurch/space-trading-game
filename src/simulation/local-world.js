@@ -152,7 +152,7 @@ export function stepLocalWorld(world, player, dt, tuningInput = {}, now = null, 
     const nearestStationDistance = world.stations.length
       ? Math.min(...world.stations.filter(item => finiteVector(item.position)).map(item => distance(player.position, item.position)))
       : stationPosition ? distance(player.position, stationPosition) : Infinity;
-    const nearStation = nearestStationDistance < 4500;
+    const nearStation = nearestStationDistance < 1200;
     const nearTradeRoute = env.nearTradeRoute === true;
     const nearAsteroidField = env.nearAsteroidField === true;
     const chance = tuning.npcDensity / 100;
