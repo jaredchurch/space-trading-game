@@ -330,3 +330,29 @@ test("player laser aim converges on a valid forward target without broadening co
   assert.ok(Math.abs(result.direction.x) > 0.03);
   assert.ok(result.hit.applied > 0);
 });
+
+
+test("player laser direction converges on the reticle in all four camera directions", () => {
+  const scenarios = [
+    { id: "forward", forward: { x: 0, y: 0, z: -1 }, position: { x: 0, y: 0, z: -200 } },
+    { id: "backward", forward: { x: 0, y: 0, z: 1 }, position: { x: 0, y: 0, z: 200 } },
+    { id: "left", forward: { x: -1, y: 0, z: 0 }, position: { x: -200, y: 0, z: 0 } },
+    { id: "right", forward: { x: 1, y: 0, z: 0 }, position: { x: 200, y: 0, z: 0 } }
+  ];
+  for (const scenario of scenarios) {
+    const player = { position: { x: 0, y: 0, z: 0 } };
+    const target = createNpc({ id: `reticle-${scenario.id}`, role: "pirate", position: scenario.position });
+    const weapon = createWeaponState({ damage: 18, range: 1800 });
+    const criminality = createCriminality();
+    const tuning = createCombatTuning({
+      weapon: { targetRange: 1200, orientationTolerance: 3, autoAimStrength: 0 }
+    });
+    const result = resolvePlayerShot({
+      player, weapon, actors: [target], forward: scenario.forward,
+      criminality, tuning, now: 20
+    });
+    assert.equal(result.target.id, target.id, `${scenario.id} camera should hit its reticle target`);
+    assert.deepEqual(result.direction, scenario.forward);
+    assert.ok(result.hit.applied > 0);
+  }
+});
