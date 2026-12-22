@@ -172,10 +172,17 @@ try {
     assert.equal(await page.locator("#market-list button").first().isDisabled(), true);
     assert.equal(await canvas.getAttribute("aria-label"), "Space flight camera view");
     assert.equal(await page.locator(".flight-fullscreen-button").count(), 1);
+    assert.equal(await page.locator(".radar-view-volume").count(), 1, "The scanner must show the selected camera's viewing volume");
+    assert.ok(await page.locator(".radar-contact-wrap").count() > 0, "The scanner must plot registered space objects");
+    assert.ok(["above", "below", "level"].includes(await page.locator(".radar-contact-wrap").first().getAttribute("data-altitude")),
+      "Every scanner contact must expose its altitude classification");
     const cameraButtons = page.locator(".flight-camera-select");
     assert.equal(await cameraButtons.count(), 4, "All four camera directions must be available in flight");
     await page.getByRole("button", { name: "Backward view" }).click();
     assert.equal(await page.locator('.flight-camera-select[data-view="backward"]').getAttribute("aria-pressed"), "true");
+    await page.waitForFunction(() => document.querySelector(".radar-view-volume")?.dataset.view === "backward");
+    await page.getByRole("button", { name: "Forward view" }).click();
+    await page.waitForFunction(() => document.querySelector(".radar-view-volume")?.dataset.view === "forward");
     await page.keyboard.down("f");
     await page.waitForFunction(() => /LASER (HIT|MISS)/.test(document.querySelector(".combat-shot-result")?.textContent ?? ""), undefined, { timeout: 1200 });
     await page.keyboard.up("f");
