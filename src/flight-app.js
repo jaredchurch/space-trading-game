@@ -492,7 +492,7 @@ export function startFlight({ systemId = "Greenhaven", plannedDestinationId = nu
       if (!activeCollisionIds.has(id)) collisionCooldowns.delete(id);
     }
     for (const body of collisionBodies) {
-      const impact = getSweptSphereCollision(previousPosition, state.position, body, 12);
+      const impact = getSweptSphereCollision(previousPosition, state.position, body, 12, dt);
       if (!impact) continue;
       const lastImpact = collisionCooldowns.get(body.id) ?? -Infinity;
       if (now - lastImpact < 1.5) continue;
