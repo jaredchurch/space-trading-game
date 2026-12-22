@@ -45,17 +45,17 @@ Traffic is system-governed rather than uniformly random. Greenhaven uses a 94% c
 
 | Setting | Cargo | Police | Pirate |
 |---|---:|---:|---:|
-| Base cruise speed | 62 u/s | 78 u/s | 85 u/s |
+| Base cruise speed | 34 u/s | 45 u/s | 52 u/s |
 | Attack damage | — | 6 | 8 |
 | Attack cadence | — | 1.25 s | 1.0 s |
 | Attack range | — | 900 u | 900 u |
 
-- Cargo ships flee from nearby pirates. Individual ships vary around their role speed, so a faster cargo ship can escape while a slower one may be caught.
+- Cargo ships follow station-to-station routes, dock and despawn on arrival. Individual ships vary around their role speed. They ignore lawful players unless collision avoidance is required or they are threatened by pirates.
 - Cargo ships are the normal civilian traffic: they follow routes, do not initiate combat, and evade the player or nearby pirates rather than behaving as hostile targets.\n- Pirates are a small minority in governed systems; they pursue cargo ships and may attack the player when no cargo target is nearby.\n- Police presence and pirate frequency are driven by each system traffic profile; a lawful player is not a police target.
-- Police pursue a locally detected player once criminality reaches 30, otherwise they may engage nearby pirates.
-- Non-police NPCs attempt to flee when hull falls below 30%, or when shields fall below 15% while hull is below 50%.
+- Police patrol local station/trade-route waypoints and pursue a locally identified wanted player once criminality reaches 30. They respond to pirates actively attacking or looting cargo only within 1,400 units.
+- Cargo ships become disabled when hull falls to 20% or less. Pirates can spend a short looting interval transferring an abstract cargo quantity, then escape. Pirates may target the player when no cargo target is nearby.
 - NPC shields recharge using the same delay and rate as the player. NPC lasers use the shared weapon heat, cadence and overheat model.
-- NPC communications and shared sightings are not implemented.
+- NPC communications and shared sightings are not implemented. Scanner contacts are presentation-only; live NPCs remain in the current system simulation until docking, escape or destruction.
 
 ## Criminality, collisions and recovery
 
