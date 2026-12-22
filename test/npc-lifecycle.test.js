@@ -9,7 +9,7 @@ test("cargo ships receive a real station-to-station route when spawned near a st
   const world = createLocalWorld(41);
   const stations = [
     { id: "station-a", name: "Station A", position: point(0, 0, 0), primary: true },
-    { id: "station-b", name: "Station B", position: point(1000, 0, 0), dockPosition: point(1000, 70, 220), primary: false }
+    { id: "station-b", name: "Station B", position: point(7000, 0, 0), dockPosition: point(7000, 70, 220), primary: false }
   ];
   stepLocalWorld(world, { position: point(0, 0, 0), criminality: 0 }, 0.1,
     { npcDensity: 100, asteroidDensity: 0, spawn: { cargo: true, police: false, pirate: false } },
@@ -19,7 +19,7 @@ test("cargo ships receive a real station-to-station route when spawned near a st
   assert.equal(cargo.role, "cargo");
   assert.equal(cargo.originStationId, "station-a");
   assert.equal(cargo.destinationStationId, "station-b");
-  assert.deepEqual(cargo.routeEnd, point(1000, 70, 220));
+  assert.deepEqual(cargo.routeEnd, point(7000, 70, 220));
   assert.ok(cargo.routeProgress > 0 && cargo.routeProgress < 1);
   const contactRange = Math.hypot(cargo.position.x, cargo.position.y, cargo.position.z);
   assert.ok(contactRange > NPC_VISUAL_RANGE);
