@@ -1,11 +1,11 @@
 # Starfarer — Space Combat and World Simulation Technical Design
 
-**Status:** Proposed — awaiting user approval  
+**Status:** Approved for implementation — detailed NPC scope in [NPC Behaviour and Combat Implementation Plan](npc-behaviour-and-combat-implementation-plan.md)  
 **Owner:** Bunsen Honeydew  
 **Date:** 20 December 2026  
 **Base:** `feature/flight-navigation-usability` at PR #7 head `eedb9533638516c4197f4b4295ae59aa698b3c3f`  
 **Scope:** First playable combat increment, local NPC/asteroid simulation, combat test tuning, and full-screen lifecycle corrections.  
-**Implementation is not authorised by this design.**
+Implementation was authorised by the user on 22 December 2026. The linked NPC implementation plan governs the current NPC traffic and combat work.
 
 ## 1. Design summary
 
