@@ -68,7 +68,7 @@ function chooseTradeRoute(random, playerPosition, stations) {
   }
   const pair = [ordered[0], ordered[1]];
   const dock = station => finiteVector(station.dockPosition) ? station.dockPosition : station.position;
-  if (nearestStation && nearestStation.distance <= 5200) {
+  if (nearestStation && nearestStation.distance <= 900) {
     pair[0] = nearestStation.station;
     pair[1] = ordered.find(station => station.id !== pair[0].id) ?? ordered[1];
     const destinationPoint = dock(pair[1]);
@@ -87,7 +87,7 @@ function chooseTradeRoute(random, playerPosition, stations) {
   const reverse = random() < 0.5;
   const origin = reverse ? pair[1] : pair[0];
   const destination = reverse ? pair[0] : pair[1];
-  const t = 0.2 + random() * 0.6;
+  const t = Math.max(0.1, Math.min(0.9, (reverse ? 1 - route.t : route.t) + (random() - 0.5) * 0.2));
   const start = origin.position, end = dock(destination);
   const direction = { x: end.x - start.x, y: end.y - start.y, z: end.z - start.z };
   const size = Math.hypot(direction.x, direction.y, direction.z) || 1;
