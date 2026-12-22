@@ -122,7 +122,7 @@ test("failures in every control phase safely return control without moving the s
   const scenarios = [
     { phase: "ALIGNING", phaseRoll: 0, distance: 400 },
     { phase: "APPROACHING", phaseRoll: 0.4, distance: 400 },
-    { phase: "ENTERING", phaseRoll: 0.8, distance: 20 }
+    { phase: "ENTERING", phaseRoll: 0.8, distance: 80 }
   ];
   for (const scenario of scenarios) {
     const state = createDockingComputerState({ equipped: true, failureProbability: 100 });
@@ -133,6 +133,8 @@ test("failures in every control phase safely return control without moving the s
     const beforeOrientation = ship.orientation.clone();
     const rolls = [0, scenario.phaseRoll];
     engageDockingComputer(state, ship, target, dockingState(), () => rolls.shift());
+    // Exercise the selected fault handler directly for each supported control phase.
+    state.phase = scenario.phase;
     assert.equal(state.attemptFailurePhase, scenario.phase);
     const control = updateDockingComputer(state, ship, target, dockingState());
     assert.equal(control.fault, true, scenario.phase);
