@@ -253,7 +253,7 @@ function createNavigationOverlay(host, systemId = "Greenhaven", plannedDestinati
           radar.append(marker);
           objectMarkers.set(object.id, marker);
         }
-        marker.className = `radar-contact-wrap radar-contact-${kind}`;
+        marker.className = `radar-contact-wrap radar-contact-${kind}${kind === "npc" ? " radar-npc-contact" : ""}`;
         marker.dataset.kind = kind;
         marker.dataset.role = object.role ?? "";
         marker.dataset.altitude = projection.altitude;
@@ -323,7 +323,12 @@ function createNavigationOverlay(host, systemId = "Greenhaven", plannedDestinati
     },
     addControl(control) { controlActions?.append(control); },
     setTargeting(target, autoAimValid = false) {
-      const role = target?.actor?.kind === "asteroid" ? "ASTEROID" : target?.actor?.role?.toUpperCase() ?? "CONTACT";
+      const actor = target?.actor;
+      const role = actor?.kind === "asteroid" ? "ASTEROID"
+        : actor?.kind === "station" ? "STATION"
+        : actor?.kind === "planet" ? "PLANET"
+        : actor?.kind === "star" ? "STAR"
+        : actor?.role?.toUpperCase() ?? "CONTACT";
       reticle.dataset.targeting = autoAimValid ? "locked" : target ? "acquired" : "none";
       reticle.dataset.label = autoAimValid ? `AUTO-AIM · ${role}` : target ? `TARGET · ${role}` : "";
       reticle.title = autoAimValid ? `Target acquired · auto-aim valid · ${Math.round(target.distance)} u` : target ? `Target acquired · ${Math.round(target.distance)} u` : "No target acquired";
