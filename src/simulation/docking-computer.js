@@ -4,6 +4,7 @@ import { FLIGHT_LIMITS, FLIGHT_STEP } from "./flight-model.js";
 
 export const DOCKING_COMPUTER_CONFIG = Object.freeze({
   engagementDistance: 600,
+  minimumEngagementDistance: 60,
   retentionDistance: 750,
   maximumApproachSpeed: 32,
   alignmentToleranceDegrees: 2.5,
@@ -57,8 +58,15 @@ export function engageDockingComputer(state, shipState, station, dockingState, r
   if (dockingState.status === "docked") return { ok: false, error: "Undock before engaging the docking computer." };
   const guidance = getDockingGuidance(shipState, station);
   const range = Math.hypot(guidance.lateral, guidance.vertical, guidance.planeDistance);
-  if (range > DOCKING_COMPUTER_CONFIG.engagementDistance || guidance.planeDistance <= 0) {
+  if (guidance.planeDistance <= 0 || range > DOCKING_COMPUTER_CONFIG.engagementDistance) {
     return { ok: false, error: `Move within ${DOCKING_COMPUTER_CONFIG.engagementDistance} units of the docking port first.` };
+  }
+  if (range <= DOCKING_COMPUTER_CONFIG.minimumEngagementDistance) {
+    return { ok: false, error: "Too close to the docking port for safe computer engagement. Move back before engaging." };
+  }
+  const relativeSpeed = Math.hypot(guidance.approachSpeed, guidance.lateralSpeed);
+  if (relativeSpeed > DOCKING_PORT.maxApproachSpeed) {
+    return { ok: false, error: `Approach speed too high (${relativeSpeed.toFixed(1)} u/s). Reduce speed below ${DOCKING_PORT.maxApproachSpeed} u/s before engaging.` };
   }
   state.failureProbability = validateFailureProbability(state.failureProbability);
   state.engaged = true;
