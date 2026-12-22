@@ -121,6 +121,9 @@ try {
       assert.ok(Math.abs(launchViewport.height - launchViewport.innerHeight) <= 2, "Launching must expand the flight viewport to the full display height");
     }
     assert.equal(await page.locator(".flight-speed-readout").isVisible(), true, "Speed must be visible in the flight HUD");
+    assert.equal(await page.locator(".planet-proximity-alert").count(), 1, "Planet proximity alert must be present in the flight HUD");
+    assert.equal(await page.locator(".planet-proximity-alert").isHidden(), true, "Planet proximity alert must remain hidden at safe range");
+    assert.equal(await canvas.getAttribute("data-system-planet"), "Greenhaven", "The active system's planet must be registered for collision detection");
     assert.equal(await canvas.getAttribute("data-system-sun"), "Greenhaven", "The active system's primary star must be present in the flight scene");
     const visibleStarCount = Number(await canvas.getAttribute("data-visible-star-count"));
     assert.ok(visibleStarCount >= 2000 && visibleStarCount <= 2500, `Starfield density should be restrained, got ${visibleStarCount}`);
