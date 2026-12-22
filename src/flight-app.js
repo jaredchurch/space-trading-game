@@ -2,7 +2,7 @@ import { createFlightState, getSignedForwardSpeed, stepFlight, toggleFlightAssis
 import { createFixedStepLoop } from "./simulation/fixed-step-loop.js";
 import { createFlightInput } from "./input/flight-input.js";
 import { createFlightScene } from "./rendering/flight-scene.js";
-import { getStationNavigation, SYSTEM_ENVIRONMENTS, SYSTEM_PLANETS, constrainToSunSurface } from "./navigation/system-world.js";
+import { getStationNavigation, SYSTEM_ENVIRONMENTS, SYSTEM_PLANETS, SYSTEM_TRADE_STATIONS, constrainToSunSurface } from "./navigation/system-world.js";
 import { createSolarHeatState, updateSolarHeat } from "./simulation/solar-heat.js";
 import { DOCKING_PORT, createDockingState, getDockingGuidance, getDockingLimits, setDockingTolerance, updateDocking, validateFlightState } from "./simulation/docking-model.js";
 import { createDockingComputerState, engageDockingComputer, disengageDockingComputer, setDockingComputerEquipment, setDockingComputerFailureProbability, updateDockingComputer } from "./simulation/docking-computer.js";
@@ -359,7 +359,7 @@ export function startFlight({ systemId = "Greenhaven", plannedDestinationId = nu
   });
   const criminality = createCriminality(criminalityValue);
   const solarHeat = createSolarHeatState();
-  let planet = SYSTEM_PLANETS[systemId] ?? SYSTEM_PLANETS.Greenhaven;
+  let planet = SYSTEM_PLANETS[systemId] ?? SYSTEM_PLANETS.Greenhaven;\n  let tradeStations = SYSTEM_TRADE_STATIONS[systemId] ?? SYSTEM_TRADE_STATIONS.Greenhaven;
   const hitSound = createHitSound();
   const world = createLocalWorld(testMode ? (systemId === "Ironfall" ? 1338 : 1337) : null);
   const combatView = createCombatWorldView(view.scene);
@@ -423,7 +423,7 @@ export function startFlight({ systemId = "Greenhaven", plannedDestinationId = nu
     playerActor.criminality = criminality.value;
     rechargeShields(playerDefence, dt, now);
     const stationPosition = view.station.position;
-    const tradeRouteEnd = new THREE.Vector3(2200, -650, -7600);
+    const tradeRouteEnd = new THREE.Vector3(tradeStations[1].position.x, tradeStations[1].position.y, tradeStations[1].position.z);
     const asteroidFieldCentre = new THREE.Vector3(4400, 0, -5200);
     const npcEvents = stepLocalWorld(world, playerActor, dt, combatTuning, now, {
       stationPosition,
