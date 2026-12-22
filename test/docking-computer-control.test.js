@@ -215,6 +215,19 @@ test("docking computer damps rotation before beginning the approach", () => {
 });
 
 
+test("docking computer matches station angular velocity when already aligned", () => {
+  const station = createStation();
+  const { ship, portOrientation } = createShipAtPort(station, 400);
+  ship.orientation.copy(portOrientation);
+  ship.angularVelocity.set(0, 0, 0);
+  const computer = createDockingComputerState({ equipped: true, failureProbability: 0 });
+  computer.engaged = true;
+  computer.phase = "ALIGNING";
+
+  const input = updateDockingComputer(computer, ship, station, { status: "approach" });
+  assert.ok(input.roll > 0, "controller should command the station's positive roll rate even with zero attitude error");
+});
+
 test("docking computer tracks the rotating station port frame", () => {
   const station = createStation();
   const { ship } = createShipAtPort(station, 400);
