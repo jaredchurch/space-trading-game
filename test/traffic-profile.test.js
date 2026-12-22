@@ -26,8 +26,10 @@ test("pirate weighting increases around trade routes and asteroid fields, not st
   const ordinary = sample(profile);
   const station = sample(profile, { nearStation: true });
   const tradeRoute = sample(profile, { nearTradeRoute: true });
+  const stationApproach = sample(profile, { nearStation: true, nearTradeRoute: true });
   const asteroidField = sample(profile, { nearAsteroidField: true });
   assert.ok(station.pirate < ordinary.pirate);
+  assert.ok(stationApproach.pirate < tradeRoute.pirate, "station approaches should suppress pirate traffic even when they follow a trade lane");
   assert.ok(tradeRoute.pirate > ordinary.pirate);
   assert.ok(asteroidField.pirate > ordinary.pirate);
 });
