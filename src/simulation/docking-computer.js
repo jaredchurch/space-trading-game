@@ -1,6 +1,6 @@
 import * as THREE from "three";
 import { DOCKING_PORT, getDockingGuidance } from "./docking-model.js";
-import { FLIGHT_LIMITS } from "./flight-model.js";
+import { FLIGHT_LIMITS, FLIGHT_STEP } from "./flight-model.js";
 
 export const DOCKING_COMPUTER_CONFIG = Object.freeze({
   engagementDistance: 600,
@@ -35,7 +35,8 @@ export function createDockingComputerState({ equipped = false, failureProbabilit
     failureProbability: validateFailureProbability(failureProbability),
     attemptFailurePhase: null,
     attemptProbability: null,
-    faultMessage: null
+    faultMessage: null,
+    previousApproachOrientation: null
   };
 }
 
@@ -62,6 +63,7 @@ export function engageDockingComputer(state, shipState, station, dockingState, r
   state.failureProbability = validateFailureProbability(state.failureProbability);
   state.engaged = true;
   state.phase = "ENGAGING";
+  state.previousApproachOrientation = guidance.approachOrientation.clone();
   state.faultMessage = null;
   state.attemptProbability = state.failureProbability;
   // Exactly one probability roll per attempt. The independent phase roll only
@@ -78,6 +80,7 @@ export function disengageDockingComputer(state) {
   state.phase = state.faultMessage ? "FAULT" : "STANDBY";
   state.attemptFailurePhase = null;
   state.attemptProbability = null;
+  state.previousApproachOrientation = null;
   return state;
 }
 
@@ -86,10 +89,30 @@ function failAttempt(state, phase) {
   state.phase = "FAULT";
   state.faultMessage = `DOCKING COMPUTER FAULT DURING ${phase} · MANUAL CONTROL RESTORED`;
   state.attemptFailurePhase = null;
+  state.previousApproachOrientation = null;
   return { pitch: 0, yaw: 0, roll: 0, thrust: 0, strafe: 0, lift: 0, boost: false, fault: true };
 }
 
 const clamp = (value, minimum = -1, maximum = 1) => Math.max(minimum, Math.min(maximum, value));
+
+function getTargetAngularVelocity(previousOrientation, currentOrientation, dt = FLIGHT_STEP) {
+  if (!previousOrientation || !Number.isFinite(dt) || dt <= 0) return new THREE.Vector3();
+
+  // The approach target is a moving frame: its orientation changes with both
+  // station rotation and the ship's changing line of sight to the staging point.
+  // Differentiate the complete target quaternion in world space so the
+  // controller follows that actual frame rather than station spin alone.
+  const delta = currentOrientation.clone()
+    .multiply(previousOrientation.clone().invert())
+    .normalize();
+  if (delta.w < 0) delta.set(-delta.x, -delta.y, -delta.z, -delta.w);
+
+  const vector = new THREE.Vector3(delta.x, delta.y, delta.z);
+  const sinHalfAngle = vector.length();
+  if (sinHalfAngle < 1e-10) return new THREE.Vector3();
+  const angle = 2 * Math.atan2(sinHalfAngle, THREE.MathUtils.clamp(delta.w, -1, 1));
+  return vector.multiplyScalar(angle / (sinHalfAngle * dt));
+}
 
 /**
  * Return attitude correction as a local angular-rate command. The quaternion
@@ -149,6 +172,7 @@ export function updateDockingComputer(state, shipState, station, dockingState) {
   if (dockingState.status === "docked") {
     state.engaged = false;
     state.phase = "DOCKED";
+    state.previousApproachOrientation = null;
     return { pitch: 0, yaw: 0, roll: 0, thrust: 0, strafe: 0, lift: 0, boost: false };
   }
   const guidance = getDockingGuidance(shipState, station);
@@ -158,6 +182,7 @@ export function updateDockingComputer(state, shipState, station, dockingState) {
     state.phase = "ABORTED";
     state.attemptFailurePhase = null;
     state.attemptProbability = null;
+    state.previousApproachOrientation = null;
     state.faultMessage = guidance.planeDistance <= 0
       ? "DOCKING COMPUTER ABORTED · PORT PLANE CROSSED · SHIP STOPPED · MANUAL CONTROL"
       : "DOCKING COMPUTER ABORTED · PORT OUT OF RANGE · SHIP STOPPED · MANUAL CONTROL";
@@ -166,7 +191,12 @@ export function updateDockingComputer(state, shipState, station, dockingState) {
   if (state.phase === "ENGAGING") state.phase = "ALIGNING";
   if (state.attemptFailurePhase === state.phase) return failAttempt(state, state.phase);
 
-  const attitude = getAttitudeControls(shipState, guidance.approachOrientation, guidance.stationAngularVelocity);
+  const targetAngularVelocity = getTargetAngularVelocity(
+    state.previousApproachOrientation,
+    guidance.approachOrientation
+  );
+  state.previousApproachOrientation = guidance.approachOrientation.clone();
+  const attitude = getAttitudeControls(shipState, guidance.approachOrientation, targetAngularVelocity);
   const position = !guidance.stagingActive &&
     guidance.approachAngularError <= DOCKING_COMPUTER_CONFIG.alignmentReleaseDegrees
     ? getPositionControls(shipState, guidance)
