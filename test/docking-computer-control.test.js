@@ -45,6 +45,27 @@ test("docking computer rejects engagement outside the three-dimensional port ran
   assert.equal(computer.engaged, false);
 });
 
+test("docking computer rejects engagement when too close to the port", () => {
+  const station = createStation();
+  const { ship } = createShipAtPort(station, 40);
+  const computer = createDockingComputerState({ equipped: true, failureProbability: 0 });
+  const result = engageDockingComputer(computer, ship, station, { status: "approach" }, () => 0);
+  assert.equal(result.ok, false);
+  assert.match(result.error, /Too close/);
+  assert.equal(computer.engaged, false);
+});
+
+test("docking computer rejects engagement above safe approach speed", () => {
+  const station = createStation();
+  const { ship } = createShipAtPort(station, 400);
+  ship.velocity.set(0, 0, -25);
+  const computer = createDockingComputerState({ equipped: true, failureProbability: 0 });
+  const result = engageDockingComputer(computer, ship, station, { status: "approach" }, () => 0);
+  assert.equal(result.ok, false);
+  assert.match(result.error, /Approach speed too high/);
+  assert.equal(computer.engaged, false);
+});
+
 test("docking computer retains engagement beyond its initial range with hysteresis", () => {
   const station = createStation();
   const { ship } = createShipAtPort(station, 400);
