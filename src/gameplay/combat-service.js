@@ -15,13 +15,19 @@ export function resolvePlayerShot({ player, weapon, actors, forward, criminality
   const damage = applyShipDamage(target.actor.defence, weapon.damage, now);
   if (target.actor.kind === "npc" && target.actor.role === "cargo") {
     target.actor.playerThreatTimer = 15;
+    target.actor.threatTimer = 15;
     target.actor.lastAttackerId = "player";
     addCriminality(criminality, 8, now);
   }
   return { target: target.actor, direction, hit: damage, distance: target.distance };
 }
 
-export function applyNpcAttack(target, damage, now = 0) {
+export function applyNpcAttack(target, damage, now = 0, attacker = null) {
   if (!target?.defence) return { applied: 0, destroyed: false };
-  return applyShipDamage(target.defence, damage, now);
+  const outcome = applyShipDamage(target.defence, damage, now);
+  if (outcome.applied > 0 && target.kind === "npc" && target.role === "cargo" && attacker?.id) {
+    target.threatTimer = 15;
+    target.lastAttackerId = attacker.id;
+  }
+  return outcome;
 }
