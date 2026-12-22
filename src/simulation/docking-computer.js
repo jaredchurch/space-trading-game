@@ -4,6 +4,8 @@ import { FLIGHT_LIMITS } from "./flight-model.js";
 
 export const DOCKING_COMPUTER_CONFIG = Object.freeze({
   engagementDistance: 600,
+  retentionDistance: 750,
+  maximumApproachSpeed: 32,
   alignmentToleranceDegrees: 2.5,
   alignmentReleaseDegrees: 5,
   maximumAngularRate: 0.12,
@@ -54,7 +56,7 @@ export function engageDockingComputer(state, shipState, station, dockingState, r
   if (dockingState.status === "docked") return { ok: false, error: "Undock before engaging the docking computer." };
   const guidance = getDockingGuidance(shipState, station);
   const range = Math.hypot(guidance.lateral, guidance.vertical, guidance.planeDistance);
-  if (range > DOCKING_COMPUTER_CONFIG.engagementDistance || guidance.planeDistance <= 0) {
+  if (range > DOCKING_COMPUTER_CONFIG.retentionDistance || guidance.planeDistance <= 0) {
     return { ok: false, error: `Move within ${DOCKING_COMPUTER_CONFIG.engagementDistance} units of the docking port first.` };
   }
   state.failureProbability = validateFailureProbability(state.failureProbability);
@@ -193,10 +195,16 @@ export function updateDockingComputer(state, shipState, station, dockingState) {
       // Fly directly to the centre-line staging point, slowing as it is reached.
       // Once captured, guidance switches to the port axis for a straight final run.
       const remaining = Math.max(0, guidance.stagingRange - 10);
-      const stagingSpeed = Math.min(
-        DOCKING_COMPUTER_CONFIG.approachSpeed,
-        Math.sqrt(2 * DOCKING_COMPUTER_CONFIG.stagingDeceleration * remaining)
+      const speedRange = Math.max(1, DOCKING_COMPUTER_CONFIG.engagementDistance - DOCKING_PORT.stagingDistance);
+      const distanceFactor = clamp(
+        (guidance.stagingRange - DOCKING_PORT.stagingCaptureRadius) / speedRange,
+        0,
+        1
       );
+      const cruiseSpeed = DOCKING_COMPUTER_CONFIG.approachSpeed +
+        (DOCKING_COMPUTER_CONFIG.maximumApproachSpeed - DOCKING_COMPUTER_CONFIG.approachSpeed) * distanceFactor;
+      const brakingSpeed = Math.sqrt(2 * DOCKING_COMPUTER_CONFIG.stagingDeceleration * remaining);
+      const stagingSpeed = Math.min(cruiseSpeed, brakingSpeed);
       input.thrust = clamp((stagingSpeed - guidance.stagingClosingSpeed) / 12);
     } else if (guidance.approachAngularError <= DOCKING_COMPUTER_CONFIG.alignmentReleaseDegrees &&
         guidance.lateralSpeed <= DOCKING_COMPUTER_CONFIG.maximumLateralDrift) {
