@@ -359,7 +359,8 @@ export function startFlight({ systemId = "Greenhaven", plannedDestinationId = nu
   });
   const criminality = createCriminality(criminalityValue);
   const solarHeat = createSolarHeatState();
-  let planet = SYSTEM_PLANETS[systemId] ?? SYSTEM_PLANETS.Greenhaven;\n  let tradeStations = SYSTEM_TRADE_STATIONS[systemId] ?? SYSTEM_TRADE_STATIONS.Greenhaven;
+  let planet = SYSTEM_PLANETS[systemId] ?? SYSTEM_PLANETS.Greenhaven;
+  let tradeStations = SYSTEM_TRADE_STATIONS[systemId] ?? SYSTEM_TRADE_STATIONS.Greenhaven;
   const hitSound = createHitSound();
   const world = createLocalWorld(testMode ? (systemId === "Ironfall" ? 1338 : 1337) : null);
   const combatView = createCombatWorldView(view.scene);
