@@ -166,7 +166,7 @@ export function stepNpc(npc, dt, options = {}) {
       if (npc.state === "ABANDONED") events.push({ type: "abandoned", actorId: npc.id });
     } else if (npc.threatTimer > 0 && recentAttacker) {
       npc.state = "FLEE";
-      npc.objective = "EVade_ATTACKER";
+      npc.objective = "EVADE_ATTACKER";
       npc.targetId = npc.lastAttackerId;
       targetPosition = moveAway(npc.position, recentAttacker.position);
     } else if (nearestThreateningPirate && nearestThreateningPirate.distance < 1500) {
