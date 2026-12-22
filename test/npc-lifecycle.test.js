@@ -107,3 +107,19 @@ test("disabled freighters remain available briefly, then leave through a bounded
   assert.equal(cargo.state, "ABANDONED");
   assert.ok(events.some(event => event.type === "abandoned"));
 });
+
+test("traffic can enter the active scene along a route when the player is away from stations", () => {
+  const world = createLocalWorld(42);
+  const stations = [
+    { id: "route-a", name: "Route A", position: point(0, 0, 0) },
+    { id: "route-b", name: "Route B", position: point(10000, 0, 0) }
+  ];
+  const playerPosition = point(5000, 0, 0);
+  stepLocalWorld(world, { position: playerPosition, criminality: 0 }, 0.1,
+    { npcDensity: 100, asteroidDensity: 0, spawn: { cargo: true, police: false, pirate: false } },
+    0.1, { stations });
+  assert.equal(world.npcs.length, 1);
+  const cargo = world.npcs[0];
+  assert.ok(["route-a", "route-b"].includes(cargo.originStationId));
+  assert.ok(Math.hypot(cargo.position.x - playerPosition.x, cargo.position.y, cargo.position.z) < 1000);
+});
