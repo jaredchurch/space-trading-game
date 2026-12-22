@@ -273,3 +273,30 @@
   to{opacity:1;box-shadow:0 0 42px rgba(255,45,35,.95),0 8px 30px #0009}
 }
 @media(prefers-reduced-motion:reduce){.solar-heat-alert[data-level="critical"]{animation:none}}
+
+
+/* Planet proximity alerts warn before impact and escalate on a predicted collision course. */
+.planet-proximity-alert{
+  position:absolute;z-index:31;top:calc(14% + 92px);left:50%;transform:translateX(-50%);
+  display:flex;flex-direction:column;align-items:center;gap:7px;
+  width:min(620px,calc(100% - 32px));box-sizing:border-box;padding:15px 22px;
+  border:2px solid #f0b34f;border-radius:6px;background:rgba(34,18,5,.95);
+  color:#fff2d5;text-align:center;font-family:'DM Mono',monospace;
+  box-shadow:0 0 24px rgba(255,153,42,.42),0 8px 30px #0009;
+  pointer-events:none;
+}
+.planet-proximity-alert[hidden]{display:none!important}
+.planet-proximity-alert strong{font-size:clamp(13px,2vw,20px);letter-spacing:.12em}
+.planet-proximity-alert span{font-size:clamp(10px,1.25vw,13px);line-height:1.5}
+.planet-proximity-alert[data-level="critical"]{
+  border-color:#ff332b;background:rgba(65,4,8,.97);color:#fff;
+  animation:planet-impact-pulse .55s ease-in-out infinite alternate;
+}
+@keyframes planet-impact-pulse{
+  from{opacity:.82;box-shadow:0 0 18px rgba(255,45,35,.5),0 8px 30px #0009}
+  to{opacity:1;box-shadow:0 0 42px rgba(255,45,35,.95),0 8px 30px #0009}
+}
+@media(prefers-reduced-motion:reduce){.planet-proximity-alert[data-level="critical"]{animation:none}}
+@media(max-width:720px){
+  .planet-proximity-alert{top:calc(14% + 82px);padding:11px 14px}
+}
