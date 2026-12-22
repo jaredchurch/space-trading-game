@@ -139,7 +139,7 @@ export function stepLocalWorld(world, player, dt, tuningInput = {}, now = null, 
   // NPC lifetime is independent of player/scanner distance. The active population is
   // bounded, but ships remain simulated until they dock, escape or are destroyed.
   world.npcs = world.npcs.filter(actor => actor && actor.defence && !actor.defence.destroyed &&
-    finiteVector(actor.position) && !["DOCKED", "ESCAPED"].includes(actor.state));
+    finiteVector(actor.position) && !["DOCKED", "ESCAPED", "ABANDONED"].includes(actor.state));
   const activeRange = COMBAT_DEFAULTS.world.activeRange;
   world.asteroids = world.asteroids.slice(-COMBAT_DEFAULTS.world.maxAsteroids).filter(actor =>
     actor && actor.defence && !actor.defence.destroyed && finiteVector(actor.position) &&
@@ -239,6 +239,6 @@ export function stepLocalWorld(world, player, dt, tuningInput = {}, now = null, 
       ? world.asteroids.filter(asteroid => distance(npc.position, asteroid.position) < npc.asteroidScannerRange).slice(0, 8).map(asteroid => asteroid.id)
       : [];
   }
-  world.npcs = world.npcs.filter(actor => !["DOCKED", "ESCAPED"].includes(actor.state) && !actor.defence.destroyed);
+  world.npcs = world.npcs.filter(actor => !["DOCKED", "ESCAPED", "ABANDONED"].includes(actor.state) && !actor.defence.destroyed);
   return events;
 }
