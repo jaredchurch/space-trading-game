@@ -15,6 +15,21 @@ export const SYSTEM_ENVIRONMENTS = Object.freeze({
   })
 });
 
+export const SYSTEM_PLANETS = Object.freeze({
+  Greenhaven: Object.freeze({
+    id: "greenhaven-planet",
+    name: "Greenhaven Planet",
+    position: Object.freeze({ x: 2200, y: -650, z: -7600 }),
+    radius: 720
+  }),
+  Ironfall: Object.freeze({
+    id: "ironfall-planet",
+    name: "Ironfall Planet",
+    position: Object.freeze({ x: 2200, y: -650, z: -7600 }),
+    radius: 720
+  })
+});
+
 export const SYSTEM_OBJECTS = Object.freeze([
   Object.freeze({
     id: "greenhaven-station",
