@@ -2,6 +2,7 @@ name: Deploy GitHub Pages
 
 on:
   push:
+    branches: [main]
     paths-ignore:
       - ".github/workflows/deploy-pages.yml"
   workflow_dispatch:
@@ -15,6 +16,7 @@ concurrency:
 
 jobs:
   build:
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -26,6 +28,8 @@ jobs:
         uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
         with:
           node-version: 22
+      - name: Install locked dependencies
+        run: npm ci
       - name: Run gameplay tests
         run: npm test
       - name: Configure Pages
