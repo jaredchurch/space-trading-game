@@ -108,7 +108,7 @@ export function createNpc(options = {}) {
     patrolWaypoints: Array.isArray(source.patrolWaypoints) ? source.patrolWaypoints.map(vector) : [],
     patrolIndex: 0, dockRadius: Number.isFinite(source.dockRadius) ? clamp(source.dockRadius, 40, 300) : 110,
     cargoUnits: role === "cargo" ? (Number.isFinite(source.cargoUnits) ? clamp(source.cargoUnits, 0, 1000) : 50) : 0,
-    stolenCargo: 0, disabled: false, looted: false,
+    stolenCargo: 0, disabled: false, disabledTimer: 0, looted: false,
     playerAvoidance: { active: false, direction: null },
     detection: "unknown", playerDetection: "unknown",
     asteroidScannerRange: mining ? 5200 : 0, asteroidContacts: [], criminality: 0
@@ -147,12 +147,14 @@ export function stepNpc(npc, dt, options = {}) {
   let shouldFire = false;
 
   if (npc.role === "cargo") {
-    if (npc.defence.hull <= npc.defence.maxHull * 0.2) {
+    if (npc.disabled || npc.defence.hull <= npc.defence.maxHull * 0.2) {
       npc.disabled = true;
-      npc.state = "DISABLED";
+      npc.disabledTimer = Math.max(0, npc.disabledTimer || 0) + dt;
+      npc.state = npc.disabledTimer >= 45 ? "ABANDONED" : "DISABLED";
       npc.objective = "DISABLED";
       npc.velocity = { x: 0, y: 0, z: 0 };
       npc.targetId = null;
+      if (npc.state === "ABANDONED") events.push({ type: "abandoned", actorId: npc.id });
     } else if (nearestThreateningPirate && nearestThreateningPirate.distance < 1500) {
       npc.state = "FLEE";
       npc.objective = "ESCAPE";
