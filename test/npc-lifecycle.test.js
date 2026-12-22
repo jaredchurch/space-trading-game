@@ -124,3 +124,12 @@ test("traffic can enter the active scene along a route when the player is away f
   assert.ok(["route-a", "route-b"].includes(cargo.originStationId));
   assert.ok(Math.hypot(cargo.position.x - playerPosition.x, cargo.position.y, cargo.position.z) < 1300);
 });
+
+test("cargo ships evade the player briefly after being attacked", () => {
+  const cargo = createNpc({ id: "provoked-cargo", role: "cargo", position: point(0, 0, 0), velocity: point(0, 0, -20) });
+  cargo.playerThreatTimer = 10;
+  stepNpc(cargo, 0.1, { playerPosition: point(0, 0, -500), playerCriminality: 8, nearby: [cargo] });
+  assert.equal(cargo.state, "FLEE");
+  assert.equal(cargo.targetId, "player");
+  assert.ok(cargo.velocity.z > -20);
+});
