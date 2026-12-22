@@ -39,6 +39,24 @@ test("arrow keys roll left/right and pitch up/down; Q/E remain roll aliases", ()
   }
 });
 
+test("Spacebar fires weapons using the same held trigger as F", () => {
+  const previousDocument = globalThis.document;
+  const documentTarget = new EventTarget();
+  documentTarget.pointerLockElement = null;
+  globalThis.document = documentTarget;
+  const target = new EventTarget();
+  const input = createFlightInput(target);
+  try {
+    target.dispatchEvent(makeEvent("keydown", { code: "Space" }));
+    assert.equal(input.read().fire, true);
+    target.dispatchEvent(makeEvent("keyup", { code: "Space" }));
+    assert.equal(input.read().fire, false);
+  } finally {
+    input.dispose();
+    globalThis.document = previousDocument;
+  }
+});
+
 test("mouse look is ignored until pointer capture and can be cleared", () => {
   const previousDocument = globalThis.document;
   const documentTarget = new EventTarget();
