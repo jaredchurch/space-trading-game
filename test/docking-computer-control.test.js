@@ -34,6 +34,17 @@ test("flight model supports lateral and vertical thruster inputs", () => {
   assert.equal(ship.velocity.z, 0);
 });
 
+test("docking computer rejects engagement outside the three-dimensional port range", () => {
+  const station = createStation();
+  const { ship } = createShipAtPort(station, 400);
+  ship.position.x += 500;
+  const computer = createDockingComputerState({ equipped: true, failureProbability: 0 });
+  const result = engageDockingComputer(computer, ship, station, { status: "approach" }, () => 0);
+  assert.equal(result.ok, false);
+  assert.match(result.error, /within 600 units/);
+  assert.equal(computer.engaged, false);
+});
+
 test("docking computer aborts and stops when the port leaves the engagement range", () => {
   const station = createStation();
   const { ship } = createShipAtPort(station, 400);
