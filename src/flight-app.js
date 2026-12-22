@@ -2,7 +2,7 @@ import { createFlightState, getSignedForwardSpeed, stepFlight, toggleFlightAssis
 import { createFixedStepLoop } from "./simulation/fixed-step-loop.js";
 import { createFlightInput } from "./input/flight-input.js";
 import { createFlightScene } from "./rendering/flight-scene.js";
-import { getStationNavigation, SYSTEM_ENVIRONMENTS, constrainToSunSurface } from "./navigation/system-world.js";
+import { getStationNavigation, SYSTEM_ENVIRONMENTS, SYSTEM_PLANETS, constrainToSunSurface } from "./navigation/system-world.js";
 import { createSolarHeatState, updateSolarHeat } from "./simulation/solar-heat.js";
 import { DOCKING_PORT, createDockingState, getDockingGuidance, getDockingLimits, setDockingTolerance, updateDocking, validateFlightState } from "./simulation/docking-model.js";
 import { createDockingComputerState, engageDockingComputer, disengageDockingComputer, setDockingComputerEquipment, setDockingComputerFailureProbability, updateDockingComputer } from "./simulation/docking-computer.js";
@@ -14,6 +14,7 @@ import { createCriminality, decayCriminality } from "./simulation/criminality-mo
 import { createLocalWorld, stepLocalWorld } from "./simulation/local-world.js";
 import { SYSTEM_TRAFFIC_PROFILES } from "./simulation/traffic-profile.js";
 import { asteroidImpactDamage } from "./simulation/asteroid-model.js";
+import { getPlanetProximity, intersectsPlanetSweep } from "./simulation/planet-hazard.js";
 import { findForwardTarget } from "./simulation/combat-targeting.js";
 import { resolvePlayerShot, applyNpcAttack } from "./gameplay/combat-service.js";
 import { createCombatWorldView } from "./rendering/combat-world-view.js";
@@ -347,6 +348,7 @@ export function startFlight({ systemId = "Greenhaven", plannedDestinationId = nu
   });
   const criminality = createCriminality(criminalityValue);
   const solarHeat = createSolarHeatState();
+  const planet = SYSTEM_PLANETS[systemId] ?? SYSTEM_PLANETS.Greenhaven;
   const hitSound = createHitSound();
   const world = createLocalWorld(testMode ? (systemId === "Ironfall" ? 1338 : 1337) : null);
   const combatView = createCombatWorldView(view.scene);
@@ -398,6 +400,11 @@ export function startFlight({ systemId = "Greenhaven", plannedDestinationId = nu
     }
 
     const now = world.elapsed + dt;
+    const planetProximity = getPlanetProximity(state.position, state.velocity, planet);
+    if (!playerDefence.destroyed && intersectsPlanetSweep(previousPosition, state.position, planet)) {
+      applyShipDamage(playerDefence, playerDefence.maxShield + playerDefence.maxHull, now);
+      combatView.explosion(state.position, 0xff5d55);
+    }
     if (solarHeat.temperature >= 100 && !playerDefence.destroyed) {
       applyShipDamage(playerDefence, playerDefence.maxShield + playerDefence.maxHull, now);
     }
@@ -477,7 +484,7 @@ export function startFlight({ systemId = "Greenhaven", plannedDestinationId = nu
     });
     combatView.sync(world);
     combatView.stepEffects(dt);
-    combatHud.update(playerDefence, weapon, criminality, visibleActors, acquiredTarget, Boolean(controls.fire), solarHeat.temperature);
+    combatHud.update(playerDefence, weapon, criminality, visibleActors, acquiredTarget, Boolean(controls.fire), solarHeat.temperature, planetProximity);
     if (playerDefence.destroyed && !destructionNotified) {
       destructionNotified = true;
       loop.stop();
