@@ -582,9 +582,10 @@ export function startFlight({ systemId = "Greenhaven", plannedDestinationId = nu
   };
   const notifyDockingError = message => { computerButton.title = message; computerButton.dataset.error = "true"; };
   const onKeyDown = event => {
-    if (event.code === "KeyF" && !event.repeat) hitSound.activate();
-    if (event.code === "Space" && !event.repeat && dockingState.status === "docked") {
+    if ((event.code === "KeyF" || event.code === "Space") && !event.repeat && dockingState.status !== "docked") hitSound.activate();
+    if (event.code === "Space" && dockingState.status === "docked") {
       event.preventDefault();
+      input.clear();
       const frame = getDockingGuidance(state, view.station);
       state.position.copy(frame.portPosition).addScaledVector(frame.outward, DOCKING_PORT.safeRecoveryDistance);
       state.orientation.copy(frame.portOrientation).multiply(awayFromStation);
