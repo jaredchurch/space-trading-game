@@ -20,6 +20,7 @@ test("cargo ships receive a real station-to-station route when spawned near a st
   assert.equal(cargo.originStationId, "station-a");
   assert.equal(cargo.destinationStationId, "station-b");
   assert.deepEqual(cargo.routeEnd, point(1000, 70, 220));
+  assert.ok(cargo.routeProgress > 0 && cargo.routeProgress < 1);
   assert.ok(cargo.position.x > 0 && cargo.position.x < 500);
 });
 
