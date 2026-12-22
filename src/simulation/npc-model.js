@@ -103,7 +103,7 @@ export function createNpc(options = {}) {
     targetId: null, fleeTimer: 0, escapeTimer: 0, lootTimer: 0,
     originStationId: source.originStationId ?? null,
     destinationStationId: source.destinationStationId ?? null,
-    routeStart: vector(source.routeStart), routeEnd: vector(source.routeEnd),
+    routeStart: finiteVector(source.routeStart) ? vector(source.routeStart) : null,\n    routeEnd: finiteVector(source.routeEnd) ? vector(source.routeEnd) : null,
     patrolWaypoints: Array.isArray(source.patrolWaypoints) ? source.patrolWaypoints.map(vector) : [],
     patrolIndex: 0, dockRadius: Number.isFinite(source.dockRadius) ? clamp(source.dockRadius, 40, 300) : 110,
     cargoUnits: role === "cargo" ? (Number.isFinite(source.cargoUnits) ? clamp(source.cargoUnits, 0, 1000) : 50) : 0,
@@ -194,7 +194,7 @@ export function stepNpc(npc, dt, options = {}) {
     if (npc.state === "ESCAPE") {
       npc.escapeTimer = Math.max(0, npc.escapeTimer - dt);
       targetPosition = moveAway(npc.position, playerPosition);
-      if (npc.escapeTimer <= 0) events.push({ type: "escaped", actorId: npc.id });
+      if (npc.escapeTimer <= 0) {\n        npc.state = "ESCAPED";\n        events.push({ type: "escaped", actorId: npc.id });\n      }
     } else if (nearestDisabledCargo && nearestDisabledCargo.distance <= 180) {
       const victim = nearestDisabledCargo.actor;
       npc.state = "LOOT";
