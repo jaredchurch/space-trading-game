@@ -93,8 +93,8 @@ const clamp = (value, minimum = -1, maximum = 1) => Math.max(minimum, Math.min(m
  * is formed in ship-local coordinates, matching stepFlight's local rotation
  * convention; this avoids Euler-angle coupling and wraparound at large errors.
  */
-function getAttitudeControls(shipState, portOrientation) {
-  const correction = shipState.orientation.clone().invert().multiply(portOrientation).normalize();
+function getAttitudeControls(shipState, approachOrientation) {
+  const correction = shipState.orientation.clone().invert().multiply(approachOrientation).normalize();
   // q and -q represent the same rotation. Select the shortest rotation.
   if (correction.w < 0) correction.set(-correction.x, -correction.y, -correction.z, -correction.w);
   const vector = new THREE.Vector3(correction.x, correction.y, correction.z);
@@ -155,8 +155,8 @@ export function updateDockingComputer(state, shipState, station, dockingState) {
   if (state.phase === "ENGAGING") state.phase = "ALIGNING";
   if (state.attemptFailurePhase === state.phase) return failAttempt(state, state.phase);
 
-  const attitude = getAttitudeControls(shipState, guidance.portOrientation);
-  const position = guidance.angularError <= DOCKING_COMPUTER_CONFIG.alignmentReleaseDegrees
+  const attitude = getAttitudeControls(shipState, guidance.approachOrientation);
+  const position = guidance.approachAngularError <= DOCKING_COMPUTER_CONFIG.alignmentReleaseDegrees
     ? getPositionControls(shipState, guidance)
     : { strafe: 0, lift: 0 };
   const input = {
@@ -169,7 +169,7 @@ export function updateDockingComputer(state, shipState, station, dockingState) {
   // Hysteresis prevents small attitude fluctuations from repeatedly switching
   // between ALIGNING and APPROACHING.
   if ((state.phase === "APPROACHING" || state.phase === "ENTERING") &&
-      (guidance.angularError > DOCKING_COMPUTER_CONFIG.alignmentReleaseDegrees ||
+      (guidance.approachAngularError > DOCKING_COMPUTER_CONFIG.alignmentReleaseDegrees ||
        shipState.angularVelocity.length() > DOCKING_COMPUTER_CONFIG.maximumAngularRate * 2)) {
     state.phase = "ALIGNING";
   } else if (state.phase === "ENTERING" &&
@@ -178,7 +178,7 @@ export function updateDockingComputer(state, shipState, station, dockingState) {
   }
 
   if (state.phase === "ALIGNING") {
-    if (guidance.angularError <= DOCKING_COMPUTER_CONFIG.alignmentToleranceDegrees &&
+    if (guidance.approachAngularError <= DOCKING_COMPUTER_CONFIG.alignmentToleranceDegrees &&
         shipState.angularVelocity.length() <= DOCKING_COMPUTER_CONFIG.maximumAngularRate) {
       state.phase = "APPROACHING";
     }
@@ -187,13 +187,13 @@ export function updateDockingComputer(state, shipState, station, dockingState) {
   if (state.phase === "APPROACHING") {
     // Do not continue closing while the ship is badly misaligned or drifting
     // across the aperture. Stabilise first, then resume the approach.
-    if (guidance.angularError <= DOCKING_COMPUTER_CONFIG.alignmentReleaseDegrees &&
+    if (guidance.approachAngularError <= DOCKING_COMPUTER_CONFIG.alignmentReleaseDegrees &&
         guidance.lateralSpeed <= DOCKING_COMPUTER_CONFIG.maximumLateralDrift) {
       const speedError = DOCKING_COMPUTER_CONFIG.approachSpeed - guidance.approachSpeed;
       input.thrust = clamp(speedError / 12);
     }
     if (guidance.distance <= DOCKING_COMPUTER_CONFIG.entryDistance &&
-        guidance.angularError <= DOCKING_COMPUTER_CONFIG.alignmentToleranceDegrees &&
+        guidance.approachAngularError <= DOCKING_COMPUTER_CONFIG.alignmentToleranceDegrees &&
         guidance.lateralSpeed <= 1.5) {
       state.phase = "ENTERING";
     }
