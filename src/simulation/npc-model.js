@@ -103,7 +103,8 @@ export function createNpc(options = {}) {
     targetId: null, fleeTimer: 0, escapeTimer: 0, lootTimer: 0,
     originStationId: source.originStationId ?? null,
     destinationStationId: source.destinationStationId ?? null,
-    routeStart: finiteVector(source.routeStart) ? vector(source.routeStart) : null,\n    routeEnd: finiteVector(source.routeEnd) ? vector(source.routeEnd) : null,
+    routeStart: finiteVector(source.routeStart) ? vector(source.routeStart) : null,
+    routeEnd: finiteVector(source.routeEnd) ? vector(source.routeEnd) : null,
     patrolWaypoints: Array.isArray(source.patrolWaypoints) ? source.patrolWaypoints.map(vector) : [],
     patrolIndex: 0, dockRadius: Number.isFinite(source.dockRadius) ? clamp(source.dockRadius, 40, 300) : 110,
     cargoUnits: role === "cargo" ? (Number.isFinite(source.cargoUnits) ? clamp(source.cargoUnits, 0, 1000) : 50) : 0,
@@ -140,6 +141,8 @@ export function stepNpc(npc, dt, options = {}) {
   const nearestPirate = nearest(actors, actor => actor.role === "pirate");
   const nearestActivePirate = nearest(actors, actor => actor.role === "pirate" &&
     ["ATTACK", "LOOT", "PURSUE"].includes(actor.state));
+  const nearestThreateningPirate = nearest(actors, actor => actor.role === "pirate" &&
+    ["ATTACK", "LOOT", "PURSUE"].includes(actor.state) && actor.targetId === npc.id);
   let targetPosition = null;
   let shouldFire = false;
 
@@ -150,11 +153,11 @@ export function stepNpc(npc, dt, options = {}) {
       npc.objective = "DISABLED";
       npc.velocity = { x: 0, y: 0, z: 0 };
       npc.targetId = null;
-    } else if (nearestActivePirate && nearestActivePirate.distance < 1500) {
+    } else if (nearestThreateningPirate && nearestThreateningPirate.distance < 1500) {
       npc.state = "FLEE";
       npc.objective = "ESCAPE";
-      npc.targetId = nearestActivePirate.actor.id;
-      targetPosition = moveAway(npc.position, nearestActivePirate.actor.position);
+      npc.targetId = nearestThreateningPirate.actor.id;
+      targetPosition = moveAway(npc.position, nearestThreateningPirate.actor.position);
     } else if (finiteVector(npc.routeEnd) && separation(npc.position, npc.routeEnd) <= npc.dockRadius) {
       npc.state = "DOCKED";
       npc.objective = "COMPLETE";
@@ -194,7 +197,10 @@ export function stepNpc(npc, dt, options = {}) {
     if (npc.state === "ESCAPE") {
       npc.escapeTimer = Math.max(0, npc.escapeTimer - dt);
       targetPosition = moveAway(npc.position, playerPosition);
-      if (npc.escapeTimer <= 0) {\n        npc.state = "ESCAPED";\n        events.push({ type: "escaped", actorId: npc.id });\n      }
+      if (npc.escapeTimer <= 0) {
+        npc.state = "ESCAPED";
+        events.push({ type: "escaped", actorId: npc.id });
+      }
     } else if (nearestDisabledCargo && nearestDisabledCargo.distance <= 180) {
       const victim = nearestDisabledCargo.actor;
       npc.state = "LOOT";
