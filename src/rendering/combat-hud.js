@@ -60,7 +60,7 @@ export function createCombatHud(host) {
       while (tracerLayer.children.length >= 8) tracerLayer.firstElementChild?.remove();
       const shot = element("div", "combat-hud-tracer");
       shot.style.setProperty("--tracer-colour", colour);
-      shot.append(element("i", "combat-hud-tracer-left"), element("i", "combat-hud-tracer-right"));
+      shot.append(element("i", "combat-hud-tracer-beam"));
       shot.addEventListener("animationend", () => shot.remove(), { once: true });
       tracerLayer.append(shot);
     },
