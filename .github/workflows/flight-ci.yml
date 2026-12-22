@@ -3,11 +3,7 @@ name: Flight foundation CI
 on:
   pull_request:
     branches: [main]
-  push:
-    branches:
-      - "feature/3d-flight-foundation"
-      - "feature/flight-navigation-usability"
-      - "feature/space-combat-first-pass"
+  workflow_dispatch:
 
 permissions:
   contents: read
