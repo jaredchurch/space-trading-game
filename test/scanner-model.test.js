@@ -35,6 +35,16 @@ test("scanner viewing frustum follows all four camera directions", () => {
   }
 });
 
+test("scanner view frustum follows the actual viewport field of view", () => {
+  assert.equal(isInsideScannerViewVolume({ x: 90, y: 0, z: -100 }, "forward"), false);
+  assert.equal(isInsideScannerViewVolume(
+    { x: 90, y: 0, z: -100 }, "forward", { horizontalHalfFov: 50, verticalHalfFov: 36 }
+  ), true);
+  assert.equal(isInsideScannerViewVolume(
+    { x: 0, y: 90, z: -100 }, "forward", { horizontalHalfFov: 50, verticalHalfFov: 36 }
+  ), false);
+});
+
 test("scanner viewing frustum excludes contacts outside horizontal or vertical field of view", () => {
   assert.equal(isInsideScannerViewVolume({ x: 200, y: 0, z: -100 }, "forward"), false);
   assert.equal(isInsideScannerViewVolume({ x: 0, y: 100, z: -100 }, "forward"), false);
