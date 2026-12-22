@@ -211,6 +211,7 @@ test("player laser damages a civilian target and records criminality", () => {
   });
   assert.equal(result.target.id, "cargo-hit");
   assert.equal(target.defence.shield, 82);
+  assert.equal(target.playerThreatTimer, 15);
   assert.equal(criminality.value, 8);
   assert.equal(criminality.lastOffenceAt, 12);
 });
