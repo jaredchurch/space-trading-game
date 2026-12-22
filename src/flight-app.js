@@ -373,6 +373,11 @@ export function startFlight({ systemId = "Greenhaven", plannedDestinationId = nu
     const sunCentre = new THREE.Vector3(sun.position.x, sun.position.y, sun.position.z);
     updateSolarHeat(solarHeat, state.position.distanceTo(sunCentre), sun.radius, dt);
     if (computerInput?.fault) dockingState.message = dockingComputer.faultMessage;
+    if (computerInput?.abort) {
+      // Stop in place without moving the ship or resetting its position.
+      state.velocity.set(0, 0, 0);
+      state.angularVelocity.set(0, 0, 0);
+    }
 
     const now = world.elapsed + dt;
     if (solarHeat.temperature >= 100 && !playerDefence.destroyed) {
