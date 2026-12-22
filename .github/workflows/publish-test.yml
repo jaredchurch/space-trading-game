@@ -1,0 +1,196 @@
+name: Publish PR test build
+
+on:
+  workflow_run:
+    workflows:
+      - Flight foundation CI
+    types:
+      - completed
+    branches:
+      - feature/flight-navigation-usability
+
+permissions:
+  contents: read
+  pull-requests: read
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    name: Validate successful PR CI and build test site
+    if: github.event.workflow_run.conclusion == 'success'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: read
+    outputs:
+      eligible: ${{ steps.validate.outputs.eligible }}
+    steps:
+      - name: Verify successful CI belongs to current same-repository PR head
+        id: validate
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          node <<'NODE'
+          const fs = require('node:fs');
+          const event = JSON.parse(fs.readFileSync(process.env.GITHUB_EVENT_PATH, 'utf8'));
+          const run = event.workflow_run;
+          const prs = run.pull_requests || [];
+          if (run.name !== 'Flight foundation CI' || run.conclusion !== 'success' || prs.length !== 1) {
+            throw new Error('Expected one PR associated with a successful Flight foundation CI run.');
+          }
+
+          const pr = prs[0];
+          const repository = event.repository;
+          if (
+            !repository?.id ||
+            pr.base.ref !== 'main' ||
+            pr.base.repo?.id !== repository.id ||
+            pr.head.repo?.id !== repository.id ||
+            pr.head.sha !== run.head_sha
+          ) {
+            throw new Error('Only same-repository pull requests targeting main at the tested commit can be published.');
+          }
+
+          fs.appendFileSync(process.env.GITHUB_OUTPUT, `pr_number=${pr.number}\nhead_sha=${run.head_sha}\n`);
+          NODE
+
+          PR_NUMBER=$(node -e "const e=require(process.env.GITHUB_EVENT_PATH);process.stdout.write(String(e.workflow_run.pull_requests[0].number))")
+          RUN_HEAD=$(node -e "const e=require(process.env.GITHUB_EVENT_PATH);process.stdout.write(e.workflow_run.head_sha)")
+          CURRENT_PR=$(gh api "repos/$GITHUB_REPOSITORY/pulls/$PR_NUMBER")
+          printf '%s' "$CURRENT_PR" | RUN_HEAD="$RUN_HEAD" EXPECTED_REPO="$GITHUB_REPOSITORY" node -e '
+          let input = "";
+          process.stdin.setEncoding("utf8");
+          process.stdin.on("data", chunk => input += chunk);
+          process.stdin.on("end", () => {
+            const pr = JSON.parse(input);
+            if (
+              pr.state !== "open" ||
+              pr.base.ref !== "main" ||
+              pr.base.repo?.full_name !== process.env.EXPECTED_REPO ||
+              pr.head.repo?.full_name !== process.env.EXPECTED_REPO ||
+              pr.head.sha !== process.env.RUN_HEAD
+            ) {
+              throw new Error("PR is closed, changed base/repository, or its head moved since CI completed.");
+            }
+          });
+          '
+
+          echo "eligible=true" >> "$GITHUB_OUTPUT"
+
+      - name: Checkout production source
+        if: steps.validate.outputs.eligible == 'true'
+        uses: actions/checkout@8e8c483db84b4bee98b60c0593521ed34d9990e8 # v6.0.1
+        with:
+          ref: main
+          path: production-source
+          persist-credentials: false
+
+      - name: Checkout exact PR commit
+        if: steps.validate.outputs.eligible == 'true'
+        uses: actions/checkout@8e8c483db84b4bee98b60c0593521ed34d9990e8 # v6.0.1
+        with:
+          ref: ${{ github.event.workflow_run.head_sha }}
+          path: test-source
+          persist-credentials: false
+
+      - name: Set up Node.js
+        if: steps.validate.outputs.eligible == 'true'
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 22
+
+      - name: Install locked dependencies
+        if: steps.validate.outputs.eligible == 'true'
+        working-directory: test-source
+        run: npm ci
+
+      - name: Run tests and dependency checks
+        if: steps.validate.outputs.eligible == 'true'
+        working-directory: test-source
+        run: |
+          npm test
+          npm run verify:licenses
+          npm audit --audit-level=high
+
+      - name: Build and verify production/test separation
+        if: steps.validate.outputs.eligible == 'true'
+        working-directory: test-source
+        run: |
+          npm run build
+          npm run build:test
+          npm run verify:build
+          npx playwright install --with-deps chromium
+          npm run test:browser
+
+      - name: Configure Pages
+        if: steps.validate.outputs.eligible == 'true'
+        uses: actions/configure-pages@45bfe0192ca1faeb007ade9deae92b16b8254a0d # v6
+
+      - name: Assemble Pages site
+        if: steps.validate.outputs.eligible == 'true'
+        run: |
+          mkdir -p _site/test _site/assets
+          cp production-source/index.html production-source/game.js production-source/game-core.js production-source/styles.css _site/
+          cp production-source/assets/gate.js _site/assets/
+          cp -R test-source/dist-test/test/. _site/test/
+          if [[ -d test-source/dist-test/assets ]]; then
+            mkdir -p _site/test/assets
+            cp -R test-source/dist-test/assets/. _site/test/assets/
+          fi
+          touch _site/.nojekyll
+
+      - name: Upload Pages artifact
+        if: steps.validate.outputs.eligible == 'true'
+        uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5.0.0
+        with:
+          name: github-pages
+          path: _site
+
+  deploy:
+    name: Deploy test build
+    needs: build
+    if: needs.build.outputs.eligible == 'true'
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+    permissions:
+      pages: write
+      id-token: write
+      pull-requests: read
+    steps:
+      - name: Revalidate PR head immediately before deployment
+        id: revalidate
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          PR_NUMBER=$(node -e "const e=require(process.env.GITHUB_EVENT_PATH);process.stdout.write(String(e.workflow_run.pull_requests[0].number))")
+          RUN_HEAD=$(node -e "const e=require(process.env.GITHUB_EVENT_PATH);process.stdout.write(e.workflow_run.head_sha)")
+          CURRENT_PR=$(gh api "repos/$GITHUB_REPOSITORY/pulls/$PR_NUMBER")
+          printf '%s' "$CURRENT_PR" | RUN_HEAD="$RUN_HEAD" EXPECTED_REPO="$GITHUB_REPOSITORY" node -e '
+          let input = "";
+          process.stdin.setEncoding("utf8");
+          process.stdin.on("data", chunk => input += chunk);
+          process.stdin.on("end", () => {
+            const pr = JSON.parse(input);
+            const eligible =
+              pr.state === "open" &&
+              pr.base.ref === "main" &&
+              pr.base.repo?.full_name === process.env.EXPECTED_REPO &&
+              pr.head.repo?.full_name === process.env.EXPECTED_REPO &&
+              pr.head.sha === process.env.RUN_HEAD;
+            process.stdout.write("eligible=" + String(eligible) + "\n");
+            if (!eligible) {
+              process.stderr.write("::notice::PR changed or closed during the build; skipping stale test deployment.\n");
+            }
+          });
+          ' >> "$GITHUB_OUTPUT"
+
+      - name: Deploy to GitHub Pages
+        id: deployment
+        if: steps.revalidate.outputs.eligible == 'true'
+        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1
+        with:
+          artifact_name: github-pages
