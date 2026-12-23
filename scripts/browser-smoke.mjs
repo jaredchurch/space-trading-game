@@ -133,7 +133,13 @@ try {
     assert.match(await page.locator(".flight-speed-readout").textContent(), /^VELOCITY [-+]?[0-9.]+ u\/s$/);
     assert.equal(await page.locator(".flight-bottom-hud .scanner-panel").count(), 1, "Scanner must sit in the bottom HUD");
     assert.equal(await page.locator(".flight-bottom-hud .combat-hud").count(), 1, "Ship systems must sit in the bottom HUD");
+    const scannerScope = await page.locator(".flight-bottom-hud .radar-scope").boundingBox();
+    assert.ok(scannerScope.width >= 280 && scannerScope.width / scannerScope.height >= 2,
+      `Scanner must be a significantly wider oval: ${JSON.stringify(scannerScope)}`);
     const bottomHud = await page.locator(".flight-bottom-hud").boundingBox();
+    const shipSystems = await page.locator(".flight-bottom-hud .combat-hud").boundingBox();
+    assert.ok(bottomHud.x + bottomHud.width - (shipSystems.x + shipSystems.width) <= 20,
+      "Ship systems must align to the right edge of the flight HUD");
     const controlBar = await page.locator("#flight-view .flight-controls").boundingBox();
     assert.ok(bottomHud.y + bottomHud.height <= controlBar.y + 2, "Scanner and ship systems must sit immediately above the bottom controls");
     await page.waitForFunction(() => Number.isFinite(Number(document.querySelector(".station-direction")?.dataset.bearing)));

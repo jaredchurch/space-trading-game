@@ -328,3 +328,29 @@
 .flight-hud-reticle[data-targeting="locked"]::before{width:36px;height:36px;border:2px solid #82e0b5;box-shadow:0 0 12px rgba(130,224,181,.75),inset 0 0 8px rgba(130,224,181,.2)}
 .flight-hud-reticle[data-targeting="locked"]::after{border-color:rgba(130,224,181,.75);color:#baffd9}
 @media(prefers-reduced-motion:reduce){.flight-hud-reticle,.flight-hud-reticle::before{transition:none}}
+
+
+/* Wider oval scanner, with ship systems anchored to the far right of the HUD. */
+.flight-bottom-hud{
+  grid-template-columns:minmax(300px,360px) 108px minmax(220px,1fr);
+}
+.flight-bottom-hud .scanner-panel{
+  box-sizing:border-box;width:100%;min-width:0;
+}
+.flight-bottom-hud .radar-scope{
+  box-sizing:border-box;width:min(100%,320px);height:120px;border-radius:50%;
+}
+.flight-bottom-hud .combat-hud{
+  grid-column:3;justify-self:end;width:min(280px,100%);box-sizing:border-box;
+}
+@media(max-width:720px){
+  .flight-bottom-hud{
+    grid-template-columns:minmax(130px,1.1fr) 58px minmax(120px,1fr);
+  }
+  .flight-bottom-hud .radar-scope{
+    width:100%;height:64px;border-radius:50%;
+  }
+  .flight-bottom-hud .combat-hud{
+    width:100%;justify-self:end;
+  }
+}

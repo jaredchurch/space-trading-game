@@ -38,6 +38,26 @@ test("computer cannot engage without equipment or outside engagement range", () 
   assert.equal(installed.engaged, false);
 });
 
+test("computer accepts engagement speeds up to 50 u/s and rejects faster approaches", () => {
+  const target = station();
+  const docking = dockingState();
+  const makeShipAtSpeed = speed => {
+    const ship = shipAt(400);
+    ship.velocity.set(0, 0, -speed);
+    return ship;
+  };
+  for (const speed of [0, 20, 49.9, 50]) {
+    const state = createDockingComputerState({ equipped: true });
+    const result = engageDockingComputer(state, makeShipAtSpeed(speed), target, docking, () => 0.5);
+    assert.equal(result.ok, true, `Expected ${speed} u/s to be accepted`);
+  }
+  const tooFast = createDockingComputerState({ equipped: true });
+  const result = engageDockingComputer(tooFast, makeShipAtSpeed(50.1), target, docking, () => 0.5);
+  assert.equal(result.ok, false);
+  assert.match(result.error, /50 u\/s or less/);
+  assert.match(tooFast.faultMessage, /50 u\/s OR LESS/);
+});
+
 test("zero percent performs one probability roll and cannot fail", () => {
   const state = createDockingComputerState({ equipped: true, failureProbability: 0 });
   let calls = 0;
