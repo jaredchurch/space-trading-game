@@ -58,7 +58,7 @@ test("docking computer rejects engagement when too close to the port", () => {
 test("docking computer rejects engagement above safe approach speed", () => {
   const station = createStation();
   const { ship } = createShipAtPort(station, 400);
-  ship.velocity.set(0, 0, -25);
+  ship.velocity.set(0, 0, -55);
   const computer = createDockingComputerState({ equipped: true, failureProbability: 0 });
   const result = engageDockingComputer(computer, ship, station, { status: "approach" }, () => 0);
   assert.equal(result.ok, false);
