@@ -140,8 +140,19 @@ function createNavigationOverlay(host, systemId = "Greenhaven", plannedDestinati
     }
     computerWarning.hidden = true;
   });
-  const speedReadout = makeElement("div", "flight-speed-readout", "VELOCITY 0.0 u/s");
-  speedReadout.setAttribute("aria-label", "Current ship speed");
+  const speedReadout = makeElement("div", "flight-speed-readout");
+  speedReadout.setAttribute("role", "img");
+  speedReadout.setAttribute("aria-label", "Forward velocity 0.0 units per second");
+  const speedTitle = makeElement("strong", "velocity-chart-title", "VELOCITY");
+  const speedTrack = makeElement("div", "velocity-chart-track");
+  const speedNegative = makeElement("span", "velocity-chart-negative");
+  const speedPositive = makeElement("span", "velocity-chart-positive");
+  const speedZero = makeElement("i", "velocity-chart-zero");
+  const speedFill = makeElement("i", "velocity-chart-fill");
+  speedTrack.append(speedNegative, speedPositive, speedZero, speedFill);
+  const speedScale = makeElement("div", "velocity-chart-scale");
+  speedScale.append(makeElement("span", "", "−180"), makeElement("span", "", "0"), makeElement("span", "", "+180 u/s"));
+  speedReadout.append(speedTitle, speedTrack, speedScale);
   bottomHud.append(scanner, speedReadout);
   const reticle = makeElement("div", "flight-hud-reticle", "＋");
   reticle.setAttribute("aria-hidden", "true");
@@ -291,7 +302,12 @@ function createNavigationOverlay(host, systemId = "Greenhaven", plannedDestinati
       }
       bearing.textContent =
         `BEARING ${navigation.bearingDegrees}° · RANGE ${navigation.distance.toLocaleString()} u`;
-      speedReadout.textContent = `VELOCITY ${Number.isFinite(speed) ? speed.toFixed(1) : "0.0"} u/s`;
+      const safeSpeed = Number.isFinite(speed) ? Math.max(-180, Math.min(180, speed)) : 0;
+      const speedPercent = Math.abs(safeSpeed) / 180 * 50;
+      speedFill.style.width = String(speedPercent) + "%";
+      speedFill.style.left = safeSpeed >= 0 ? "50%" : "calc(50% - " + speedPercent + "%)";
+      speedFill.dataset.direction = safeSpeed > 0.1 ? "forward" : safeSpeed < -0.1 ? "reverse" : "stationary";
+      speedReadout.setAttribute("aria-label", "Forward velocity " + (Number.isFinite(speed) ? speed.toFixed(1) : "0.0") + " units per second");
       distance.textContent = `${navigation.distance.toLocaleString()} u`;
       arrow.style.transform = `rotate(${navigation.bearingDegrees}deg)`;
       direction.dataset.bearing = String(navigation.bearingDegrees);

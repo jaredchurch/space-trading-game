@@ -130,13 +130,18 @@ try {
     assert.equal(await canvas.getAttribute("data-star-depth-mode"), "background-first", "Stars must render behind opaque scene objects");
     assert.ok(Number.isFinite(Number(await canvas.getAttribute("data-sun-distance"))), "The primary star must expose a measurable flight range");
     assert.ok(Number.isFinite(Number(await canvas.getAttribute("data-travel-speed"))), "Travel starfield must expose its current velocity update");
-    assert.match(await page.locator(".flight-speed-readout").textContent(), /^VELOCITY [-+]?[0-9.]+ u\/s$/);
+    assert.equal(await page.locator(".flight-speed-readout .velocity-chart-track").count(), 1, "Velocity must be displayed as a bar chart");
+    assert.equal(await page.locator(".velocity-chart-zero").count(), 1, "Velocity chart must show a zero-speed centreline");
+    assert.equal(await page.locator(".velocity-chart-fill").getAttribute("data-direction"), "stationary");
     assert.equal(await page.locator(".flight-bottom-hud .scanner-panel").count(), 1, "Scanner must sit in the bottom HUD");
     assert.equal(await page.locator(".flight-bottom-hud .combat-hud").count(), 1, "Ship systems must sit in the bottom HUD");
     const scannerScope = await page.locator(".flight-bottom-hud .radar-scope").boundingBox();
-    assert.ok(scannerScope.width >= 280 && scannerScope.width / scannerScope.height >= 2,
-      `Scanner must be a significantly wider oval: ${JSON.stringify(scannerScope)}`);
+    assert.ok(scannerScope.width >= 560 && scannerScope.width / scannerScope.height >= 3.5,
+      `Scanner must be centred and approximately double the previous width: ${JSON.stringify(scannerScope)}`);
     const bottomHud = await page.locator(".flight-bottom-hud").boundingBox();
+    const scannerPanel = await page.locator(".flight-bottom-hud .scanner-panel").boundingBox();
+    assert.ok(Math.abs((scannerPanel.x + scannerPanel.width / 2) - (bottomHud.x + bottomHud.width / 2)) <= 4,
+      "Scanner must be horizontally centred in the flight HUD");
     const shipSystems = await page.locator(".flight-bottom-hud .combat-hud").boundingBox();
     assert.ok(bottomHud.x + bottomHud.width - (shipSystems.x + shipSystems.width) <= 20,
       "Ship systems must align to the right edge of the flight HUD");

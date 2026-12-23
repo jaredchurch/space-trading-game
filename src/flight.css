@@ -354,3 +354,50 @@
     width:100%;justify-self:end;
   }
 }
+
+
+/* Centre the expanded scanner and use a signed velocity bar instead of a numeric readout. */
+.flight-bottom-hud{
+  grid-template-columns:minmax(170px,1fr) minmax(560px,640px) minmax(170px,1fr);
+  align-items:end;
+}
+.flight-bottom-hud .scanner-panel{
+  grid-column:2;justify-self:center;width:100%;max-width:640px;
+}
+.flight-bottom-hud .radar-scope{
+  width:100%;max-width:640px;height:140px;border-radius:50%;
+}
+.flight-bottom-hud .flight-speed-readout{
+  grid-column:1;grid-row:1;align-self:stretch;justify-self:stretch;
+  display:flex;flex-direction:column;justify-content:center;gap:8px;
+  min-width:0;padding:10px 12px;text-align:left;
+}
+.flight-bottom-hud .combat-hud{
+  grid-column:3;grid-row:1;justify-self:end;width:min(280px,100%);
+}
+.velocity-chart-title{color:#9bd7c0;font-size:9px;letter-spacing:.12em}
+.velocity-chart-track{
+  position:relative;width:100%;height:14px;border:1px solid rgba(112,190,220,.35);
+  border-radius:3px;background:linear-gradient(90deg,rgba(232,121,105,.12),rgba(4,15,25,.7) 50%,rgba(121,217,179,.14));
+  overflow:hidden;
+}
+.velocity-chart-negative,.velocity-chart-positive{position:absolute;top:0;bottom:0;width:50%;pointer-events:none}
+.velocity-chart-negative{left:0;background:rgba(232,121,105,.06)}
+.velocity-chart-positive{right:0;background:rgba(121,217,179,.06)}
+.velocity-chart-zero{position:absolute;z-index:2;left:50%;top:0;bottom:0;width:1px;background:rgba(225,245,255,.7)}
+.velocity-chart-fill{
+  position:absolute;z-index:1;top:2px;bottom:2px;left:50%;width:0;
+  border-radius:2px;background:#79d9b3;box-shadow:0 0 8px rgba(121,217,179,.45);
+  transition:width .12s linear,left .12s linear;
+}
+.velocity-chart-fill[data-direction=reverse]{background:#e87969;box-shadow:0 0 8px rgba(232,121,105,.45)}
+.velocity-chart-scale{display:flex;justify-content:space-between;color:#9db5c3;font-size:7px;letter-spacing:0}
+@media(max-width:720px){
+  .flight-bottom-hud{grid-template-columns:minmax(100px,1fr) minmax(180px,2fr) minmax(112px,1fr)}
+  .flight-bottom-hud .scanner-panel{grid-column:2;max-width:none}
+  .flight-bottom-hud .radar-scope{width:100%;height:76px}
+  .flight-bottom-hud .flight-speed-readout{grid-column:1;padding:6px;gap:5px}
+  .flight-bottom-hud .combat-hud{grid-column:3;width:100%}
+  .velocity-chart-track{height:9px}
+  .velocity-chart-scale{font-size:6px}
+}
