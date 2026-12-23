@@ -66,10 +66,13 @@ export function engageDockingComputer(state, shipState, station, dockingState, r
     state.faultMessage = "DOCKING COMPUTER WARNING · TOO CLOSE TO PORT · MOVE BACK BEFORE ENGAGING";
     return { ok: false, error: "Too close to the docking port for safe computer engagement. Move back before engaging." };
   }
-  const relativeSpeed = Math.hypot(guidance.approachSpeed, guidance.lateralSpeed);
-  if (relativeSpeed > DOCKING_COMPUTER_CONFIG.maximumEngagementSpeed + 1e-6) {
-    state.faultMessage = `DOCKING COMPUTER WARNING · APPROACH SPEED TOO HIGH (${relativeSpeed.toFixed(1)} u/s) · REDUCE SPEED TO ${DOCKING_COMPUTER_CONFIG.maximumEngagementSpeed} u/s OR LESS`;
-    return { ok: false, error: `Approach speed too high (${relativeSpeed.toFixed(1)} u/s). Reduce speed to ${DOCKING_COMPUTER_CONFIG.maximumEngagementSpeed} u/s or less before engaging.` };
+  if (guidance.approachSpeed > DOCKING_COMPUTER_CONFIG.maximumEngagementSpeed + 1e-6) {
+    state.faultMessage = `DOCKING COMPUTER WARNING · APPROACH SPEED TOO HIGH (${guidance.approachSpeed.toFixed(1)} u/s) · REDUCE SPEED TO ${DOCKING_COMPUTER_CONFIG.maximumEngagementSpeed} u/s OR LESS`;
+    return { ok: false, error: `Approach speed too high (${guidance.approachSpeed.toFixed(1)} u/s). Reduce speed to ${DOCKING_COMPUTER_CONFIG.maximumEngagementSpeed} u/s or less before engaging.` };
+  }
+  if (guidance.lateralSpeed > DOCKING_PORT.maxLateralSpeed) {
+    state.faultMessage = `DOCKING COMPUTER WARNING · LATERAL DRIFT TOO HIGH (${guidance.lateralSpeed.toFixed(1)} u/s) · STABILISE BEFORE ENGAGING`;
+    return { ok: false, error: `Lateral drift too high (${guidance.lateralSpeed.toFixed(1)} u/s). Stabilise the ship before engaging.` };
   }
   state.failureProbability = validateFailureProbability(state.failureProbability);
   state.engaged = true;

@@ -51,6 +51,13 @@ test("computer accepts engagement speeds up to 50 u/s and rejects faster approac
     const result = engageDockingComputer(state, makeShipAtSpeed(speed), target, docking, () => 0.5);
     assert.equal(result.ok, true, `Expected ${speed} u/s to be accepted`);
   }
+  const drifting = createDockingComputerState({ equipped: true });
+  const driftShip = makeShipAtSpeed(4);
+  driftShip.velocity.x = 5;
+  const driftResult = engageDockingComputer(drifting, driftShip, target, docking, () => 0.5);
+  assert.equal(driftResult.ok, false);
+  assert.match(driftResult.error, /Lateral drift too high/);
+
   const tooFast = createDockingComputerState({ equipped: true });
   const result = engageDockingComputer(tooFast, makeShipAtSpeed(50.1), target, docking, () => 0.5);
   assert.equal(result.ok, false);
