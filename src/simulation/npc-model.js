@@ -66,15 +66,35 @@ export function calculatePlayerAvoidance(npc, playerPosition, playerVelocity, pl
 function vector(value) {
   return finiteVector(value) ? { x: value.x, y: value.y, z: value.z } : { x: 0, y: 0, z: 0 };
 }
-function steer(npc, desired, dt) {
+function steer(npc, desired, dt, speedMultiplier = 1) {
   const direction = normalise(desired);
   const turn = Math.min(1, dt * npc.turnRate);
-  npc.velocity.x += (direction.x * npc.maxSpeed - npc.velocity.x) * turn;
-  npc.velocity.y += (direction.y * npc.maxSpeed - npc.velocity.y) * turn;
-  npc.velocity.z += (direction.z * npc.maxSpeed - npc.velocity.z) * turn;
+  const targetSpeed = Math.min(160, npc.maxSpeed * speedMultiplier);
+  npc.velocity.x += (direction.x * targetSpeed - npc.velocity.x) * turn;
+  npc.velocity.y += (direction.y * targetSpeed - npc.velocity.y) * turn;
+  npc.velocity.z += (direction.z * targetSpeed - npc.velocity.z) * turn;
   npc.position.x += npc.velocity.x * dt;
   npc.position.y += npc.velocity.y * dt;
   npc.position.z += npc.velocity.z * dt;
+}
+
+function cargoEvasionDirection(npc, attackerPosition, dt) {
+  const away = moveAway(npc.position, attackerPosition);
+  npc.evasionTimer = Math.max(0, (npc.evasionTimer || 0) - dt);
+  if (npc.evasionTimer <= 0) {
+    npc.evasionSide = npc.evasionSide === 1 ? -1 : 1;
+    npc.evasionTimer = 1.15;
+  }
+  let lateral = { x: away.z, y: 0, z: -away.x };
+  if (length(lateral) < 1e-5) lateral = { x: 0, y: away.z, z: -away.y };
+  if (length(lateral) < 1e-5) lateral = { x: 1, y: 0, z: 0 };
+  lateral = normalise(lateral);
+  const side = npc.evasionSide || stableAvoidanceSide(npc.id);
+  return normalise({
+    x: away.x * 0.8 + lateral.x * side * 0.9,
+    y: away.y * 0.8 + lateral.y * side * 0.9,
+    z: away.z * 0.8 + lateral.z * side * 0.9
+  });
 }
 function moveAway(from, to) {
   return normalise({ x: from.x - to.x, y: from.y - to.y, z: from.z - to.z });
@@ -111,6 +131,7 @@ export function createNpc(options = {}) {
     cargoUnits: role === "cargo" ? (Number.isFinite(source.cargoUnits) ? clamp(source.cargoUnits, 0, 1000) : 50) : 0,
     stolenCargo: 0, disabled: false, disabledTimer: 0, looted: false,
     playerThreatTimer: 0, lastAttackerId: null,
+    evasionTimer: 0, evasionSide: stableAvoidanceSide(id) ? 1 : -1,
     playerAvoidance: { active: false, direction: null },
     detection: "unknown", playerDetection: "unknown",
     asteroidScannerRange: mining ? 5200 : 0, asteroidContacts: [], criminality: 0
@@ -168,17 +189,17 @@ export function stepNpc(npc, dt, options = {}) {
       npc.state = "FLEE";
       npc.objective = "EVADE_ATTACKER";
       npc.targetId = npc.lastAttackerId;
-      targetPosition = moveAway(npc.position, recentAttacker.position);
+      targetPosition = cargoEvasionDirection(npc, recentAttacker.position, dt);
     } else if (nearestThreateningPirate && nearestThreateningPirate.distance < 1500) {
       npc.state = "FLEE";
       npc.objective = "ESCAPE";
       npc.targetId = nearestThreateningPirate.actor.id;
-      targetPosition = moveAway(npc.position, nearestThreateningPirate.actor.position);
+      targetPosition = cargoEvasionDirection(npc, nearestThreateningPirate.actor.position, dt);
     } else if (npc.playerThreatTimer > 0 && playerDistance < 1800) {
       npc.state = "FLEE";
       npc.objective = "ESCAPE_PLAYER";
       npc.targetId = "player";
-      targetPosition = moveAway(npc.position, playerPosition);
+      targetPosition = cargoEvasionDirection(npc, playerPosition, dt);
     } else if (finiteVector(npc.routeEnd) && separation(npc.position, npc.routeEnd) <= npc.dockRadius) {
       npc.state = "DOCKED";
       npc.objective = "COMPLETE";
@@ -291,8 +312,16 @@ export function stepNpc(npc, dt, options = {}) {
     }
     const avoidance = calculatePlayerAvoidance(npc, playerPosition, playerVelocity, playerRadius);
     npc.playerAvoidance = { active: avoidance.active, direction: avoidance.active ? avoidance.direction : null };
-    if (avoidance.active) targetPosition = avoidance.direction;
-    steer(npc, targetPosition, dt);
+    if (avoidance.active) {
+      targetPosition = npc.role === "cargo" && npc.state === "FLEE"
+        ? normalise({
+          x: targetPosition.x + avoidance.direction.x * 0.45,
+          y: targetPosition.y + avoidance.direction.y * 0.45,
+          z: targetPosition.z + avoidance.direction.z * 0.45
+        })
+        : avoidance.direction;
+    }
+    steer(npc, targetPosition, dt, npc.role === "cargo" && npc.state === "FLEE" ? 1.55 : 1);
   } else if (npc.state === "DISABLED" || npc.state === "LOOT") {
     npc.velocity = { x: 0, y: 0, z: 0 };
   }
