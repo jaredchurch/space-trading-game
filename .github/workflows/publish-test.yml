@@ -111,6 +111,7 @@ jobs:
           npm test
           npm run verify:licenses
           npm audit --audit-level=high
+          npm run build
           npm run build:test
           npm run verify:build
           npx playwright install --with-deps chromium
@@ -126,7 +127,7 @@ jobs:
             mkdir -p _site/space-trading-game/test/assets
             cp -R test-source/dist-test/assets/. _site/space-trading-game/test/assets/
           fi
-          touch _site/.nojekyll
+          touch _site/.nojekyll _site/space-trading-game/.nojekyll
           test -s _site/space-trading-game/test/index.html
 
       - name: Upload test-site artifact
