@@ -133,6 +133,7 @@ try {
     assert.ok(Number.isFinite(Number(await canvas.getAttribute("data-travel-speed"))), "Travel starfield must expose its current velocity update");
     assert.equal(await page.locator(".flight-speed-readout .velocity-chart-track").count(), 1, "Velocity must be displayed as a bar chart");
     assert.equal(await page.locator(".velocity-chart-zero").count(), 1, "Velocity chart must show a zero-speed centreline");
+    await page.locator(".velocity-chart-fill[data-direction]").waitFor({ state: "attached" });
     assert.equal(await page.locator(".velocity-chart-fill").getAttribute("data-direction"), "stationary");
     assert.equal(await page.locator(".flight-bottom-hud .scanner-panel").count(), 1, "Scanner must sit in the bottom HUD");
     assert.equal(await page.locator(".flight-bottom-hud .combat-hud").count(), 1, "Ship systems must sit in the bottom HUD");
