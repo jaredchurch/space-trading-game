@@ -1,6 +1,9 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { createInitialState, buyCommodity, sellCommodity, travelTo, cargoUsed, saveGame, loadGame } from "../game-core.js";
+import {
+  createInitialState, buyCommodity, sellCommodity, travelTo, cargoUsed, saveGame, loadGame,
+  addStationCheckpoint, listStationSavePoints, restoreStationSavePoint
+} from "../game-core.js";
 
 test("new game starts at Greenhaven with 500 credits and an empty ten-unit hold", () => {
   const state = createInitialState();
@@ -125,4 +128,33 @@ test("restored activity log is bounded and non-string entries are discarded", ()
   assert.equal(restored.log.length, 1);
   assert.equal(restored.log[0].time.length, 32);
   assert.equal(restored.log[0].message.length, 300);
+});
+
+
+test("station save points are listed newest first and can be restored", () => {
+  let state = createInitialState();
+  state = { ...state, credits: 620, trips: 1 };
+  state = addStationCheckpoint(state, "Ironfall");
+  state = { ...state, credits: 810, trips: 2, cargo: { food: 2, machinery: 0 } };
+  state = addStationCheckpoint(state, "Greenhaven");
+
+  const points = listStationSavePoints(state);
+  assert.equal(points.length, 3);
+  assert.equal(points[0].location, "Greenhaven");
+  assert.equal(points[0].credits, 810);
+  assert.equal(points[1].location, "Ironfall");
+  assert.equal(points[1].credits, 620);
+
+  const restored = restoreStationSavePoint(state, 1);
+  assert.equal(restored.location, "Ironfall");
+  assert.equal(restored.credits, 620);
+  assert.equal(restored.trips, 1);
+  assert.deepEqual(restored.cargo, { food: 0, machinery: 0 });
+  assert.equal(listStationSavePoints(restored).length, 3);
+});
+
+test("invalid save-point indexes leave progress unchanged", () => {
+  const state = createInitialState();
+  assert.equal(restoreStationSavePoint(state, -1), state);
+  assert.equal(restoreStationSavePoint(state, 99), state);
 });

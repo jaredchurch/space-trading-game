@@ -1,45 +1,54 @@
-# Starfarer — first playable prototype
+# Starfarer — browser space-trading game
 
-An original, browser-based space-trading game prototype. The first MVP deliberately focuses on one short trading loop between two systems.
+Starfarer is a static, single-player browser game. The Greenhaven/Ironfall trading loop is integrated with manual 3D flight, hyperspace navigation and station docking.
 
-## Play locally
+## Run locally
 
-Serve this directory with any static web server (ES modules require HTTP rather than opening the HTML file directly). For example:
+Use Node.js 22 or later:
 
 ```sh
-python3 -m http.server 8000
+npm ci
+npm test
+npm run test:browser
+npm run verify:licenses
+npm run build
+npm run build:test
+npm run preview
 ```
 
-Then open http://localhost:8000.
+The production build is written to `dist/`. The separate test build is written to `dist-test/` and serves the test entry point under `/test/`. Both are static files; no game server is required.
 
-## First flight
+## Flight controls
 
-- Start at Greenhaven with 500 credits and an empty ten-unit cargo hold.
-- Buy food supplies in Greenhaven.
-- Travel to Ironfall and sell the food.
-- Buy machinery in Ironfall.
-- Return to Greenhaven and sell the machinery.
-- Progress is automatically saved in this browser. Use **New Game** to reset.
+- **W / S:** forward / reverse thrust
+- **Shift:** boost thrust
+- **Arrow keys:** pitch
+- **A / D:** yaw
+- **Q / E:** roll
+- **X:** toggle flight assist
+- **J:** jump to the planned destination while in flight
+- **Click the flight view:** capture the pointer for mouse pitch/yaw; press Escape to release it
 
-Travel is destination-based and takes a short moment. A simple non-combat incident may occur during a journey. The prototype uses fixed example prices and local browser storage.
+The normal view is a clean first-person space view with no visible ship or cockpit. Use the Full Screen control to expand the flight view to the browser screen; press Escape to leave full-screen mode. The freighter is visible only when the test-only chase camera is enabled. Flight uses a fixed 60 Hz simulation step and retains forward inertia after thrust is released. Flight assist counters lateral and vertical drift. In-system flight does not consume fuel.
 
-## Test mode
+## Station, flight and hyperspace journey
 
-After deployment, the test build is available at `/test/`. It asks for the shared test access code `STARFARER-TEST`. This is a casual access prompt only: the code is included in public client-side JavaScript and can be discovered or bypassed. It is not authentication and must not protect confidential information. The game code is loaded only after the prompt accepts the code. Test-mode saves use a separate browser-storage key from the normal game, so testing will not overwrite a normal save.
+- Loading a save opens the station interface with the ship docked. The 3D renderer does not start until Launch is selected.
+- Launch requests full-screen mode and places the ship just outside the station's rectangular docking port.
+- Fly freely in the current system. Use **J** to jump to the planned system; Launch and jump are separate actions.
+- Hyperspace arrival is in validated open space near the destination station. The station appears on the scanner immediately, but the ship remains undocked.
+- Fly to the rectangular port and dock manually. Station trading and management return only after successful docking.
+- Saves are written at station checkpoints only. Loading restores the ship docked at the saved system and preserves the planned destination. Mid-flight resume is not included.
+- Existing credits, cargo, trip and travel-event rules are retained. This increment does not add fuel costs, fuel upgrades or jump-range restrictions.
 
-## Development
+Production and test builds use separate save keys.
 
-- No runtime dependencies.
-- Gameplay rules are in `game-core.js`.
-- Browser interface is in `game.js` and `styles.css`.
-- Run automated gameplay tests with `npm test` (Node.js 22 or later).
+## Security and test-build boundary
 
-## Security notes and limitations
+The test build is public client-side code, not an authenticated private environment. Test-only camera code is built from a separate test entry point and is not imported by the production entry point. Do not put secrets, private assets or sensitive data in either build.
 
-The Content Security Policy is delivered using a `meta` element. Browsers do not enforce every CSP directive from a meta policy; in particular, `frame-ancestors` cannot be enforced this way. The static prototype therefore does not claim complete clickjacking protection. Stronger response-header controls require a hosting layer that can set HTTP headers.
+The CSP is delivered by a meta element. Meta-delivered CSP cannot enforce frame-ancestors, so this does not provide reliable clickjacking protection. Stronger response-header controls require a hosting layer that can set HTTP headers; GitHub Pages does not provide custom response headers for this project. The policy remains same-origin and has not been weakened for WebGL. The app uses bundled dependencies and does not load runtime scripts from a CDN.
 
-Do not enter personal, confidential or otherwise sensitive information into this public prototype.
+## Current increment
 
-## Scope
-
-This is a small MVP, not a complete game. Combat, manual piloting, additional systems, missions, multiplayer and cloud saves are deliberately out of scope. All game content and code are original.
+The current increment integrates station and flight modes, first-person flight, manual docking, safe hyperspace arrival and station-only save checkpoints. Initial local NPC traffic and combat are implemented in the current feature branch. Advanced cargo-theft consequences, surrender/negotiation and fuel mechanics remain deferred.
