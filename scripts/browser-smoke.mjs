@@ -186,6 +186,10 @@ try {
     assert.equal(await page.locator(".flight-fullscreen-button").count(), 1);
     assert.equal(await page.locator(".radar-view-volume").count(), 1, "The scanner must show the selected camera's viewing volume");
     assert.ok(await page.locator(".radar-contact-wrap").count() > 0, "The scanner must plot registered space objects");
+    const primaryStationContact = page.locator(".radar-primary-station");
+    assert.equal(await primaryStationContact.count(), 1, "The primary station must have its own unmistakable scanner marker");
+    assert.equal(await primaryStationContact.getAttribute("data-primary"), "true");
+    assert.match(await primaryStationContact.getAttribute("title"), /GREENHAVEN STATION/);
     assert.ok(["above", "below", "level"].includes(await page.locator(".radar-contact-wrap").first().getAttribute("data-altitude")),
       "Every scanner contact must expose its altitude classification");
     const cameraButtons = page.locator(".flight-camera-select");
