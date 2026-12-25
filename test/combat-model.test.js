@@ -230,6 +230,39 @@ test("criminality decay pauses briefly while offences are ongoing", () => {
   assert.ok(Math.abs(decayCriminality(state, 0.1, 0.08, 6.1) - 19.992) < 1e-9);
 });
 
+test("cargo ships break the attacker's firing line after a confirmed player hit", () => {
+  const player = { position: { x: 0, y: 0, z: 0 } };
+  const cargo = createNpc({
+    id: "evasive-cargo", role: "cargo",
+    position: { x: 0, y: 0, z: -200 },
+    velocity: { x: 0, y: 0, z: -34 }
+  });
+  const weapon = createWeaponState({ damage: 18, range: 1800 });
+  const criminality = createCriminality();
+  const tuning = createCombatTuning({ weapon: { targetRange: 1200, orientationTolerance: 3, autoAimStrength: 0 } });
+  const shot = resolvePlayerShot({
+    player, weapon, actors: [cargo], forward: { x: 0, y: 0, z: -1 },
+    criminality, tuning, now: 12
+  });
+  assert.equal(shot.target, cargo);
+  assert.equal(cargo.lastAttackerId, "player");
+
+  for (let frame = 0; frame < 30; frame += 1) {
+    stepNpc(cargo, 0.1, {
+      playerPosition: player.position,
+      playerVelocity: { x: 0, y: 0, z: 0 },
+      nearby: [cargo]
+    });
+  }
+
+  const speed = Math.hypot(cargo.velocity.x, cargo.velocity.y, cargo.velocity.z);
+  assert.equal(cargo.state, "FLEE");
+  assert.ok(Math.abs(cargo.position.x) > 80 || Math.abs(cargo.position.y) > 80,
+    "cargo should make substantial lateral progress instead of simply running straight away");
+  assert.ok(speed > cargo.maxSpeed,
+    "cargo should use a short evasive speed boost while under attack");
+});
+
 test("player laser damages a civilian target and records criminality", () => {
   const player = { position: { x: 0, y: 0, z: 0 } };
   const target = createNpc({ id: "cargo-hit", role: "cargo", position: { x: 0, y: 0, z: -200 } });
