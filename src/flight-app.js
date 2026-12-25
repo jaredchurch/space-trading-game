@@ -260,8 +260,10 @@ function createNavigationOverlay(host, systemId = "Greenhaven", plannedDestinati
         );
         const range = relative.length();
         const existingMarker = objectMarkers.get(object.id);
+        const isPrimaryStation = kind === "station" && object.primary === true;
         const retentionRange = existingMarker ? SCANNER_CONFIG.retentionRange : SCANNER_CONFIG.range;
-        if (range > retentionRange) continue;
+        // Keep the player's primary station plotted at the scanner edge at any distance.
+        if (range > retentionRange && !isPrimaryStation) continue;
         relative.applyQuaternion(inverseOrientation);
         const projection = projectScannerContact(relative);
         if (!projection) continue;
@@ -273,8 +275,9 @@ function createNavigationOverlay(host, systemId = "Greenhaven", plannedDestinati
           radar.append(marker);
           objectMarkers.set(object.id, marker);
         }
-        marker.className = `radar-contact-wrap radar-contact-${kind}${kind === "npc" ? " radar-npc-contact" : ""}`;
+        marker.className = `radar-contact-wrap radar-contact-${kind}${kind === "npc" ? " radar-npc-contact" : ""}${isPrimaryStation ? " radar-primary-station" : ""}`;
         marker.dataset.kind = kind;
+        marker.dataset.primary = String(isPrimaryStation);
         marker.dataset.role = object.role ?? "";
         marker.dataset.altitude = projection.altitude;
         marker.style.left = `${projection.left}%`;
