@@ -5,7 +5,7 @@ import assert from "node:assert/strict";
 const productionHtml = await readFile("dist/index.html", "utf8");
 const testHtml = await readFile("dist-test/test/index.html", "utf8");
 assert.match(productionHtml, /\/space-trading-game\//);
-assert.match(testHtml, /\/space-trading-game\/test\//);
+assert.match(testHtml, /\/office-suite-test\/space-trading-game\/test\//);
 
 async function filesUnder(path) {
   const entries = await readdir(path, { withFileTypes: true });
