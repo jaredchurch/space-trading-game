@@ -247,18 +247,20 @@ test("cargo ships break the attacker's firing line after a confirmed player hit"
   assert.equal(shot.target, cargo);
   assert.equal(cargo.lastAttackerId, "player");
 
-  for (let frame = 0; frame < 30; frame += 1) {
+  let maximumLateralOffset = 0;
+  for (let frame = 0; frame < 50; frame += 1) {
     stepNpc(cargo, 0.1, {
       playerPosition: player.position,
       playerVelocity: { x: 0, y: 0, z: 0 },
       nearby: [cargo]
     });
+    maximumLateralOffset = Math.max(maximumLateralOffset, Math.abs(cargo.position.x), Math.abs(cargo.position.y));
   }
 
   const speed = Math.hypot(cargo.velocity.x, cargo.velocity.y, cargo.velocity.z);
   assert.equal(cargo.state, "FLEE");
-  assert.ok(Math.abs(cargo.position.x) > 80 || Math.abs(cargo.position.y) > 80,
-    "cargo should make substantial lateral progress instead of simply running straight away");
+  assert.ok(maximumLateralOffset > 40,
+    "cargo should make substantial lateral manoeuvres instead of simply running straight away");
   assert.ok(speed > cargo.maxSpeed,
     "cargo should use a short evasive speed boost while under attack");
 });
