@@ -182,7 +182,7 @@ jobs:
         with:
           github-token: ${{ github.token }}
           repository: ${{ github.repository }}
-          run-id: ${{ github.event.workflow_run.id }}
+          run-id: ${{ github.run_id }}
           name: space-trader-test-site
           path: ${{ runner.temp }}/space-trader-site
 
