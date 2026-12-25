@@ -132,7 +132,7 @@ jobs:
 
       - name: Upload test-site artifact
         if: steps.validate.outputs.eligible == 'true'
-        uses: actions/upload-artifact@0b7f8abb1508181956e8e162db84b466c27e18ce # v4.6.2
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: space-trader-test-site
           path: _site/space-trading-game
@@ -178,7 +178,7 @@ jobs:
 
       - name: Download tested site artifact
         if: steps.revalidate.outputs.eligible == 'true'
-        uses: actions/download-artifact@65c4c4a1ddee5b72f698fdd19549f0f0fb45cf08 # v4.3.0
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           github-token: ${{ github.token }}
           repository: ${{ github.repository }}
