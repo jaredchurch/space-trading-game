@@ -259,6 +259,7 @@ function createNavigationOverlay(host, systemId = "Greenhaven", plannedDestinati
           object.position.z - playerPosition.z
         );
         const range = relative.length();
+        const kind = object.scannerKind ?? object.kind ?? object.type ?? "object";
         const existingMarker = objectMarkers.get(object.id);
         const isPrimaryStation = kind === "station" && object.primary === true;
         const retentionRange = existingMarker ? SCANNER_CONFIG.retentionRange : SCANNER_CONFIG.range;
@@ -267,7 +268,6 @@ function createNavigationOverlay(host, systemId = "Greenhaven", plannedDestinati
         relative.applyQuaternion(inverseOrientation);
         const projection = projectScannerContact(relative);
         if (!projection) continue;
-        const kind = object.scannerKind ?? object.kind ?? object.type ?? "object";
         let marker = existingMarker;
         if (!marker) {
           marker = makeElement("span", "radar-contact-wrap");
