@@ -83,7 +83,7 @@ function cargoEvasionDirection(npc, attackerPosition, dt) {
   npc.evasionTimer = Math.max(0, (npc.evasionTimer || 0) - dt);
   if (npc.evasionTimer <= 0) {
     npc.evasionSide = npc.evasionSide === 1 ? -1 : 1;
-    npc.evasionTimer = 1.15;
+    npc.evasionTimer = 1.8;
   }
   let lateral = { x: away.z, y: 0, z: -away.x };
   if (length(lateral) < 1e-5) lateral = { x: 0, y: away.z, z: -away.y };
