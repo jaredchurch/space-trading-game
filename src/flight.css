@@ -8,6 +8,13 @@
 .radar-contact-npc .radar-contact-dot{background:#79c9a5;color:#79c9a5}
 .radar-contact-asteroid .radar-contact-dot{background:#b7c4d0;color:#b7c4d0;border-radius:1px}
 .radar-contact-station .radar-contact-dot{width:7px;height:7px;background:#82e0b5;color:#82e0b5;border:1px solid #e1fff0;border-radius:1px}
+.radar-primary-station{z-index:9}
+.radar-primary-station::before{content:"";position:absolute;left:0;top:0;width:24px;height:24px;transform:translate(-50%,-50%);border:2px solid #ffe0a0;border-radius:50%;background:rgba(255,184,76,.16);box-shadow:0 0 0 3px rgba(255,184,76,.24),0 0 18px rgba(255,190,91,.95);animation:radar-station-pulse 1.8s ease-out infinite}
+.radar-primary-station .radar-contact-dot{z-index:1;width:13px;height:13px;left:0;border:2px solid #fff;border-radius:2px;background:#ffb94f;color:#ffb94f;transform:translate(-50%,-50%) rotate(45deg);box-shadow:0 0 0 2px rgba(255,185,79,.9),0 0 16px rgba(255,185,79,1)}
+.radar-primary-station .radar-contact-stem{z-index:1;width:3px;left:-1.5px;background:#ffca70;box-shadow:0 0 8px #ffb94f}
+.radar-primary-station::after{content:"STATION";position:absolute;left:0;top:17px;transform:translateX(-50%);padding:2px 4px;border:1px solid rgba(255,201,120,.75);border-radius:2px;background:rgba(30,20,8,.92);color:#ffe5b2;font:700 7px 'DM Mono',monospace;letter-spacing:.08em;white-space:nowrap;text-shadow:0 0 5px #ffb94f}
+@keyframes radar-station-pulse{0%{opacity:.95;transform:translate(-50%,-50%) scale(.72)}75%,100%{opacity:.12;transform:translate(-50%,-50%) scale(1.5)}}
+@media(prefers-reduced-motion:reduce){.radar-primary-station::before{animation:none;opacity:.8}}
 .radar-contact-planet .radar-contact-dot{width:8px;height:8px;background:#b99cff;color:#b99cff}
 .radar-contact-star .radar-contact-dot{width:8px;height:8px;background:#ffe4a6;color:#ffe4a6}
 .radar-contact-wrap[data-altitude=above] .radar-contact-stem{background:#82e0b5}
