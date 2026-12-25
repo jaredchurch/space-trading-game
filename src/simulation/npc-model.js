@@ -66,9 +66,9 @@ export function calculatePlayerAvoidance(npc, playerPosition, playerVelocity, pl
 function vector(value) {
   return finiteVector(value) ? { x: value.x, y: value.y, z: value.z } : { x: 0, y: 0, z: 0 };
 }
-function steer(npc, desired, dt, speedMultiplier = 1) {
+function steer(npc, desired, dt, speedMultiplier = 1, turnMultiplier = 1) {
   const direction = normalise(desired);
-  const turn = Math.min(1, dt * npc.turnRate);
+  const turn = Math.min(1, dt * npc.turnRate * turnMultiplier);
   const targetSpeed = Math.min(160, npc.maxSpeed * speedMultiplier);
   npc.velocity.x += (direction.x * targetSpeed - npc.velocity.x) * turn;
   npc.velocity.y += (direction.y * targetSpeed - npc.velocity.y) * turn;
@@ -321,7 +321,9 @@ export function stepNpc(npc, dt, options = {}) {
         })
         : avoidance.direction;
     }
-    steer(npc, targetPosition, dt, npc.role === "cargo" && npc.state === "FLEE" ? 1.55 : 1);
+    steer(npc, targetPosition, dt,
+      npc.role === "cargo" && npc.state === "FLEE" ? 1.55 : 1,
+      npc.role === "cargo" && npc.state === "FLEE" ? 2.2 : 1);
   } else if (npc.state === "DISABLED" || npc.state === "LOOT") {
     npc.velocity = { x: 0, y: 0, z: 0 };
   }
