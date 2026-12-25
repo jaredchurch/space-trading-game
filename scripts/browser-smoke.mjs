@@ -18,8 +18,8 @@ const server = http.createServer(async (request, response) => {
     if (pathname === "/favicon.ico") return response.writeHead(204).end();
     let file;
     if (pathname === "/space-trading-game/") file = safeFile("dist", "index.html");
-    else if (pathname === "/space-trading-game/test/") file = safeFile("dist-test", "test/index.html");
-    else if (pathname.startsWith("/space-trading-game/test/assets/")) file = safeFile("dist-test", pathname.slice("/space-trading-game/test/".length));
+    else if (pathname === "/office-suite-test/space-trading-game/test/") file = safeFile("dist-test", "test/index.html");
+    else if (pathname.startsWith("/office-suite-test/space-trading-game/test/assets/")) file = safeFile("dist-test", pathname.slice("/office-suite-test/space-trading-game/test/".length));
     else if (pathname.startsWith("/space-trading-game/assets/")) file = safeFile("dist", pathname.slice("/space-trading-game/".length));
     else return response.writeHead(404).end("Not found");
     const data = await readFile(file);
@@ -289,7 +289,7 @@ try {
     await page.close();
   }
   await openAndCheck("/space-trading-game/", false);
-  await openAndCheck("/space-trading-game/test/", true);
+  await openAndCheck("/office-suite-test/space-trading-game/test/", true);
   console.log("Browser smoke tests passed: station-only startup, launch, flight, hyperspace arrival, service gating, WebGL, CSP and test-only camera separation.");
 } finally {
   if (browser) await browser.close();
