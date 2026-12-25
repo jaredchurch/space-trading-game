@@ -4,6 +4,7 @@ on:
   push:
     paths-ignore:
       - ".github/workflows/deploy-pages.yml"
+      - ".github/workflows/publish-test.yml"
   workflow_dispatch:
 
 permissions:
