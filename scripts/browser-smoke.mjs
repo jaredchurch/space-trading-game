@@ -20,6 +20,7 @@ const server = http.createServer(async (request, response) => {
     if (pathname === "/space-trading-game/") file = safeFile("dist", "index.html");
     else if (pathname === "/office-suite-test/space-trading-game/test/") file = safeFile("dist-test", "test/index.html");
     else if (pathname.startsWith("/office-suite-test/space-trading-game/test/assets/")) file = safeFile("dist-test", pathname.slice("/office-suite-test/space-trading-game/test/".length));
+    else if (pathname === "/office-suite-test/space-trading-game/styles.css") file = safeFile("dist-test", "styles.css");
     else if (pathname.startsWith("/space-trading-game/assets/")) file = safeFile("dist", pathname.slice("/space-trading-game/".length));
     else return response.writeHead(404).end("Not found");
     const data = await readFile(file);
