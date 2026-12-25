@@ -1,7 +1,7 @@
 import { defineConfig } from "vite";
 
 export default defineConfig({
-  base: "/space-trading-game/test/",
+  base: "/office-suite-test/space-trading-game/test/",
   build: {
     outDir: "dist-test",
     emptyOutDir: true,
